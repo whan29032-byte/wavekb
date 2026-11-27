@@ -16,6 +16,9 @@ it("loads only the two public catalogs for guests and keeps opening VIP inside t
   expect(mocks.rpc.mock.calls).toEqual([["list_membership_catalog"], ["list_membership_wallet_routes"]]); expect(mocks.profile).not.toHaveBeenCalled();
   expect(screen.queryByRole("link", { name: "注册免费账户" })).toBeNull();
   expect(screen.getByRole("link", { name: "登录后前往个人中心" }).getAttribute("href")).toBe("/login?next=%2Fmember%2Fprofile");
+  expect(screen.getByRole("heading", { level: 1, name: "订阅" })).toBeDefined();
+  expect(screen.getByText(/升级到 SVIP 时，不按 VIP 剩余时长抵扣/)).toBeDefined();
+  expect(screen.queryByText(/月度或年度/)).toBeNull();
 });
 it("fails closed on a missing commerce schema without invented VIP prices", async () => {
   mocks.rpc.mockResolvedValue({ data: null, error: new Error("PGRST202 schema cache") }); render(await Page()); expect(screen.getByRole("alert").textContent).toContain("尚未部署"); expect(screen.queryByText(/US\$52/)).toBeNull();

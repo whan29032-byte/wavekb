@@ -15,8 +15,8 @@ vi.mock("@/lib/membership/wallet-client-repository", async (original) => ({ ...a
 beforeEach(() => { vi.resetAllMocks(); installBrowserStorage(); mocks.auth.mockReturnValue({ data: { subscription: { unsubscribe: mocks.unsubscribe } } }); mocks.user.mockResolvedValue({ data: { user: { id: membershipPreviewActor } }, error: null }); mocks.mine.mockResolvedValue(walletPreviewMine(true)); mocks.commerce.mockResolvedValue(membershipPreviewMine()); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 async function buy() {
-  fireEvent.change(screen.getByLabelText("VIP 方案"), { target: { value: membershipPreviewPlan.prices[0].id } });
-  fireEvent.change(screen.getByLabelText("付款网络与币种"), { target: { value: "bsc-usdt" } });
+  fireEvent.click(screen.getByRole("radio", { name: /VIP 会员方案插图.*52 USDT \/ 年/ }));
+  fireEvent.click(screen.getByRole("radio", { name: /BNB Smart Chain.*BEP20/ }));
   fireEvent.click(screen.getByRole("checkbox"));
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "生成钱包付款订单" })); });
 }
@@ -24,23 +24,31 @@ function show(initial = walletPreviewMine(true)) { return render(<MembershipWall
 describe("MembershipWallet authentic owner checkout and proof recovery", () => {
   it("consumes annual VIP and SVIP preview quotes without a monthly option", () => {
     show();
-    const options = within(screen.getByLabelText("VIP 方案")).getAllByRole("option").map((option) => option.textContent);
-    expect(options).toEqual([
-      "请选择月度或年度方案",
-      "VIP 会员 · 年度 · 基价 52.000000 USDT",
-      "SVIP 会员 · 年度 · 基价 188.000000 USDT",
+    const choices = within(screen.getByRole("group", { name: "选择年度会员方案" })).getAllByRole("radio");
+    expect(choices.map((radio) => radio.getAttribute("value"))).toEqual([
+      "00000000-0000-4000-8000-000000000003",
+      "00000000-0000-4000-8000-000000000004",
     ]);
-    expect(options.join(" ")).not.toContain("· 月度 ·");
+    expect(screen.getByText("AI 每日 50 次 · 导师服务 9 折")).toBeDefined();
+    expect(screen.getByText("AI 每日 200 次 · 导师服务 8 折")).toBeDefined();
+    expect(screen.queryByText(/月度/)).toBeNull();
   });
   it("keeps missing recipients/default gates closed without an invented address or free product", () => {
     show(walletPreviewMine()); expect(screen.getByText(/钱包收款尚未配置或未开放/)).toBeDefined(); expect(screen.queryByRole("button", { name: "生成钱包付款订单" })).toBeNull(); expect(screen.queryByText(/0x1111/)).toBeNull(); expect(screen.getByText("暂无有效 VIP 权益")).toBeDefined(); expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it("blocks a second checkout while an unresolved wallet order exists", () => {
+    show({ ...walletPreviewMine(true), orders: [walletPreviewOrder()] });
+    expect(screen.getByRole("status").textContent).toContain("请先处理下方原订单");
+    expect(screen.queryByRole("group", { name: "选择年度会员方案" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "生成钱包付款订单" })).toBeNull();
+    expect(mocks.create).not.toHaveBeenCalled();
   });
   it("keeps the current four-route production catalog usable while hiding every legacy purchase rail", () => {
     const legacy = walletPreviewMine(true);
     legacy.catalog.routes = legacy.catalog.routes.filter((route) => route.id !== "bsc-usdt");
     show(legacy);
-    const network = screen.getByLabelText("付款网络与币种") as HTMLSelectElement;
-    expect(Array.from(network.options).map((option) => option.value)).toEqual(["", "tron-usdt"]);
+    const networks = within(screen.getByRole("group", { name: "支付网络" })).getAllByRole("radio");
+    expect(networks.map((radio) => radio.getAttribute("value"))).toEqual(["tron-usdt"]);
   });
   it("creates one frozen original request and displays the full six-place amount only after owner readback", async () => {
     let mine = walletPreviewMine(true); mocks.mine.mockImplementation(async () => mine);
@@ -112,7 +120,7 @@ describe("MembershipWallet authentic owner checkout and proof recovery", () => {
     const initial = { ...walletPreviewMine(true), orders: [walletPreviewOrder()], verifications: [walletPreviewVerification("waiting")] };
     mocks.mine.mockResolvedValue({ ...initial, orders: [walletPreviewOrder("paid")], effective: { ...initial.effective, has_vip: true, membership_tier: "vip", ai_daily_limit: 50, mentor_discount_bps: 1000 } }); show(initial);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "核对钱包订单" })); }); expect(screen.getByText("有效 VIP 会员")).toBeDefined();
-    fireEvent.change(screen.getByLabelText("VIP 方案"), { target: { value: membershipPreviewPlan.prices[0].id } }); fireEvent.change(screen.getByLabelText("付款网络与币种"), { target: { value: "bsc-usdt" } }); fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("radio", { name: /VIP 会员方案插图.*52 USDT \/ 年/ })); fireEvent.click(screen.getByRole("radio", { name: /BNB Smart Chain.*BEP20/ })); fireEvent.click(screen.getByRole("checkbox"));
     expect((screen.getByRole("button", { name: "生成钱包付款订单" }) as HTMLButtonElement).disabled).toBe(false);
     await act(async () => { await vi.advanceTimersByTimeAsync(30000); }); expect(mocks.mine).toHaveBeenCalledOnce(); expect(mocks.create).not.toHaveBeenCalled(); expect(screen.queryByText("等待链上确认")).toBeNull();
   });

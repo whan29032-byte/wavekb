@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { MembershipWalletSummary } from "./membership-wallet";
 import { walletPreviewMine, walletPreviewOrder, walletPreviewVerification } from "./membership-wallet.fixtures";
-import { membershipPreviewPlan } from "./membership-commerce.fixtures";
+import { membershipPreviewCatalog } from "./membership-commerce.fixtures";
+import { AcademyPageShell } from "./academy-page-shell";
 
-const meta = { title: "Membership/Wallet", component: MembershipWalletSummary, parameters: { layout: "fullscreen" }, decorators: [(Story) => <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 md:px-6"><header className="grid gap-2"><h1 className="text-3xl font-semibold">VIP 钱包支付预览</h1><p className="text-sm leading-6 text-muted-foreground">虚拟组件预览，不读取真实账号，不提交真实付款。所有地址已遮蔽，复制和转账操作禁用。</p></header><Story /></main>], args: { mine: walletPreviewMine(), plans: [membershipPreviewPlan], preview: true, onRefresh: () => {}, onRecover: () => {}, onCreate: () => {}, onSubmit: () => {} } } satisfies Meta<typeof MembershipWalletSummary>;
+const meta = { title: "Membership/Wallet", component: MembershipWalletSummary, parameters: { layout: "fullscreen", docs: { description: { component: "确定性虚拟预览：不读取账号、不访问网络、不写入订单，付款与复制操作均禁用。" } } }, decorators: [(Story) => <AcademyPageShell eyebrow="ACADEMY CITY · MEMBERSHIP" title="订阅" description="选择年度 VIP 或 SVIP，并在站内通过 USDT 钱包完成一次性付款。不会自动续费。"><Story /></AcademyPageShell>], args: { mine: walletPreviewMine(true), plans: membershipPreviewCatalog(true).plans, preview: true, onRefresh: () => {}, onRecover: () => {}, onCreate: () => {}, onSubmit: () => {} } } satisfies Meta<typeof MembershipWalletSummary>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Unconfigured: Story = {};
+export const AnnualCheckout: Story = {};
+export const Unconfigured: Story = { args: { mine: walletPreviewMine() } };
 export const Pending: Story = { args: { mine: { ...walletPreviewMine(true), orders: [walletPreviewOrder()] } } };
 export const Checking: Story = { args: { mine: { ...walletPreviewMine(true), orders: [walletPreviewOrder()], verifications: [walletPreviewVerification()] } } };
 export const WaitingConfirmation: Story = { args: { mine: { ...walletPreviewMine(true), orders: [walletPreviewOrder()], verifications: [walletPreviewVerification("waiting")] } } };
