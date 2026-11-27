@@ -89,7 +89,7 @@ describe("MembershipWallet authentic owner checkout and proof recovery", () => {
     mocks.submit.mockImplementation(async (input) => { const proof = { ...walletPreviewVerification(), id: "00000000-0000-4000-8000-000000000115", tx_hash: corrected }; mine = { ...mine, verifications: [proof, ...mine.verifications] }; return { order: mine.orders[0], verification: proof, input }; });
     show(mine); fireEvent.change(screen.getByLabelText("核对后的正确交易哈希"), { target: { value: corrected } }); fireEvent.click(screen.getByRole("button", { name: "提交修正哈希核验" })); await screen.findByText(/交易哈希已提交核验/);
     expect(mocks.submit).toHaveBeenCalledWith({ orderId: walletPreviewOrder().id, chain: "bsc", txHash: corrected }); expect(mocks.create).not.toHaveBeenCalled(); expect(screen.getByText("暂无有效 VIP 权益")).toBeDefined();
-    mine = { ...mine, orders: [walletPreviewOrder("paid")], effective: { ...mine.effective, has_vip: true, ai_daily_limit: 50, mentor_discount_bps: 1000 } };
+    mine = { ...mine, orders: [walletPreviewOrder("paid")], effective: { ...mine.effective, has_vip: true, membership_tier: "vip", ai_daily_limit: 50, mentor_discount_bps: 1000 } };
     fireEvent.click(screen.getByRole("button", { name: "核对钱包订单" })); await screen.findByText("有效 VIP 会员"); expect(mocks.submit).toHaveBeenCalledOnce(); expect(mocks.refresh).toHaveBeenCalledOnce(); expect(screen.getAllByText("付款已确认")).toHaveLength(1);
   });
   it("polls only existing invoices at 15 seconds while focused and cleans up on unmount", async () => {
@@ -100,14 +100,14 @@ describe("MembershipWallet authentic owner checkout and proof recovery", () => {
   it("allows renewal and stops polling when a corrected order is paid despite an old waiting proof", async () => {
     vi.useFakeTimers(); vi.spyOn(document, "hasFocus").mockReturnValue(true);
     const initial = { ...walletPreviewMine(true), orders: [walletPreviewOrder()], verifications: [walletPreviewVerification("waiting")] };
-    mocks.mine.mockResolvedValue({ ...initial, orders: [walletPreviewOrder("paid")], effective: { ...initial.effective, has_vip: true, ai_daily_limit: 50, mentor_discount_bps: 1000 } }); show(initial);
+    mocks.mine.mockResolvedValue({ ...initial, orders: [walletPreviewOrder("paid")], effective: { ...initial.effective, has_vip: true, membership_tier: "vip", ai_daily_limit: 50, mentor_discount_bps: 1000 } }); show(initial);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "核对钱包订单" })); }); expect(screen.getByText("有效 VIP 会员")).toBeDefined();
     fireEvent.change(screen.getByLabelText("VIP 方案"), { target: { value: membershipPreviewPlan.prices[0].id } }); fireEvent.change(screen.getByLabelText("付款网络与币种"), { target: { value: "bsc-usdt" } }); fireEvent.click(screen.getByRole("checkbox"));
     expect((screen.getByRole("button", { name: "生成钱包付款订单" }) as HTMLButtonElement).disabled).toBe(false);
     await act(async () => { await vi.advanceTimersByTimeAsync(30000); }); expect(mocks.mine).toHaveBeenCalledOnce(); expect(mocks.create).not.toHaveBeenCalled(); expect(screen.queryByText("等待链上确认")).toBeNull();
   });
   it("only trusts server effective rights and refreshes the route when a newly paid receipt is read", async () => {
-    const pending = { ...walletPreviewMine(true), orders: [walletPreviewOrder()] }; const paid = { ...pending, orders: [walletPreviewOrder("paid")], effective: { ...pending.effective, has_vip: true, ai_daily_limit: 50, mentor_discount_bps: 1000 } }; mocks.mine.mockResolvedValue(paid); show(pending);
+    const pending = { ...walletPreviewMine(true), orders: [walletPreviewOrder()] }; const paid = { ...pending, orders: [walletPreviewOrder("paid")], effective: { ...pending.effective, has_vip: true, membership_tier: "vip", ai_daily_limit: 50, mentor_discount_bps: 1000 } }; mocks.mine.mockResolvedValue(paid); show(pending);
     fireEvent.click(screen.getByRole("button", { name: "核对钱包订单" })); await screen.findByText("有效 VIP 会员"); expect(mocks.refresh).toHaveBeenCalledOnce(); expect(mocks.create).not.toHaveBeenCalled();
   });
   it("makes preview recipients nonpayable and preserves complete amount in every mocked state", () => {

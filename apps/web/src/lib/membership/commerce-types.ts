@@ -2,12 +2,13 @@ import { membershipTextLength, parsePlanReceipt, type MembershipPlan } from "./t
 
 export type MembershipCurrency = "USD" | "CNY" | "HKD";
 export type MembershipPaymentMode = "test" | "live";
+export type MembershipTier = "none" | "vip" | "svip";
 export type MembershipPrice = { id: string; plan_key: string; term_months: 1 | 12; amount_minor: number; currency: MembershipCurrency; published: boolean; revision: number };
 export type CommercePlan = MembershipPlan & { ai_daily_limit: number; mentor_discount_bps: number; prices: MembershipPrice[] };
 export type CommerceSettings = { billing_enabled: boolean; payment_mode: MembershipPaymentMode; revision: number };
 export type MembershipCatalog = Omit<CommerceSettings, "revision"> & { settings_revision: number; purchase_available: boolean; plans: CommercePlan[] };
 export type MembershipExpectedQuote = { price_id: string; plan_key: string; price_revision: number; plan_revision: number; amount_minor: number; currency: MembershipCurrency; term_months: 1 | 12 };
-export type EffectiveMembershipEntitlements = { user_id: string; eligible: boolean; has_vip: boolean; ai_daily_limit: number; mentor_discount_bps: number };
+export type EffectiveMembershipEntitlements = { user_id: string; eligible: boolean; has_vip: boolean; membership_tier: MembershipTier; ai_daily_limit: number; mentor_discount_bps: number };
 export type MembershipOrder = MembershipExpectedQuote & {
   id: string; buyer_id: string; request_id: string; payment_mode: MembershipPaymentMode; livemode: boolean;
   status: "pending" | "paid" | "expired" | "failed" | "refunded";
@@ -32,6 +33,7 @@ const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}
 const key = (v: unknown): v is string => typeof v === "string" && /^[a-z][a-z0-9_]{1,39}$/.test(v);
 const mode = (v: unknown): v is MembershipPaymentMode => v === "test" || v === "live";
 const currency = (v: unknown): v is MembershipCurrency => v === "USD" || v === "CNY" || v === "HKD";
+const tier = (v: unknown): v is MembershipTier => v === "none" || v === "vip" || v === "svip";
 const date = (v: unknown): v is string => typeof v === "string" && Number.isFinite(Date.parse(v));
 function invalid(): never { throw new Error("membership_commerce_response_invalid"); }
 const validPlan = (v: unknown) => { try { parsePlanReceipt(v); return true; } catch { return false; } };
@@ -53,8 +55,10 @@ function settings(v: unknown): v is CommerceSettings {
 }
 function effective(v: unknown): v is EffectiveMembershipEntitlements {
   return record(v) && uuid(v.user_id) && typeof v.eligible === "boolean" && typeof v.has_vip === "boolean"
+    && tier(v.membership_tier) && v.has_vip === (v.membership_tier !== "none")
     && integer(v.ai_daily_limit, 0, 10000) && integer(v.mentor_discount_bps, 0, 10000)
-    && (v.eligible || (!v.has_vip && v.ai_daily_limit === 0 && v.mentor_discount_bps === 0));
+    && (v.eligible || v.membership_tier === "none")
+    && (v.membership_tier !== "none" || (v.ai_daily_limit === 0 && v.mentor_discount_bps === 0));
 }
 function quote(v: unknown): boolean {
   return record(v) && uuid(v.price_id) && key(v.plan_key) && integer(v.price_revision, 1) && integer(v.plan_revision, 1)

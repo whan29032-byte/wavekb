@@ -6,7 +6,7 @@ const id="11111111-1111-4111-8111-111111111111",buyer="22222222-2222-4222-8222-2
 const price={id,plan_key:"vip",term_months:1 as const,amount_minor:5200,currency:"USD" as const,published:true,revision:1};
 const plan={key:"vip",title:"VIP 会员",description:"单次购买",benefits:{ai_daily_analysis:"每日 50 次"},enabled:true,revision:2,ai_daily_limit:50,mentor_discount_bps:1000,prices:[price]};
 const catalog={billing_enabled:false,payment_mode:"test" as const,purchase_available:false,settings_revision:1,plans:[plan]};
-const effective={user_id:buyer,eligible:true,has_vip:false,ai_daily_limit:0,mentor_discount_bps:0};
+const effective={user_id:buyer,eligible:true,has_vip:false,membership_tier:"none",ai_daily_limit:0,mentor_discount_bps:0};
 const order={...membershipQuote(plan,price),id,buyer_id:buyer,request_id:id,payment_mode:"test" as const,livemode:false,status:"pending" as const,title_snapshot:plan.title,
   description_snapshot:plan.description,benefits_snapshot:plan.benefits,ai_daily_limit_snapshot:50,mentor_discount_bps_snapshot:1000,
   provider_session_id:null,checkout_url:null,checkout_expires_at:null,paid_at:null,created_at:"2026-10-10T00:00:00Z"};
@@ -22,6 +22,21 @@ describe("commerce strict response boundaries",()=>{
   });
   it.each([null,undefined,[],{},false,"success"])("rejects malformed receipt %s",(value)=>{
     for(const parser of [parseMembershipCatalog,parseMyMembershipCommerce,parseMembershipCommerceAdminStore,parseCommerceSettings,parseMembershipPrice,parseCommercePlan,parseMembershipOrder,parseEffectiveMembershipEntitlements]) expect(()=>parser(value)).toThrow("membership_commerce_response_invalid");
+  });
+  it.each([
+    {membership_tier:"none",has_vip:false,ai_daily_limit:0,mentor_discount_bps:0},
+    {membership_tier:"vip",has_vip:true,ai_daily_limit:50,mentor_discount_bps:1000},
+    {membership_tier:"svip",has_vip:true,ai_daily_limit:200,mentor_discount_bps:2000},
+  ])("accepts coherent effective membership tier %s",(state)=>{
+    expect(parseEffectiveMembershipEntitlements({...effective,...state})).toEqual({...effective,...state});
+  });
+  it.each([
+    {membership_tier:"invalid"},{membership_tier:"none",has_vip:true},{membership_tier:"vip",has_vip:false},
+    {membership_tier:"svip",has_vip:false},{membership_tier:"none",ai_daily_limit:1},{membership_tier:"none",mentor_discount_bps:1},
+    {eligible:false,membership_tier:"vip",has_vip:true},{eligible:false,membership_tier:"none",ai_daily_limit:50},
+    {eligible:false,membership_tier:"none",mentor_discount_bps:1000},
+  ])("rejects inconsistent effective tier and benefits %s",(patch)=>{
+    expect(()=>parseEffectiveMembershipEntitlements({...effective,...patch})).toThrow("membership_commerce_response_invalid");
   });
   it.each([
     {amount_minor:0},{amount_minor:-1},{amount_minor:5.2},{amount_minor:100000001},{amount_minor:"5200"},{currency:"JPY"},{currency:"usd"},

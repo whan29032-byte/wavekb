@@ -42,6 +42,9 @@ async function fixture(run) {
     const historical=await value(db,'create_mentor_order($1)',[ids.offer]);
     await db.query("update mentor_orders set status='cancelled' where id=$1",[historical]);
     await db.exec(await checkoutMigration('202610100004_membership_benefits.sql'));
+    await db.exec(await checkoutMigration('202610100005_membership_wallet_payments.sql'));
+    await db.exec(await checkoutMigration('202611260001_membership_wallet_bsc_usdt.sql'));
+    await db.exec(await checkoutMigration('202611270001_membership_visual_tiers.sql'));
     await run(db,historical);
   } finally { await db.close(); }
 }
@@ -57,8 +60,8 @@ async function enqueue(db,{key=randomUUID(),source='managed',owner=ids.buyer,inp
 async function usage(db) { await actor(db,ids.buyer); return value(db,'get_my_membership_ai_usage(auth.uid())'); }
 async function paidVip(db,mode='live') {
   await db.exec('reset role'); await db.query('update membership_commerce_settings set billing_enabled=true,payment_mode=$1',[mode]);
-  const price=(await db.query("select x.*,p.revision as plan_revision from membership_prices x join membership_plans p on p.key=x.plan_key where term_months=1")).rows[0];
-  const quote={price_id:price.id,plan_key:'vip',price_revision:price.revision,plan_revision:price.plan_revision,amount_minor:price.amount_minor,currency:price.currency,term_months:1};
+  const price=(await db.query("select x.*,p.revision as plan_revision from membership_prices x join membership_plans p on p.key=x.plan_key where x.plan_key='vip' and term_months=12")).rows[0];
+  const quote={price_id:price.id,plan_key:'vip',price_revision:price.revision,plan_revision:price.plan_revision,amount_minor:price.amount_minor,currency:price.currency,term_months:12};
   await actor(db,null,'service_role');
   let order=await value(db,'prepare_membership_order($1,$2,$3,$4::jsonb)',[ids.buyer,price.id,randomUUID(),JSON.stringify(quote)]);
   order=await value(db,'register_membership_checkout_session($1,$2,$3,$4,now()+interval \'1 day\',$5)',[ids.buyer,order.id,'cs_benefits','https://checkout.stripe.com/c/pay/benefits',mode==='live']);
@@ -66,9 +69,9 @@ async function paidVip(db,mode='live') {
   return order;
 }
 
-test('004 exposes exact schema marker and keeps internal quote/checkout helpers private',()=>fixture(async(db)=>{
+test('visual tiers migration exposes exact schema marker and keeps internal quote/checkout helpers private',()=>fixture(async(db)=>{
   await actor(db,ids.buyer);
-  assert.equal(await value(db,'wavekb_schema_version()'),'202610100004');
+  assert.equal(await value(db,'wavekb_schema_version()'),'202611270001');
   for(const call of ['membership_effective_entitlements(auth.uid())','membership_ai_usage(auth.uid())',`membership_mentor_offer_quote(auth.uid(),'${ids.offer}')`,
     `mentor_checkout_order('${ids.offer}','${ids.method}','${randomUUID()}')`,`release_failed_membership_ai_job('${randomUUID()}')`]) {
     await assert.rejects(value(db,call),/permission denied/);
