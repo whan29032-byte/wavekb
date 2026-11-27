@@ -6,9 +6,25 @@ import { walletPreviewMine } from "./membership-wallet.fixtures";
 import type { WalletCatalog } from "@/lib/membership/wallet-types";
 afterEach(cleanup);
 describe("MembershipPlansCatalog", () => {
+  it("consumes only the canonical annual VIP and SVIP preview catalog", () => {
+    const catalog = membershipPreviewCatalog(true);
+    expect(catalog.plans.map((plan) => [plan.key, plan.ai_daily_limit, plan.mentor_discount_bps,
+      plan.prices.map((price) => [price.term_months, price.amount_minor, price.currency])])).toEqual([
+      ["vip", 50, 1000, [[12, 5200, "USD"]]],
+      ["svip", 200, 2000, [[12, 18800, "USD"]]],
+    ]);
+    render(<MembershipPlansCatalog catalog={catalog} />);
+    expect(screen.getByText("VIP 会员")).toBeDefined();
+    expect(screen.getByText("SVIP 会员")).toBeDefined();
+    expect(screen.getByText(/US\$52\.00/)).toBeDefined();
+    expect(screen.getByText(/US\$188\.00/)).toBeDefined();
+    expect(screen.queryByText(/US\$520\.00/)).toBeNull();
+    expect(screen.queryByText(/\/ 1 个月/)).toBeNull();
+    expect(screen.getAllByText(/\/ 12 个月/)).toHaveLength(2);
+  });
   it("shows confirmed prices and numeric benefits while payment is closed", () => {
     render(<MembershipPlansCatalog catalog={membershipPreviewCatalog()} />);
-    expect(screen.getByText(/US\$52\.00/)).toBeDefined(); expect(screen.getByText(/US\$520\.00/)).toBeDefined();
+    expect(screen.getByText(/US\$52\.00/)).toBeDefined(); expect(screen.getByText(/US\$188\.00/)).toBeDefined();
     expect(screen.getByText("每日 50 次")).toBeDefined(); expect(screen.getByText(/导师优惠 10%（9 折）/)).toBeDefined();
     expect(screen.queryByRole("link", { name: "前往核对并购买" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "免费账户" })).toBeNull();
@@ -38,7 +54,7 @@ describe("MembershipPlansCatalog", () => {
     expect(screen.queryByText(/当前为测试付款模式/)).toBeNull();
     for (const route of wallet.routes) expect(screen.queryByText(route.recipient!, { exact: false })).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByText(/US\$52\.00/)).toBeDefined(); expect(screen.getByText(/US\$520\.00/)).toBeDefined();
+    expect(screen.getByText(/US\$52\.00/)).toBeDefined(); expect(screen.getByText(/US\$188\.00/)).toBeDefined();
   });
   it("never treats card availability as wallet availability", () => {
     render(<MembershipPlansCatalog catalog={membershipPreviewCatalog(true)} walletCatalog={walletPreviewMine().catalog} signedIn personalCenterHref="/member/12345" />);

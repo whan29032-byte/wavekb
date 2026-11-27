@@ -1,8 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MembershipWallet, MembershipWalletSummary } from "./membership-wallet";
 import { walletPreviewMine, walletPreviewOrder, walletPreviewVerification } from "./membership-wallet.fixtures";
-import { membershipPreviewActor, membershipPreviewMine, membershipPreviewPlan } from "./membership-commerce.fixtures";
+import { membershipPreviewActor, membershipPreviewCatalog, membershipPreviewMine, membershipPreviewPlan } from "./membership-commerce.fixtures";
 import { readWalletAttempt, walletAttemptKey } from "@/lib/membership/wallet-recovery";
 import { MembershipWalletCheckoutError } from "@/lib/membership/wallet-client-repository";
 import { installBrowserStorage } from "@/test/browser-storage";
@@ -20,8 +20,18 @@ async function buy() {
   fireEvent.click(screen.getByRole("checkbox"));
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "生成钱包付款订单" })); });
 }
-function show(initial = walletPreviewMine(true)) { return render(<MembershipWallet actorId={membershipPreviewActor} initial={initial} initialPlans={[membershipPreviewPlan]} />); }
+function show(initial = walletPreviewMine(true)) { return render(<MembershipWallet actorId={membershipPreviewActor} initial={initial} initialPlans={membershipPreviewCatalog(true).plans} />); }
 describe("MembershipWallet authentic owner checkout and proof recovery", () => {
+  it("consumes annual VIP and SVIP preview quotes without a monthly option", () => {
+    show();
+    const options = within(screen.getByLabelText("VIP 方案")).getAllByRole("option").map((option) => option.textContent);
+    expect(options).toEqual([
+      "请选择月度或年度方案",
+      "VIP 会员 · 年度 · 基价 52.000000 USDT",
+      "SVIP 会员 · 年度 · 基价 188.000000 USDT",
+    ]);
+    expect(options.join(" ")).not.toContain("· 月度 ·");
+  });
   it("keeps missing recipients/default gates closed without an invented address or free product", () => {
     show(walletPreviewMine()); expect(screen.getByText(/钱包收款尚未配置或未开放/)).toBeDefined(); expect(screen.queryByRole("button", { name: "生成钱包付款订单" })).toBeNull(); expect(screen.queryByText(/0x1111/)).toBeNull(); expect(screen.getByText("暂无有效 VIP 权益")).toBeDefined(); expect(mocks.create).not.toHaveBeenCalled();
   });

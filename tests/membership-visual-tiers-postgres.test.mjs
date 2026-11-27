@@ -14,7 +14,7 @@ async function fixture(run) {
   try {
     await db.exec(`grant usage on schema auth to anon,authenticated,service_role;
       create function public.is_admin() returns boolean language sql stable security definer as $$
-        select exists(select 1 from profiles where id=auth.uid() and role='admin' and account_status='active') $$;
+        select exists(select 1 from public.profiles where id=auth.uid() and role='admin' and account_status='active') $$;
       create table public.workbench_analyses(id uuid primary key,owner_id uuid not null,schema_version text default 'workbench-v1');
       create table public.ai_providers(id uuid primary key,enabled boolean default true);
       create table public.ai_models(id uuid primary key,provider_id uuid references ai_providers,enabled boolean default true);
@@ -31,7 +31,16 @@ async function fixture(run) {
   } finally { await db.close(); }
 }
 async function migrate(db) { await db.exec('reset role'); await db.exec(await load('202611270001_membership_visual_tiers.sql')); }
+async function migratePolicy(db) { await migrate(db); await db.exec(await load('202611270002_membership_visual_tiers_policy.sql')); }
 async function effective(db) { await actor(db,ids.buyer); return value(db,'get_effective_membership_entitlements(auth.uid())'); }
+async function configurePurchases(db) {
+  await db.exec(`reset role;
+    update membership_commerce_settings set billing_enabled=true,payment_mode='test';
+    update membership_wallet_settings set enabled=true;
+    update membership_wallet_routes set recipient='0x1111111111111111111111111111111111111111',enabled=true where id='bsc-usdt';`);
+}
+const quote = row => ({price_id:row.id,plan_key:row.plan_key,price_revision:row.revision,plan_revision:row.plan_revision,
+  amount_minor:row.amount_minor,currency:row.currency,term_months:row.term_months});
 
 test('annual VIP/SVIP catalog migration preserves historical rows and increments revisions only for actual changes',()=>fixture(async db=>{
   const beforePrices=(await db.query("select * from membership_prices where plan_key='vip' and currency='USD' order by term_months")).rows;
@@ -94,6 +103,21 @@ test('annual VIP/SVIP catalog migration preserves historical rows and increments
   assert.deepEqual((await db.query('select key,revision from membership_plans order by key')).rows,once.plans);
   assert.deepEqual((await db.query('select id,revision from membership_prices order by id')).rows,once.prices);
   assert.equal((await db.query("select revision from membership_plans where key='vip'")).rows[0].revision,beforeVip.revision+1);
+  const frozenBeforePolicy={
+    commerceOrder:(await db.query('select * from membership_orders where id=$1',[historicalOrder])).rows[0],
+    commerceGrant:(await db.query('select * from membership_purchase_grants where id=$1',[historicalGrant])).rows[0],
+    walletOrder:(await db.query('select * from membership_wallet_orders where id=$1',[historicalWalletOrder])).rows[0],
+    walletGrant:(await db.query('select * from membership_wallet_grants where id=$1',[historicalWalletGrant])).rows[0],
+  };
+  const policy=await load('202611270002_membership_visual_tiers_policy.sql');
+  await db.exec(policy); await db.exec(policy);
+  assert.equal(await value(db,'wavekb_schema_version()'),'202611270002');
+  assert.deepEqual({
+    commerceOrder:(await db.query('select * from membership_orders where id=$1',[historicalOrder])).rows[0],
+    commerceGrant:(await db.query('select * from membership_purchase_grants where id=$1',[historicalGrant])).rows[0],
+    walletOrder:(await db.query('select * from membership_wallet_orders where id=$1',[historicalWalletOrder])).rows[0],
+    walletGrant:(await db.query('select * from membership_wallet_grants where id=$1',[historicalWalletGrant])).rows[0],
+  },frozenBeforePolicy);
 }));
 
 test('effective tier selects SVIP over VIP while each benefit takes the maximum manual, commerce, or wallet value',()=>fixture(async db=>{
@@ -137,4 +161,80 @@ test('effective tier selects SVIP over VIP while each benefit takes the maximum 
   await db.query("update membership_grants set status='revoked' where user_id=$1",[ids.buyer]);
   await db.query("update membership_wallet_grants set status='revoked' where id=$1",[walletGrant]);
   assert.deepEqual(await effective(db),{user_id:ids.buyer,eligible:true,has_vip:false,membership_tier:'none',ai_daily_limit:0,mentor_discount_bps:0});
+}));
+
+test('admin writes reject every noncanonical published tier price and fixed entitlement mutation',()=>fixture(async db=>{
+  await migratePolicy(db);
+  await db.query("update profiles set role='admin' where id=$1",[ids.owner]);
+  const rows=(await db.query(`select x.*,p.revision plan_revision from membership_prices x join membership_plans p on p.key=x.plan_key
+    where x.plan_key in ('vip','svip') order by x.plan_key,x.term_months`)).rows;
+  const monthly=rows.find(row=>row.plan_key==='vip'&&row.term_months===1);
+  const vip=rows.find(row=>row.plan_key==='vip'&&row.term_months===12);
+  const svip=rows.find(row=>row.plan_key==='svip'&&row.term_months===12);
+  await actor(db,ids.owner);
+  const attempts=[
+    [monthly.id,'vip',1,5200,'USD',true,monthly.revision,'publish monthly price','cccccccc-cccc-4ccc-8ccc-ccccccccccc1'],
+    [vip.id,'vip',12,5300,'USD',true,vip.revision,'change canonical amount','cccccccc-cccc-4ccc-8ccc-ccccccccccc2'],
+    ['cccccccc-cccc-4ccc-8ccc-ccccccccccc3','svip',12,18800,'CNY',true,0,'publish wrong currency','cccccccc-cccc-4ccc-8ccc-ccccccccccc4'],
+  ];
+  for(const attempt of attempts) await assert.rejects(
+    db.query('select admin_save_membership_price($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[...attempt,ids.owner]),
+    /membership_price_policy_invalid/);
+  await assert.rejects(db.query('select admin_save_membership_entitlements($1,$2,$3,$4,$5,$6,$7)',
+    ['vip',51,1000,vip.plan_revision,'change fixed quota','cccccccc-cccc-4ccc-8ccc-ccccccccccc5',ids.owner]),/membership_entitlements_policy_invalid/);
+  await assert.rejects(db.query('select admin_save_membership_entitlements($1,$2,$3,$4,$5,$6,$7)',
+    ['svip',200,2100,svip.plan_revision,'change fixed discount','cccccccc-cccc-4ccc-8ccc-ccccccccccc6',ids.owner]),/membership_entitlements_policy_invalid/);
+}));
+
+test('both real checkout paths reject a corrupt published monthly row even if the price write guard is bypassed',()=>fixture(async db=>{
+  await migratePolicy(db); await configurePurchases(db);
+  const monthly=(await db.query(`select x.*,p.revision plan_revision from membership_prices x join membership_plans p on p.key=x.plan_key
+    where x.plan_key='vip' and x.term_months=1 and x.currency='USD'`)).rows[0];
+  const hasGuard=await value(db,"exists(select 1 from pg_trigger where tgname='membership_price_policy_guard' and not tgisinternal)");
+  if(hasGuard) await db.exec('alter table membership_prices disable trigger membership_price_policy_guard');
+  await db.query('update membership_prices set published=true where id=$1',[monthly.id]);
+  if(hasGuard) await db.exec('alter table membership_prices enable trigger membership_price_policy_guard');
+  const expected=JSON.stringify(quote(monthly));
+  const routeRevision=await value(db,"(select revision from membership_wallet_routes where id='bsc-usdt')");
+  await actor(db,null,'service_role');
+  await assert.rejects(db.query('select prepare_membership_order($1,$2,$3,$4::jsonb)',
+    [ids.buyer,monthly.id,'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',expected]),/membership_purchase_policy_invalid/);
+  const walletExpected=JSON.stringify({...quote(monthly),route_revision:routeRevision});
+  await assert.rejects(db.query('select prepare_membership_wallet_order($1,$2,$3,$4,$5::jsonb)',
+    [ids.other,monthly.id,'bsc-usdt','dddddddd-dddd-4ddd-8ddd-ddddddddddd2',walletExpected]),/membership_purchase_policy_invalid/);
+  await db.exec('reset role');
+  assert.equal(await value(db,"(select count(*)::integer from membership_orders where request_id='dddddddd-dddd-4ddd-8ddd-ddddddddddd1')"),0);
+  assert.equal(await value(db,"(select count(*)::integer from membership_wallet_orders where request_id='dddddddd-dddd-4ddd-8ddd-ddddddddddd2')"),0);
+}));
+
+test('canonical annual VIP and SVIP can be unpublished, republished, and purchased without rewriting history',()=>fixture(async db=>{
+  await migratePolicy(db); await configurePurchases(db);
+  assert.equal(await value(db,'wavekb_schema_version()'),'202611270002');
+  await db.query("update profiles set role='admin' where id=$1",[ids.owner]);
+  const prices=(await db.query(`select x.*,p.revision plan_revision from membership_prices x join membership_plans p on p.key=x.plan_key
+    where x.published and x.term_months=12 order by x.plan_key`)).rows;
+  const svip=prices.find(row=>row.plan_key==='svip'),vip=prices.find(row=>row.plan_key==='vip');
+  await actor(db,ids.owner);
+  for(const [index,row] of [vip,svip].entries()) {
+    await db.query('select admin_save_membership_price($1,$2,$3,$4,$5,false,$6,$7,$8,$9)',
+      [row.id,row.plan_key,12,row.amount_minor,'USD',row.revision,'temporarily unpublish',`eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee${index*2+1}`,ids.owner]);
+    await db.exec('reset role');
+    const unpublished=(await db.query('select * from membership_prices where id=$1',[row.id])).rows[0];
+    assert.equal(unpublished.published,false);
+    await actor(db,ids.owner);
+    await db.query('select admin_save_membership_price($1,$2,$3,$4,$5,true,$6,$7,$8,$9)',
+      [row.id,row.plan_key,12,row.amount_minor,'USD',unpublished.revision,'restore canonical annual',`eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee${index*2+2}`,ids.owner]);
+    await db.exec('reset role');
+  }
+  const current=(await db.query(`select x.*,p.revision plan_revision from membership_prices x join membership_plans p on p.key=x.plan_key
+    where x.published and x.term_months=12 order by x.plan_key`)).rows;
+  const currentSvip=current.find(row=>row.plan_key==='svip'),currentVip=current.find(row=>row.plan_key==='vip');
+  const routeRevision=await value(db,"(select revision from membership_wallet_routes where id='bsc-usdt')");
+  await actor(db,null,'service_role');
+  const commerce=(await db.query('select prepare_membership_order($1,$2,$3,$4::jsonb) receipt',
+    [ids.buyer,currentVip.id,'ffffffff-ffff-4fff-8fff-fffffffffff1',JSON.stringify(quote(currentVip))])).rows[0].receipt;
+  assert.equal(commerce.amount_minor,5200); assert.equal(commerce.term_months,12); assert.equal(commerce.plan_key,'vip');
+  const wallet=(await db.query('select prepare_membership_wallet_order($1,$2,$3,$4,$5::jsonb) receipt',
+    [ids.other,currentSvip.id,'bsc-usdt','ffffffff-ffff-4fff-8fff-fffffffffff2',JSON.stringify({...quote(currentSvip),route_revision:routeRevision})])).rows[0].receipt;
+  assert.equal(wallet.amount_minor,18800); assert.equal(wallet.term_months,12); assert.equal(wallet.plan_key,'svip');
 }));
