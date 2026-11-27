@@ -89,6 +89,72 @@ async function readyToPay() {
 }
 
 describe("mentor payment reliability", () => {
+  const attemptKey = "wavekb:mentor-payment-attempt:student:mentor";
+  const transferKey = "wavekb:mentor-transfer-pin:student:mentor";
+
+  function writeOtherTabAttempt() {
+    const prior = JSON.parse(localStorage.getItem(transferKey)!);
+    const pin = JSON.stringify({ ...prior, id: "replacement-pin", paymentMethodId: "replacement-method" });
+    const checkpoint = JSON.stringify({ ...JSON.parse(pin), startedAt: "2026-09-05", buyerNote: "",
+      requestId: "f02956bc-fce9-4da4-a91b-764280d44a33", transferPinRaw: pin });
+    localStorage.setItem(transferKey, pin);
+    localStorage.setItem(attemptKey, checkpoint);
+    return checkpoint;
+  }
+
+  it("preserves the other tab's request if the pin changes while authentication is pending", async () => {
+    checkout();
+    const submit = await readyToPay();
+    const authenticated = { data: { user: { id: "student" } }, error: null };
+    let finishAuth!: (result: typeof authenticated) => void;
+    const getUser = vi.fn().mockImplementationOnce(() => new Promise((resolve) => { finishAuth = resolve; })).mockResolvedValue(authenticated);
+    boundary.client.auth = { getUser };
+    fireEvent.click(submit);
+    expect(getUser).toHaveBeenCalledOnce();
+    const otherTab = writeOtherTabAttempt();
+    await act(async () => { finishAuth(authenticated); });
+    expect(await screen.findByText(/付款核对标记已经变化/)).toBeDefined();
+    expect(localStorage.getItem(attemptKey)).toBe(otherTab);
+    expect(writes).toEqual([]);
+  });
+
+  it.each([
+    { result: "a receipt", response: { data: { order_id: "order", claim_id: "claim" }, error: null } },
+    { result: "a definite rejection", response: { data: null, error: { code: "P0001", message: "offer_changed" } } },
+    { result: "a retired-method rejection", response: { data: null, error: { code: "P0001", message: "payment_method_unavailable" } } },
+  ])("preserves the other tab's request when the earlier submission gets $result", async ({ response }) => {
+    let finishSubmit!: (value: typeof response) => void;
+    const rpc = vi.fn(() => new Promise((resolve) => { finishSubmit = resolve; }));
+    boundary.client.rpc = rpc;
+    checkout();
+    fireEvent.click(await readyToPay());
+    await waitFor(() => expect(rpc).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(attemptKey)).toContain('"paymentMethodId":"method"');
+    const otherTab = writeOtherTabAttempt();
+    await act(async () => { finishSubmit(response); });
+    expect(localStorage.getItem(attemptKey)).toBe(otherTab);
+    expect(rpc).toHaveBeenCalledOnce();
+  });
+
+  it("preserves the other tab's request when an earlier cancellation resolves for the same order", async () => {
+    orders = [pendingOrder];
+    const legacy = { ownerId: "student", mentorId: "mentor", startedAt: "2026-09-05", orderId: "order" };
+    localStorage.setItem(attemptKey, JSON.stringify(legacy));
+    let finishCancellation!: (value: { data: string; error: null }) => void;
+    const rpc = vi.fn(() => new Promise((resolve) => { finishCancellation = resolve; }));
+    boundary.client.rpc = rpc;
+    checkout();
+    const cancel = await screen.findByRole("button", { name: "取消未付款原订单" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "我确认此订单从未转账，需要取消" }));
+    fireEvent.click(cancel);
+    expect(rpc).toHaveBeenCalledOnce();
+    const replacement = JSON.stringify({ ...legacy, requestId: "f02956bc-fce9-4da4-a91b-764280d44a33" });
+    localStorage.setItem(attemptKey, replacement);
+    orders = [];
+    await act(async () => { finishCancellation({ data: "order", error: null }); });
+    expect(localStorage.getItem(attemptKey)).toBe(replacement);
+  });
+
   it("never exposes or submits a replacement destination after reload before the first declaration", async () => {
     const view = checkout();
     const firstAddress = method.account_value;

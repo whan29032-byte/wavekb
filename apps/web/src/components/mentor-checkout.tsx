@@ -35,6 +35,16 @@ type PaymentAttempt = { ownerId: string; mentorId: string; startedAt: string; or
 type TransferPin = { id: string; ownerId: string; mentorId: string; offerId: string; paymentMethodId: string; expectedQuote: MentorOfferQuote };
 type StoredTransfer = { raw: string; pin: TransferPin | null };
 
+function samePaymentAttempt(current: PaymentAttempt | null, expected?: PaymentAttempt) {
+  if (!current || !expected || current.ownerId !== expected.ownerId || current.mentorId !== expected.mentorId) return false;
+  if (expected.requestId) return current.requestId === expected.requestId;
+  return !current.requestId && Boolean(expected.orderId) && current.orderId === expected.orderId && current.startedAt === expected.startedAt;
+}
+
+function storedPaymentAttemptMatches(stored: string | null, expected?: PaymentAttempt) {
+  return Boolean(stored && expected && samePaymentAttempt(JSON.parse(stored) as PaymentAttempt | null, expected));
+}
+
 function expectedQuote(quote: MentorOfferQuote): MentorOfferQuote {
   return { price_cents: quote.price_cents, currency: quote.currency, duration_days: quote.duration_days, weekly_questions: quote.weekly_questions };
 }
@@ -118,6 +128,14 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
     }
   }, [transferKey]);
 
+  const clearOwnedAttempt = useCallback((expected?: PaymentAttempt | null, releaseTransfer = false) => {
+    if (!expected || !storedPaymentAttemptMatches(localStorage.getItem(attemptKey), expected)) return false;
+    if (releaseTransfer) clearKnownTransfer(expected.transferPinRaw);
+    localStorage.removeItem(attemptKey);
+    setAttempt((current) => samePaymentAttempt(current, expected) ? null : current);
+    return true;
+  }, [attemptKey, clearKnownTransfer]);
+
   useEffect(() => {
     if (!actorId || !offerId) return;
     let cancelled = false;
@@ -190,14 +208,11 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
     if (!attempt?.orderId || claims.loading || claims.error || !claims.claims.some((claim) => claim.order_id === attempt.orderId)) return;
     const timer = window.setTimeout(() => {
       try {
-        clearKnownTransfer(attempt.transferPinRaw);
-        localStorage.removeItem(attemptKey);
-        setAttempt(null);
-        setUncertain(false);
+        if (clearOwnedAttempt(attempt, true)) setUncertain(false);
       } catch { /* Keep the checkpoint if local cleanup cannot be confirmed. */ }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [attempt, attemptKey, claims.loading, claims.error, claims.claims, clearKnownTransfer]);
+  }, [attempt, claims.loading, claims.error, claims.claims, clearOwnedAttempt]);
 
   useEffect(() => {
     if (status !== "submitted" || submittedAfterRevision.current === null || claims.loading || claims.error || claims.revision <= submittedAfterRevision.current || pendingClaims.length || claims.pendingOrders.length) return;
@@ -280,7 +295,7 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
         if (existing.ownerId === actorId && existing.mentorId === mentorId) setAttempt(existing);
         throw new Error("已有待核实的付款提交，可能来自另一标签页。请先核对原订单。");
       }
-      if (retry && (!stored || JSON.parse(stored).requestId !== retry.requestId)) throw new Error("付款核对标记已经变化，请刷新后核对原订单。");
+      if (retry && !storedPaymentAttemptMatches(stored, retry)) throw new Error("付款核对标记已经变化，请刷新后核对原订单。");
       if (retry) checkpoint = retry;
       else if (verifiedTransfer && transfer) {
         checkpoint = { ownerId: actorId, mentorId, buyerNote, startedAt: new Date().toISOString(), requestId: crypto.randomUUID(),
@@ -291,21 +306,35 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
       setAttempt(checkpoint);
       requestStarted = true;
       const receipt = await submitManualMentorPayment(client, { offerId: checkpoint.offerId!, paymentMethodId: checkpoint.paymentMethodId!, buyerNote: checkpoint.buyerNote!, requestId: checkpoint.requestId!, expectedQuote: checkpoint.expectedQuote! });
-      setAttempt({ ...checkpoint, orderId: receipt.orderId });
-      submittedAfterRevision.current = claims.revision;
-      setUncertain(false);
-      setStatus("submitted");
+      const confirmedAttempt = { ...checkpoint, orderId: receipt.orderId };
       try {
-        clearKnownTransfer(checkpoint.transferPinRaw);
-        localStorage.removeItem(attemptKey);
-        setAttempt(null);
-      } catch { /* A known claim is still protected by the server read. */ }
+        if (clearOwnedAttempt(confirmedAttempt, true)) {
+          submittedAfterRevision.current = claims.revision;
+          setUncertain(false);
+          setStatus("submitted");
+        } else {
+          setTransferProblem(changedPinMessage);
+          setStatus("idle");
+        }
+      } catch {
+        // Keep the owner and its receipt available for authoritative claim recovery.
+        setAttempt((current) => samePaymentAttempt(current, confirmedAttempt) ? confirmedAttempt : current);
+        setStatus("idle");
+      }
       await claims.refresh();
     } catch (submitError) {
       if (requestStarted && checkpoint && submitError instanceof Error && submitError.message === "payment_method_unavailable") {
         const retired = { ...checkpoint, recipientRetired: true };
-        try { localStorage.setItem(attemptKey, JSON.stringify(retired)); } catch { /* Keep the active tab blocked if storage is unavailable. */ }
-        setAttempt(retired);
+        try {
+          if (!storedPaymentAttemptMatches(localStorage.getItem(attemptKey), checkpoint)) {
+            setTransferProblem(changedPinMessage);
+            setStatus("idle");
+            await claims.refresh();
+            return;
+          }
+          localStorage.setItem(attemptKey, JSON.stringify(retired));
+        } catch { /* Keep the active tab blocked if storage is unavailable. */ }
+        setAttempt((current) => samePaymentAttempt(current, retired) ? retired : current);
         setError(retiredRecipientMessage);
         setUncertain(true);
         setStatus("idle");
@@ -316,8 +345,9 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
       setError(`${friendlyError(submitError)}${unknown ? " 请核对原请求，不要重复转账；重试只核对同一次付款。" : " 尚未创建新的付款声明，可核对后重新提交。"}`);
       setUncertain(unknown);
       if (!unknown) {
-        try { localStorage.removeItem(attemptKey); } catch { /* No server write occurred; the marker can be retried after storage recovers. */ }
-        setAttempt(null);
+        try {
+          if (!clearOwnedAttempt(checkpoint) && requestStarted) setTransferProblem(changedPinMessage);
+        } catch { /* The owned marker can be rechecked after storage recovers. */ }
       }
       setStatus("idle");
       await claims.refresh();
@@ -334,19 +364,22 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
 
   function orderResolved(orderId: string) {
     if (attempt?.orderId !== orderId) return;
-    try { clearKnownTransfer(attempt.transferPinRaw); localStorage.removeItem(attemptKey); setAttempt(null); setUncertain(false); } catch { /* Preserve the checkpoint until cleanup succeeds. */ }
+    try { if (clearOwnedAttempt(attempt, true)) setUncertain(false); } catch { /* Preserve the checkpoint until cleanup succeeds. */ }
   }
 
   function restartUnpaidAttempt() {
     if (submissionLock.current || !window.confirm("确认你未转账？已转账请联系导师核对，勿重复转账。")) return;
     try {
       const storedAttempt = localStorage.getItem(attemptKey);
-      const matchesAttempt = attempt?.recipientRetired ? JSON.parse(storedAttempt ?? "null")?.requestId === attempt.requestId : storedAttempt === null;
+      const matchesAttempt = attempt?.recipientRetired ? storedPaymentAttemptMatches(storedAttempt, attempt) : storedAttempt === null;
       if (!matchesAttempt || localStorage.getItem(transferKey) !== (transfer?.raw ?? null)) {
         setTransferProblem(changedPinMessage);
         return;
       }
-      if (storedAttempt !== null) localStorage.removeItem(attemptKey);
+      if (storedAttempt !== null && !clearOwnedAttempt(attempt)) {
+        setTransferProblem(changedPinMessage);
+        return;
+      }
       if (transfer) localStorage.removeItem(transferKey);
       if (attempt?.recipientRetired) {
         // The server rejected the currently rendered method. Fetch the latest
