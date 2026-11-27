@@ -27,8 +27,8 @@ const meta = {
     mentorName: "林舟",
     returnPath: "/mentors/11111111-1111-4111-8111-111111111111",
     offers: [
-      { id: "offer-1", name: "30 天结构陪跑", description: "适合正在建立计数体系的交易者，围绕主计数、备选计数和失效条件逐步复盘。", price_cents: 12800, currency: "USDT", duration_days: 30, weekly_questions: 3, active: true },
-      { id: "offer-2", name: "90 天进阶复盘", description: "适合已有规则框架、希望持续校准结构判断与执行纪律的交易者。", price_cents: 29800, currency: "USDT", duration_days: 90, weekly_questions: 5, active: true },
+      { id: "offer-1", name: "30 天结构陪跑", description: "适合正在建立计数体系的交易者，围绕主计数、备选计数和失效条件逐步复盘。", image_url: null, price_cents: 12800, currency: "USDT", duration_days: 30, weekly_questions: 3, active: true },
+      { id: "offer-2", name: "90 天进阶复盘", description: "适合已有规则框架、希望持续校准结构判断与执行纪律的交易者。", image_url: null, price_cents: 29800, currency: "USDT", duration_days: 90, weekly_questions: 5, active: true },
     ],
     paymentMethods: [
       { id: "method-1", kind: "binance", label: "币安 UID", account_name: "Wave Mentor", account_value: "821064218", network: "USDT", instructions: "请核对收款昵称，不要在转账备注中填写敏感信息。", active: true },

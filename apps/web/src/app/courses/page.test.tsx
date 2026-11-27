@@ -1,23 +1,41 @@
-import type { ComponentType } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-async function optionalModule<T>(path: string): Promise<T | null> {
-  return import(/* @vite-ignore */ path).catch(() => null) as Promise<T | null>;
-}
+const repository = vi.hoisted(() => ({ list: vi.fn() }));
+vi.mock("@/lib/mentor/server-repository", () => ({ listMentorCatalog: repository.list }));
+
+import CoursesPage from "./page";
 
 afterEach(cleanup);
+beforeEach(() => { repository.list.mockReset(); });
 
-it("ships a truthful empty course catalog until real mentor offers are connected", async () => {
-  const routeModule = await optionalModule<{ default: ComponentType }>("./page");
-
-  expect(routeModule).not.toBeNull();
-  if (!routeModule) return;
-
-  render(<routeModule.default />);
+it("loads active mentor offers into the course catalog without inventing catalog data", async () => {
+  repository.list.mockResolvedValue([{
+    mentor_id: "real-mentor", display_name: "真实导师", headline: "", bio: "", avatar_url: null,
+    specialties: [], credentials: [], languages: [], verification_label: "认证导师",
+    offers: [{ id: "real-offer", mentor_id: "real-mentor", name: "真实课程", description: "来自目录", image_url: null, price_cents: 5200, currency: "USDT", duration_days: 30, weekly_questions: 3, active: true }],
+  }]);
+  render(await CoursesPage());
+  expect(repository.list).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("heading", { level: 1, name: "课程" })).toBeDefined();
-  expect(screen.getByRole("heading", { level: 2, name: "当前暂无可购买课程" })).toBeDefined();
-  expect(screen.getByText(/导师发布并上架课程后/)).toBeDefined();
-  expect(screen.queryByRole("button", { name: /购买|报名/ })).toBeNull();
-  expect(screen.getByRole("link", { name: "查看导师方案" }).getAttribute("href")).toBe("/mentors");
+  expect(screen.getByRole("heading", { name: "真实课程" })).toBeDefined();
+  expect(screen.getByRole("link", { name: "立即查看并购买" }).getAttribute("href")).toBe("/mentors/real-mentor?offer=real-offer");
+});
+
+it("renders a truthful no-purchase empty state when no active offer exists", async () => {
+  repository.list.mockResolvedValue([{
+    mentor_id: "mentor", display_name: "导师", headline: "", bio: "", avatar_url: null,
+    specialties: [], credentials: [], languages: [], verification_label: "认证导师",
+    offers: [{ id: "inactive", name: "已下架", description: "", image_url: null, price_cents: 5200, currency: "USDT", duration_days: 30, weekly_questions: 3, active: false }],
+  }]);
+  render(await CoursesPage());
+  expect(screen.getByRole("heading", { name: "当前暂无可购买课程" })).toBeDefined();
+  expect(screen.queryByRole("link", { name: "立即查看并购买" })).toBeNull();
+});
+
+it("distinguishes a catalog read failure from an empty catalog", async () => {
+  repository.list.mockRejectedValue(new Error("catalog unavailable"));
+  render(await CoursesPage());
+  expect(screen.getByRole("alert").textContent).toContain("课程目录暂时无法读取");
+  expect(screen.queryByText("当前暂无可购买课程")).toBeNull();
 });

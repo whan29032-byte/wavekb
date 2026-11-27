@@ -310,6 +310,7 @@ export type MentorOffer = {
   mentor_id?: string;
   name: string;
   description: string;
+  image_url: string | null;
   price_cents: number;
   currency: string;
   duration_days: number;

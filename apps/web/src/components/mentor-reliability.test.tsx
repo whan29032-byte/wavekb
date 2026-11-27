@@ -21,7 +21,7 @@ vi.mock("@/lib/mentor/server-repository", () => ({
   listMentorCatalog: async () => [{ mentor_id: "mentor", display_name: "导师", specialties: [], credentials: [], languages: [], offers: [{ ...offer, price_cents: 50000 }, { ...offer, id: "cheapest", price_cents: 10000 }, { ...offer, id: "disabled", price_cents: 100, active: false }] }],
 }));
 
-const offer: MentorOffer = { id: "offer", name: "30 天辅导", description: "", price_cents: 10000, currency: "USDT", duration_days: 30, weekly_questions: 3, active: true };
+const offer: MentorOffer = { id: "offer", name: "30 天辅导", description: "", image_url: null, price_cents: 10000, currency: "USDT", duration_days: 30, weekly_questions: 3, active: true };
 const method: MentorPaymentMethod = { id: "method", mentor_id: "mentor", kind: "binance", label: "币安 UID", account_name: "导师", account_value: "123456789", network: "USDT", instructions: "", active: true };
 const claim = { id: "claim", order_id: "order", buyer_id: "student", mentor_id: "mentor", payment_method_id: "method", status: "submitted", submitted_at: "2026-09-01T00:00:00Z", reviewed_at: null };
 const pendingOrder = { id: "order", buyer_id: "student", mentor_id: "mentor", offer_id: "offer", payment_method_id: "method", payment_provider: "manual", status: "pending", created_at: "2026-09-01T00:00:00Z" };
@@ -75,6 +75,19 @@ function checkout(paymentMethod = method) {
 }
 
 describe("mentor payment reliability", () => {
+  it("preserves the selected course in the signed-out login link without a write", () => {
+    render(<MentorCheckout actorId={null} mentorName="导师" offers={[offer]} paymentMethods={[]} returnPath="/mentors/mentor" initialOfferId={offer.id} />);
+    expect(screen.getByRole("link", { name: "登录账户" }).getAttribute("href")).toBe("/login?next=%2Fmentors%2Fmentor%3Foffer%3Doffer");
+    expect(writes).toEqual([]);
+  });
+
+  it("preselects only the requested active offer without submitting or creating an order", async () => {
+    const requested = { ...offer, id: "requested", name: "指定课程" };
+    render(<MentorCheckout actorId="student" mentorName="导师" offers={[offer, requested]} paymentMethods={[method]} returnPath="/mentors/mentor" initialOfferId="requested" />);
+    expect((await screen.findByRole("radio", { name: /指定课程/ }) as HTMLInputElement).checked).toBe(true);
+    expect(writes).toEqual([]);
+  });
+
   it("shows and freezes the authenticated discounted quote, not the offer base amount", async () => {
     quoteBoundary.read.mockResolvedValue({ price_cents: 9000, base_price_cents: 10000, discount_bps: 1000, currency: "USDT", duration_days: 30, weekly_questions: 3 });
     const rpc = vi.fn().mockResolvedValue({ data: { order_id: "order", claim_id: "claim" }, error: null });

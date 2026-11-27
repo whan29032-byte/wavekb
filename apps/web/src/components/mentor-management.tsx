@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+/* eslint-disable @next/next/no-img-element -- Mentor cover previews include local Blob and dynamic Supabase URLs. */
+
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Check, ChatsCircle, PencilSimple, Plus, X } from "@phosphor-icons/react";
+import { Check, ChatsCircle, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
 import { formatMentorPrice, type MentorOffer, type MentorPaymentClaim, type MentorPaymentMethod, type MentorSettings, type MentorStudent } from "@wavekb/domain";
 import { Button, Field, FieldMessage, Input, Label, Textarea } from "@wavekb/ui";
 import { createClient } from "@/lib/supabase/client";
 import { reviewMentorPaymentClaim, saveMentorOffer, saveMentorPaymentMethod } from "@/lib/mentor/client-repository";
+import { removeMentorOfferCoverWithClient, replaceMentorOfferCoverWithClient, validateCourseCoverFile } from "@/lib/mentor/course-images";
 
 const selectClassName = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50";
 const paymentKinds: Array<[MentorPaymentMethod["kind"], string]> = [["alipay", "支付宝"], ["wechat", "微信"], ["bank", "银行卡"], ["binance", "币安"], ["crypto", "链上地址"], ["other", "其他"]];
@@ -31,8 +34,52 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
   const [methodPending, setMethodPending] = useState(false);
   const [reviewingClaim, setReviewingClaim] = useState<string | null>(null);
   const [offerStatus, setOfferStatus] = useState("");
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState("");
   const [methodStatus, setMethodStatus] = useState("");
   const [claimError, setClaimError] = useState("");
+
+  useEffect(() => () => { if (coverPreview.startsWith("blob:")) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
+
+  function beginEditOffer(offer: MentorOffer | null) {
+    setEditingOffer(offer);
+    setCoverFile(null);
+    setCoverPreview(offer?.image_url || "");
+    setOfferStatus("");
+  }
+
+  function selectCover(file: File | null) {
+    if (!file) return;
+    try {
+      validateCourseCoverFile(file);
+      setCoverPreview(URL.createObjectURL(file));
+      setCoverFile(file);
+      setOfferStatus("课程封面已选择，保存方案后上传。");
+    } catch (error) {
+      setCoverFile(null);
+      setCoverPreview(editingOffer?.image_url ?? "");
+      setOfferStatus(friendlyError(error));
+    }
+  }
+
+  async function removeCover() {
+    if (!editingOffer?.image_url || !window.confirm("移除这门课程的封面？课程将改用默认封面。")) return;
+    setOfferPending(true);
+    setOfferStatus("正在移除课程封面…");
+    try {
+      const result = await removeMentorOfferCoverWithClient(createClient(), editingOffer.id, editingOffer.image_url);
+      const updated = { ...editingOffer, image_url: null };
+      setEditingOffer(updated);
+      setOffers((current) => current.map((offer) => offer.id === updated.id ? updated : offer));
+      setCoverFile(null);
+      setCoverPreview("");
+      setOfferStatus(result.cleanupWarning || "课程封面已移除，将显示默认封面。");
+    } catch (error) {
+      setOfferStatus(friendlyError(error));
+    } finally {
+      setOfferPending(false);
+    }
+  }
 
   async function submitOffer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,8 +87,10 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
     setOfferPending(true);
     setOfferStatus("");
     const data = new FormData(form);
+    let saved: MentorOffer | undefined;
     try {
-      const saved = await saveMentorOffer(createClient(), {
+      const client = createClient();
+      saved = await saveMentorOffer(client, {
         id: editingOffer?.id,
         mentorId: initialSettings.profile.id,
         name: String(data.get("name") || ""),
@@ -50,17 +99,40 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
         durationDays: Number(data.get("durationDays")),
         weeklyQuestions: Number(data.get("weeklyQuestions")),
         active: data.get("active") === "on",
-        sortOrder: editingOffer?.sort_order,
+        sortOrder: Number(data.get("sortOrder")),
       });
-      setOffers((current) => [...current.filter((offer) => offer.id !== saved.id), saved].sort((a, b) => Number(a.sort_order || 100) - Number(b.sort_order || 100)));
+      if (coverFile) {
+        const cover = await replaceMentorOfferCoverWithClient(client, {
+          mentorId: initialSettings.profile.id,
+          offerId: saved.id,
+          currentImageUrl: saved.image_url ?? null,
+          file: coverFile,
+          onProgress: (progress) => setOfferStatus(progress === "uploading" ? "正在上传课程封面…" : progress === "saving" ? "正在保存课程封面…" : progress === "cleaning" ? "正在清理旧课程封面…" : "课程封面已上传。"),
+        });
+        saved = { ...saved, image_url: cover.imageUrl };
+        setOfferStatus(cover.cleanupWarning || "服务方案和课程封面已保存。");
+      } else {
+        setOfferStatus("服务方案已保存。");
+      }
+      updateOfferList(saved);
       setEditingOffer(null);
+      setCoverFile(null);
+      setCoverPreview("");
       form.reset();
-      setOfferStatus("服务方案已保存。");
     } catch (error) {
-      setOfferStatus(friendlyError(error));
+      if (saved) {
+        updateOfferList(saved);
+        setEditingOffer(saved);
+      }
+      setOfferStatus(saved ? `方案已保存。 ${friendlyError(error)}` : friendlyError(error));
     } finally {
       setOfferPending(false);
     }
+  }
+
+  function updateOfferList(saved: MentorOffer) {
+    setOffers((current) => [...current.filter((offer) => offer.id !== saved.id), saved]
+      .sort((a, b) => (a.sort_order ?? 100) - (b.sort_order ?? 100)));
   }
 
   async function submitMethod(event: FormEvent<HTMLFormElement>) {
@@ -115,7 +187,42 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
       <section className="grid gap-5" aria-labelledby="mentor-students-title"><header><h2 id="mentor-students-title" className="text-2xl font-semibold">我的学员</h2><p className="mt-1 text-sm text-muted-foreground">这里只有当前导师账号的会话，不会因为管理员身份扩展到其他导师。</p></header>{initialStudents.length ? <div className="grid gap-3 sm:grid-cols-2">{initialStudents.map((student) => <Link key={student.thread_id} href={`/tutoring/${student.thread_id}`} className="grid gap-2 rounded-xl border bg-surface p-4 hover:border-primary/45"><div className="flex items-center justify-between gap-3"><strong className="truncate">{student.display_name}</strong><span className={`rounded-md px-2 py-1 text-xs ${student.access_status === "active" || student.access_status === "completion_requested" ? "bg-primary/10 text-primary" : student.access_status === "disputed" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>{serviceLabels[student.access_status]}</span></div><p className="truncate text-sm text-muted-foreground">{student.last_message || "还没有消息"}</p><span className="flex items-center gap-2 text-xs font-medium text-primary"><ChatsCircle aria-hidden size={16} />打开辅导会话</span></Link>)}</div> : <div className="rounded-xl border border-dashed bg-surface p-6 text-sm text-muted-foreground">确认第一笔付款并发放权益后，学员会出现在这里。</div>}</section>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <section className="grid content-start gap-5 rounded-xl border bg-surface p-5 md:p-6" aria-labelledby="mentor-offers-title"><header><h2 id="mentor-offers-title" className="text-xl font-semibold">服务方案</h2><p className="mt-1 text-sm text-muted-foreground">停用方案会从公开目录隐藏，但不会删除历史订单。</p></header>{offers.length ? <div className="grid gap-2">{offers.map((offer) => <article key={offer.id} className="flex items-center justify-between gap-4 rounded-lg bg-muted p-3"><div className="min-w-0"><strong className="block truncate text-sm">{offer.name}</strong><span className="text-xs text-muted-foreground">{formatMentorPrice(offer.price_cents, offer.currency)}，{offer.duration_days} 天，每周 {offer.weekly_questions} 次，{offer.active ? "已上架" : "已停用"}</span></div><Button type="button" variant="ghost" size="icon" aria-label={`编辑 ${offer.name}`} onClick={() => setEditingOffer(offer)}><PencilSimple aria-hidden size={17} /></Button></article>)}</div> : null}<form key={editingOffer?.id || "new-offer"} className="grid gap-4 border-t pt-5" onSubmit={submitOffer}><div className="flex items-center justify-between gap-3"><h3 className="font-semibold">{editingOffer ? "编辑方案" : "添加方案"}</h3>{editingOffer ? <Button type="button" variant="ghost" size="small" onClick={() => setEditingOffer(null)}>取消编辑</Button> : null}</div><Field><Label htmlFor="mentor-offer-name">服务名称</Label><Input id="mentor-offer-name" name="name" defaultValue={editingOffer?.name || ""} minLength={2} maxLength={80} required placeholder="30 天结构陪跑" /></Field><Field><Label htmlFor="mentor-offer-description">方案说明</Label><Textarea id="mentor-offer-description" name="description" defaultValue={editingOffer?.description || ""} rows={3} maxLength={5000} /></Field><div className="grid gap-4 sm:grid-cols-3"><Field><Label htmlFor="mentor-offer-price">价格（USDT）</Label><Input id="mentor-offer-price" name="price" type="number" min={0} step="0.01" defaultValue={editingOffer ? editingOffer.price_cents / 100 : ""} required /></Field><Field><Label htmlFor="mentor-offer-days">有效天数</Label><Input id="mentor-offer-days" name="durationDays" type="number" min={1} max={366} defaultValue={editingOffer?.duration_days || 30} required /></Field><Field><Label htmlFor="mentor-offer-weekly">每周次数</Label><Input id="mentor-offer-weekly" name="weeklyQuestions" type="number" min={1} max={100} defaultValue={editingOffer?.weekly_questions || 3} required /></Field></div><label className="flex items-center gap-2 text-sm font-medium"><input name="active" type="checkbox" defaultChecked={editingOffer?.active ?? true} className="accent-primary" />在公开目录上架</label>{offerStatus ? <p role="status" className="text-sm text-muted-foreground">{offerStatus}</p> : null}<Button type="submit" disabled={offerPending} className="w-fit"><Plus aria-hidden size={17} />{offerPending ? "正在保存" : editingOffer ? "保存方案" : "添加方案"}</Button></form></section>
+        <section className="grid content-start gap-5 rounded-xl border bg-surface p-5 md:p-6" aria-labelledby="mentor-offers-title">
+          <header><h2 id="mentor-offers-title" className="text-xl font-semibold">服务方案</h2><p className="mt-1 text-sm text-muted-foreground">停用方案会从课程目录隐藏。历史订单仍可查询。</p></header>
+          {offers.length ? <div className="grid gap-2">{offers.map((offer) => <article key={offer.id} className="flex items-center justify-between gap-4 rounded-lg bg-muted p-3"><div className="min-w-0"><strong className="block truncate text-sm">{offer.name}</strong><span className="text-xs text-muted-foreground">{formatMentorPrice(offer.price_cents, offer.currency)}，{offer.duration_days} 天，每周 {offer.weekly_questions} 次，{offer.active ? "已上架" : "已停用"}</span></div><Button type="button" variant="ghost" size="icon" aria-label={`编辑 ${offer.name}`} disabled={offerPending} onClick={() => beginEditOffer(offer)}><PencilSimple aria-hidden size={17} /></Button></article>)}</div> : null}
+          <form key={editingOffer?.id || "new-offer"} onSubmit={submitOffer}>
+            <fieldset disabled={offerPending} className="grid min-w-0 gap-4 border-t pt-5">
+              <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">{editingOffer ? "编辑方案" : "添加方案"}</h3>{editingOffer ? <Button type="button" variant="ghost" size="small" onClick={() => beginEditOffer(null)}>取消编辑</Button> : null}</div>
+              <Field><Label htmlFor="mentor-offer-name">服务名称</Label><Input id="mentor-offer-name" name="name" defaultValue={editingOffer?.name || ""} minLength={2} maxLength={80} required placeholder="30 天结构陪跑" /></Field>
+              <Field><Label htmlFor="mentor-offer-description">方案说明</Label><Textarea id="mentor-offer-description" name="description" defaultValue={editingOffer?.description || ""} rows={3} maxLength={5000} /></Field>
+              <Field>
+                <Label htmlFor="mentor-offer-cover">课程封面</Label>
+                <Input id="mentor-offer-cover" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="mentor-offer-cover-help" onChange={(event) => {
+                  selectCover(event.currentTarget.files?.[0] ?? null);
+                  event.currentTarget.value = "";
+                }} />
+                <p id="mentor-offer-cover-help" className="text-xs leading-5 text-muted-foreground">JPEG、PNG 或 WebP，最大 5 MiB。保存方案时上传封面。</p>
+                {coverPreview ? <img src={coverPreview} alt="课程封面预览" className="aspect-video w-full rounded-lg border bg-muted object-cover" /> : null}
+                {editingOffer?.image_url ? <Button type="button" variant="danger" size="small" className="w-fit" onClick={() => void removeCover()}>
+                  <Trash aria-hidden size={16} />移除课程封面
+                </Button> : null}
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field><Label htmlFor="mentor-offer-price">价格（USDT）</Label><Input id="mentor-offer-price" name="price" type="number" min={0} step="0.01" defaultValue={editingOffer ? editingOffer.price_cents / 100 : ""} required /></Field>
+                <Field><Label htmlFor="mentor-offer-days">有效天数</Label><Input id="mentor-offer-days" name="durationDays" type="number" min={1} max={366} defaultValue={editingOffer?.duration_days || 30} required /></Field>
+                <Field><Label htmlFor="mentor-offer-weekly">每周次数</Label><Input id="mentor-offer-weekly" name="weeklyQuestions" type="number" min={1} max={100} defaultValue={editingOffer?.weekly_questions || 3} required /></Field>
+                <Field>
+                  <Label htmlFor="mentor-offer-sort">目录排序</Label>
+                  <Input id="mentor-offer-sort" name="sortOrder" type="number" min={-2147483648} max={2147483647} defaultValue={editingOffer?.sort_order ?? 100} aria-describedby="mentor-offer-sort-help" required />
+                  <p id="mentor-offer-sort-help" className="text-xs text-muted-foreground">数值越小，同一导师的课程越靠前。</p>
+                </Field>
+              </div>
+              <label className="flex items-center gap-2 text-sm font-medium"><input name="active" type="checkbox" defaultChecked={editingOffer?.active ?? true} className="accent-primary" />在公开目录上架</label>
+              <Button type="submit" disabled={offerPending} className="w-fit"><Plus aria-hidden size={17} />{offerPending ? "正在保存" : editingOffer ? "保存方案" : "添加方案"}</Button>
+            </fieldset>
+            {offerStatus ? <p role="status" className="mt-3 text-sm text-muted-foreground">{offerStatus}</p> : null}
+          </form>
+        </section>
 
         <section className="grid content-start gap-5 rounded-xl border bg-surface p-5 md:p-6" aria-labelledby="mentor-payments-title"><header><h2 id="mentor-payments-title" className="text-xl font-semibold">收款方式</h2><p className="mt-1 text-sm text-muted-foreground">停用后新买家不可见，已有付款声明仍保留原始引用。</p></header>{methods.length ? <div className="grid gap-2">{methods.map((method) => <article key={method.id} className="flex items-center justify-between gap-4 rounded-lg bg-muted p-3"><div className="min-w-0"><strong className="block truncate text-sm">{method.label}</strong><span className="block truncate text-xs text-muted-foreground">{method.account_value}，{method.active === false ? "已停用" : "可用"}</span></div><Button type="button" variant="ghost" size="icon" aria-label={`编辑 ${method.label}`} onClick={() => setEditingMethod(method)}><PencilSimple aria-hidden size={17} /></Button></article>)}</div> : null}<form key={editingMethod?.id || "new-method"} className="grid gap-4 border-t pt-5" onSubmit={submitMethod}><div className="flex items-center justify-between gap-3"><h3 className="font-semibold">{editingMethod ? "编辑收款方式" : "添加收款方式"}</h3>{editingMethod ? <Button type="button" variant="ghost" size="small" onClick={() => setEditingMethod(null)}>取消编辑</Button> : null}</div><div className="grid gap-4 sm:grid-cols-2"><Field><Label htmlFor="mentor-method-kind">类型</Label><select id="mentor-method-kind" name="kind" className={selectClassName} defaultValue={editingMethod?.kind || "binance"}>{paymentKinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field><Field><Label htmlFor="mentor-method-label">显示名称</Label><Input id="mentor-method-label" name="label" defaultValue={editingMethod?.label || ""} minLength={2} maxLength={60} required placeholder="币安 UID" /></Field></div><Field><Label htmlFor="mentor-method-account-name">收款人或昵称</Label><Input id="mentor-method-account-name" name="accountName" defaultValue={editingMethod?.account_name || ""} maxLength={120} /></Field><Field><Label htmlFor="mentor-method-account-value">账号、UID 或地址</Label><Input id="mentor-method-account-value" name="accountValue" defaultValue={editingMethod?.account_value || ""} minLength={2} maxLength={240} required /></Field><Field><Label htmlFor="mentor-method-network">网络或币种</Label><Input id="mentor-method-network" name="network" defaultValue={editingMethod?.network || ""} maxLength={80} placeholder="TRC20" /></Field><Field><Label htmlFor="mentor-method-instructions">付款说明</Label><Textarea id="mentor-method-instructions" name="instructions" defaultValue={editingMethod?.instructions || ""} rows={3} maxLength={1000} /></Field><label className="flex items-center gap-2 text-sm font-medium"><input name="active" type="checkbox" defaultChecked={editingMethod?.active ?? true} className="accent-primary" />允许新买家选择</label>{methodStatus ? <p role="status" className="text-sm text-muted-foreground">{methodStatus}</p> : null}<Button type="submit" disabled={methodPending} className="w-fit"><Plus aria-hidden size={17} />{methodPending ? "正在保存" : editingMethod ? "保存收款方式" : "添加收款方式"}</Button></form></section>
       </div>

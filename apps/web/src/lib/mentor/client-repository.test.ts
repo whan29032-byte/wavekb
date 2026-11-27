@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cancelUnsubmittedMentorOrder, getMyMentorOfferQuote, isDefiniteMentorCheckoutFailure, requestMentorServiceCompletion, respondMentorServiceCompletion, resumeManualMentorPayment, submitManualMentorPayment } from "./client-repository";
+import { cancelUnsubmittedMentorOrder, getMyMentorOfferQuote, isDefiniteMentorCheckoutFailure, requestMentorServiceCompletion, respondMentorServiceCompletion, resumeManualMentorPayment, saveMentorOffer, submitManualMentorPayment } from "./client-repository";
 
 const input = { offerId: "offer-id", paymentMethodId: "method-id", buyerNote: "  转账编号 94217  ", requestId: "11111111-1111-4111-8111-111111111111", expectedQuote: { price_cents: 10000, currency: "USDT", duration_days: 30, weekly_questions: 3 } };
 
@@ -61,5 +61,21 @@ describe("mentor service lifecycle", () => {
       ["request_mentor_service_completion", { p_thread_id: "thread", p_note: "完成说明" }],
       ["respond_mentor_service_completion", { p_thread_id: "thread", p_confirm: false, p_note: "尚未完成" }],
     ]);
+  });
+});
+
+describe("mentor offer presentation data", () => {
+  it("persists an explicitly supplied nullable course cover without changing offer identity", async () => {
+    const saved = { id: "offer", mentor_id: "mentor", name: "课程", description: "", image_url: "https://cdn.example/course.webp", price_cents: 5200, currency: "USDT", duration_days: 30, weekly_questions: 3, active: true };
+    const single = vi.fn(async () => ({ data: saved, error: null }));
+    const select = vi.fn(() => ({ single }));
+    const upsert = vi.fn(() => ({ select }));
+    const from = vi.fn(() => ({ upsert }));
+    const result = await saveMentorOffer({ from } as never, {
+      id: "offer", mentorId: "mentor", name: "课程", description: "", imageUrl: saved.image_url,
+      price: 52, durationDays: 30, weeklyQuestions: 3, active: true,
+    });
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ id: "offer", image_url: saved.image_url }));
+    expect(result.image_url).toBe(saved.image_url);
   });
 });

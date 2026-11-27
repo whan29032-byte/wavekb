@@ -1,0 +1,37 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const boundary = vi.hoisted(() => ({ checkout: vi.fn(), detail: vi.fn(), payments: vi.fn(), access: vi.fn() }));
+vi.mock("@/components/mentor-checkout", () => ({
+  MentorCheckout: (props: { initialOfferId?: string }) => { boundary.checkout(props); return <div>checkout</div>; },
+}));
+vi.mock("@/lib/auth/dal", () => ({ getCurrentUser: async () => null }));
+vi.mock("@/lib/mentor/server-repository", () => ({
+  getMentorDetail: boundary.detail,
+  listMentorPaymentMethods: boundary.payments,
+  listMyMentorAccess: boundary.access,
+}));
+vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("not found"); } }));
+
+import MentorDetailPage from "./page";
+
+beforeEach(() => {
+  boundary.checkout.mockReset(); boundary.detail.mockReset(); boundary.payments.mockReset(); boundary.access.mockReset();
+  boundary.detail.mockResolvedValue({ mentor_id: "mentor", display_name: "导师", headline: "", bio: "", avatar_url: null, specialties: [], credentials: [], languages: [], verification_label: "认证导师", offers: [
+    { id: "active", name: "有效课程", description: "", image_url: null, price_cents: 5200, currency: "USDT", duration_days: 30, weekly_questions: 3, active: true },
+    { id: "inactive", name: "已下架", description: "", image_url: null, price_cents: 5200, currency: "USDT", duration_days: 30, weekly_questions: 3, active: false },
+  ] });
+  boundary.payments.mockResolvedValue([]); boundary.access.mockResolvedValue([]);
+});
+afterEach(cleanup);
+
+it("passes a requested real active offer to checkout without creating an order during navigation", async () => {
+  render(await MentorDetailPage({ params: Promise.resolve({ id: "mentor" }), searchParams: Promise.resolve({ offer: "active" }) }));
+  expect(screen.getByText("checkout")).toBeDefined();
+  expect(boundary.checkout).toHaveBeenCalledWith(expect.objectContaining({ initialOfferId: "active" }));
+});
+
+it.each(["inactive", "unknown"])("ignores a requested %s offer", async (offer) => {
+  render(await MentorDetailPage({ params: Promise.resolve({ id: "mentor" }), searchParams: Promise.resolve({ offer }) }));
+  expect(boundary.checkout).toHaveBeenCalledWith(expect.objectContaining({ initialOfferId: undefined }));
+});

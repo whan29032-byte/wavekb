@@ -6,6 +6,7 @@ export type MentorOfferInput = {
   mentorId: string;
   name: string;
   description: string;
+  imageUrl?: string | null;
   price: number;
   durationDays: number;
   weeklyQuestions: number;
@@ -127,12 +128,13 @@ export async function saveMentorOffer(client: SupabaseClient, value: MentorOffer
     mentor_id: value.mentorId,
     name,
     description,
+    ...(value.imageUrl !== undefined ? { image_url: value.imageUrl } : {}),
     price_cents: Math.round(price * 100),
     currency: "USDT",
     duration_days: durationDays,
     weekly_questions: weeklyQuestions,
     active: value.active,
-    sort_order: Number(value.sortOrder || 100),
+    sort_order: value.sortOrder ?? 100,
     updated_at: new Date().toISOString(),
   };
   const result = await client.from("mentor_offers").upsert(row).select("*").single();

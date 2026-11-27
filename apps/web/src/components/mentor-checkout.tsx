@@ -39,7 +39,7 @@ function friendlyError(error: unknown): string {
   return "暂时无法确认付款声明结果，请查询原订单后再操作。";
 }
 
-type CheckoutProps = { actorId: string | null; mentorName: string; offers: MentorOffer[]; paymentMethods: MentorPaymentMethod[]; returnPath: string };
+type CheckoutProps = { actorId: string | null; mentorName: string; offers: MentorOffer[]; paymentMethods: MentorPaymentMethod[]; returnPath: string; initialOfferId?: string };
 type PaymentAttempt = { ownerId: string; mentorId: string; startedAt: string; orderId?: string; requestId?: string; offerId?: string; paymentMethodId?: string; buyerNote?: string; expectedQuote?: MentorOfferQuote };
 
 // Browsing current offers must not depend on an earlier payment being resolved.
@@ -54,13 +54,13 @@ export function MentorOfferComparison({ offers, selectedOfferId, onSelect, block
 }
 
 export function MentorCheckout(props: CheckoutProps) {
-  return <MentorCheckoutForm key={`${props.actorId}:${props.returnPath}`} {...props} />;
+  return <MentorCheckoutForm key={`${props.actorId}:${props.returnPath}:${props.initialOfferId || ""}`} {...props} />;
 }
 
-function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, returnPath }: CheckoutProps) {
+function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, returnPath, initialOfferId }: CheckoutProps) {
   const router = useRouter();
   const activeOffers = useMemo(() => offers.filter((offer) => offer.active !== false), [offers]);
-  const [offerId, setOfferId] = useState(activeOffers[0]?.id || "");
+  const [offerId, setOfferId] = useState(activeOffers.find((offer) => offer.id === initialOfferId)?.id ?? activeOffers[0]?.id ?? "");
   const [methodId, setMethodId] = useState(paymentMethods.find((method) => method.active !== false)?.id || "");
   const [buyerNote, setBuyerNote] = useState("");
   const [status, setStatus] = useState<"idle" | "submitting" | "submitted">("idle");
@@ -231,7 +231,12 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
     try { localStorage.removeItem(attemptKey); setAttempt(null); setUncertain(false); } catch { /* Preserve the checkpoint until cleanup succeeds. */ }
   }
 
-  if (!actorId) return <section className="grid gap-4 rounded-xl border bg-surface p-5"><div><h2 className="text-xl font-semibold">登录后查看付款信息</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">登录用于把订单、付款声明和后续辅导权益绑定到同一账户。</p></div><Button asChild className="min-h-11 w-fit"><Link href={`/login?next=${encodeURIComponent(returnPath)}`}>登录账户</Link></Button></section>;
+  if (!actorId) {
+    const loginReturnPath = initialOfferId && activeOffers.some((offer) => offer.id === initialOfferId)
+      ? `${returnPath}?offer=${encodeURIComponent(initialOfferId)}`
+      : returnPath;
+    return <section className="grid gap-4 rounded-xl border bg-surface p-5"><div><h2 className="text-xl font-semibold">登录后查看付款信息</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">登录用于把订单、付款声明和后续辅导权益绑定到同一账户。</p></div><Button asChild className="min-h-11 w-fit"><Link href={`/login?next=${encodeURIComponent(loginReturnPath)}`}>登录账户</Link></Button></section>;
+  }
   if (claims.loading || !localChecked) return <p role="status" className="text-sm text-muted-foreground">正在查询付款声明状态…</p>;
   if (pendingClaims.length || claims.pendingOrders.length || claims.error || uncertain) return <div className="grid gap-4"><MentorOfferComparison offers={activeOffers} selectedOfferId={offerId} onSelect={setOfferId} blockedReason={claims.error ? "付款状态暂时无法核实，请先重新查询。" : uncertain ? "上次付款请求的结果尚未核实，请先核对原请求。" : "你已有待核对付款，请继续处理原订单。"} />{uncertain ? <section className="grid gap-3 rounded-xl border bg-surface p-5"><p role="alert" className="text-sm text-destructive">{error}</p>{attempt?.requestId && attempt.offerId && attempt.paymentMethodId ? <><p className="text-sm text-muted-foreground">付款声明采用同一请求编号核对；网络恢复后重试不会创建重复订单或要求再次转账。</p><Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={status === "submitting" || Boolean(claims.error)} onClick={() => void submitAttempt(attempt)}>{status === "submitting" ? "正在核对原请求" : "核对并重试原付款声明"}</Button></> : <p className="text-sm text-muted-foreground">如有原订单，请在下方补交声明；没有记录的旧提交请联系导师核实，不要再次转账。</p>}</section> : null}<MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} /></div>;
   if (!activeOffers.length) return <section className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">这位导师暂未开放可购买方案。</section>;

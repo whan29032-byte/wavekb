@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { MentorOffer } from "./community";
 import { canRedeemReward, formatLotteryProbability, formatMentorPrice, formatRewardPoints, parseExternalReference, parseExternalReferences, remainingMentorQuota, rewardActionLabel, splitEntryTags, splitProfileTags, validateMemberProfile, validateMentorQuestion, validatePost, validatePrivateEntry, validateProfileImage } from "./community";
 
 describe("community post validation", () => {
@@ -155,6 +156,10 @@ describe("private workbench record validation", () => {
 });
 
 describe("mentor tutoring domain rules", () => {
+  it("keeps course cover presentation data nullable on the existing mentor offer", () => {
+    expectTypeOf<MentorOffer["image_url"]>().toEqualTypeOf<string | null>();
+  });
+
   it("formats USDT prices without treating cents as whole tokens", () => {
     expect(formatMentorPrice(12800, "USDT")).toBe("128 USDT");
     expect(formatMentorPrice(12850, "USDT")).toBe("128.50 USDT");
