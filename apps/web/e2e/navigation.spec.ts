@@ -172,10 +172,10 @@ test("AI API rejects anonymous requests before contacting the gateway", async ({
   await expect(response.json()).resolves.toEqual({ error: "authentication_required" });
 });
 
-test("mentor catalog is public and degrades safely without preview credentials", async ({ page }) => {
+test("mentor catalog is public and shows the direct-settlement networks", async ({ page }) => {
   await page.goto("/mentors");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/和导师一起拆解|导师专区尚未连接 Supabase/);
-  await expect(page.getByText("导师确认收款后发放权益").or(page.getByText("配置预览环境后即可读取导师目录"))).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("导师");
+  await expect(page.getByText("导师服务直接结算，到账后由导师确认")).toBeVisible();
 });
 
 test("knowledge search opens a fully migrated article", async ({ page }) => {

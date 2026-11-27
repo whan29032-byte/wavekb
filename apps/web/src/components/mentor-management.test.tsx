@@ -27,12 +27,26 @@ const settings: MentorSettings = {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 beforeEach(() => {
-  repository.saveOffer.mockReset(); covers.replace.mockReset(); covers.remove.mockReset();
+  repository.saveOffer.mockReset(); repository.saveMethod.mockReset(); covers.replace.mockReset(); covers.remove.mockReset();
   repository.saveOffer.mockResolvedValue(settings.offers[0]);
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", storageOrigin);
   const NativeURL = globalThis.URL;
   vi.stubGlobal("URL", class extends NativeURL { static createObjectURL = vi.fn(() => "blob:preview"); static revokeObjectURL = vi.fn(); });
   vi.spyOn(window, "confirm").mockReturnValue(true);
+});
+
+it("edits each of the two settlement networks independently", async () => {
+  const tron = "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7";
+  const bsc = "0x1234567890abcdef1234567890abcdef12345678";
+  repository.saveMethod.mockResolvedValue({ id: "tron-new", network: "TRC20", kind: "crypto", label: "USDT TRC20", account_value: tron, active: true });
+  render(<MentorManagement initialSettings={settings} initialStudents={[]} initialClaims={[]} />);
+  expect(screen.getAllByRole("textbox", { name: /USDT .*收款地址/ })).toHaveLength(2);
+  fireEvent.change(screen.getByLabelText("USDT TRC20 收款地址"), { target: { value: tron } });
+  fireEvent.change(screen.getByLabelText("USDT BEP20 收款地址"), { target: { value: bsc } });
+  fireEvent.click(screen.getByRole("button", { name: "保存 TRC20 地址" }));
+  await screen.findByText("TRC20 地址已保存。");
+  expect(repository.saveMethod).toHaveBeenCalledExactlyOnceWith(expect.anything(), { mentorId: settings.profile.id, network: "TRC20", address: tron, expectedMethodId: null });
+  expect((screen.getByLabelText("USDT BEP20 收款地址") as HTMLInputElement).value).toBe(bsc);
 });
 
 it("previews a validated course cover, announces upload progress, and replaces it after saving the offer", async () => {

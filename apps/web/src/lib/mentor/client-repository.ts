@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { MentorOffer, MentorPaymentMethod } from "@wavekb/domain";
+import { isActiveMentorUsdtMethod, normalizeMentorUsdtAddress, type MentorOffer, type MentorUsdtAddressInput, type MentorUsdtPaymentMethod } from "@wavekb/domain";
 
 export type MentorOfferInput = {
   id?: string;
@@ -14,18 +14,6 @@ export type MentorOfferInput = {
   sortOrder?: number;
 };
 
-export type MentorPaymentMethodInput = {
-  id?: string;
-  mentorId: string;
-  kind: MentorPaymentMethod["kind"];
-  label: string;
-  accountName: string;
-  accountValue: string;
-  network: string;
-  instructions: string;
-  active: boolean;
-  sortOrder?: number;
-};
 
 export class MentorCheckoutError extends Error {
   constructor(message: string, public readonly definite: boolean) { super(message); }
@@ -45,7 +33,7 @@ export async function getMyMentorOfferQuote(client: SupabaseClient, actorId: str
   if (!value || !Number.isSafeInteger(value.price_cents) || value.price_cents <= 0
     || !Number.isSafeInteger(value.base_price_cents) || value.base_price_cents < value.price_cents
     || !Number.isInteger(value.discount_bps) || value.discount_bps < 0 || value.discount_bps > 10000
-    || typeof value.currency !== "string" || !/^[A-Z]{3,10}$/.test(value.currency)
+    || value.currency !== "USDT"
     || !Number.isInteger(value.duration_days) || value.duration_days < 1 || value.duration_days > 366
     || !Number.isInteger(value.weekly_questions) || value.weekly_questions < 1 || value.weekly_questions > 100) throw new Error("offer_quote_unavailable");
   return value;
@@ -142,25 +130,25 @@ export async function saveMentorOffer(client: SupabaseClient, value: MentorOffer
   return result.data as MentorOffer;
 }
 
-export async function saveMentorPaymentMethod(client: SupabaseClient, value: MentorPaymentMethodInput): Promise<MentorPaymentMethod> {
-  const label = String(value.label || "").trim();
-  const accountValue = String(value.accountValue || "").trim();
-  if (label.length < 2 || label.length > 60) throw new Error("收款方式名称需要 2-60 个字符。");
-  if (accountValue.length < 2 || accountValue.length > 240) throw new Error("收款账号需要 2-240 个字符。");
-  const row = {
-    ...(value.id ? { id: value.id } : {}),
-    mentor_id: value.mentorId,
-    kind: value.kind,
-    label,
-    account_name: String(value.accountName || "").trim(),
-    account_value: accountValue,
-    network: String(value.network || "").trim(),
-    instructions: String(value.instructions || "").trim(),
-    active: value.active,
-    sort_order: Number(value.sortOrder || 100),
-    updated_at: new Date().toISOString(),
-  };
-  const result = await client.from("mentor_payment_methods").upsert(row).select("*").single();
-  if (result.error) throw result.error;
-  return result.data as MentorPaymentMethod;
+export async function saveMentorPaymentMethod(client: SupabaseClient, value: MentorUsdtAddressInput): Promise<MentorUsdtPaymentMethod | null> {
+  const address = value.address === null ? null : normalizeMentorUsdtAddress(value.network, value.address);
+  if (value.address !== null && address === null) throw new Error(`请输入有效的 USDT ${value.network} 收款地址。`);
+  const result = await client.rpc("set_mentor_usdt_address", {
+    p_mentor_id: value.mentorId,
+    p_network: value.network,
+    p_address: address,
+    p_expected_method_id: value.expectedMethodId,
+  });
+  if (result.error) {
+    if (result.error.message === "mentor_usdt_address_changed") throw new Error("收款地址已被更新，请刷新页面后再编辑。");
+    if (result.error.message === "mentor_usdt_address_invalid") throw new Error(`请输入有效的 USDT ${value.network} 收款地址。`);
+    if (/authentication_required|account_ineligible|mentor_payment_access_denied/.test(result.error.message)) throw new Error("当前账号没有权限编辑此导师的收款地址。");
+    throw new Error("无法确认地址是否已保存。请用相同地址重试，或刷新页面核对。");
+  }
+  if (address === null && result.data === null) return null;
+  const saved = result.data as MentorUsdtPaymentMethod | null;
+  if (!saved || !isActiveMentorUsdtMethod(saved) || saved.network !== value.network || saved.account_value !== address) {
+    throw new Error("无法确认地址是否已保存，请刷新页面核对。");
+  }
+  return saved;
 }

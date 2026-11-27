@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AdminMentorOrder, AdminMentorService, MentorCatalogInput, MentorOfferInput, MentorPaymentInput } from "@/lib/admin/mentors-types";
+import { saveMentorPaymentMethod } from "@/lib/mentor/client-repository";
 
 const transitions: Record<AdminMentorOrder["status"], AdminMentorOrder["status"][]> = {
   pending: ["pending", "paid", "cancelled", "failed"],
@@ -21,9 +22,7 @@ export function adminMentorMutations(client: SupabaseClient) {
     async createOffer(input: MentorOfferInput) { const result = await client.from("mentor_offers").insert(input).select("id").single(); if (result.error) throw result.error; return result.data.id as string; },
     async updateOffer(id: string, input: Partial<MentorOfferInput>) { const result = await client.from("mentor_offers").update(input).eq("id", id).select("id").maybeSingle(); if (result.error || !result.data) throw result.error || new Error("offer_update_failed"); },
     async deleteOffer(id: string) { const result = await client.from("mentor_offers").delete().eq("id", id).select("id").maybeSingle(); if (result.error || !result.data) throw result.error || new Error("offer_delete_failed"); },
-    async createPayment(input: MentorPaymentInput) { const result = await client.from("mentor_payment_methods").insert(input).select("id").single(); if (result.error) throw result.error; return result.data.id as string; },
-    async updatePayment(id: string, input: Partial<MentorPaymentInput>) { const result = await client.from("mentor_payment_methods").update(input).eq("id", id).select("id").maybeSingle(); if (result.error || !result.data) throw result.error || new Error("payment_update_failed"); },
-    async deletePayment(id: string) { const result = await client.from("mentor_payment_methods").delete().eq("id", id).select("id").maybeSingle(); if (result.error || !result.data) throw result.error || new Error("payment_delete_failed"); },
+    savePayment: (input: MentorPaymentInput) => saveMentorPaymentMethod(client, input),
     async updateOrder(order: AdminMentorOrder, nextStatus: AdminMentorOrder["status"]) {
       if (!mentorOrderTransitions(order.status).includes(nextStatus)) throw new Error("order_transition_invalid");
       const result = await client.rpc("admin_transition_mentor_order", {

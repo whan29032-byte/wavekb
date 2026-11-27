@@ -28,6 +28,10 @@ afterEach(cleanup);
 it("passes a requested real active offer to checkout without creating an order during navigation", async () => {
   render(await MentorDetailPage({ params: Promise.resolve({ id: "mentor" }), searchParams: Promise.resolve({ offer: "active" }) }));
   expect(screen.getByText("checkout")).toBeDefined();
+  expect(screen.getByRole("heading", { level: 1, name: "导师" }).closest(".academy-page-shell")).not.toBeNull();
+  expect(screen.getByRole("heading", { name: "有效课程" })).toBeDefined();
+  expect(screen.queryByRole("heading", { name: "已下架" })).toBeNull();
+  expect(screen.getByText("导师服务直接结算，到账后由导师确认")).toBeDefined();
   expect(boundary.checkout).toHaveBeenCalledWith(expect.objectContaining({ initialOfferId: "active" }));
 });
 

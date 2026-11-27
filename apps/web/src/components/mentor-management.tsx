@@ -5,14 +5,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Check, ChatsCircle, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
-import { formatMentorPrice, type MentorOffer, type MentorPaymentClaim, type MentorPaymentMethod, type MentorSettings, type MentorStudent } from "@wavekb/domain";
+import { formatMentorPrice, type MentorOffer, type MentorPaymentClaim, type MentorSettings, type MentorStudent } from "@wavekb/domain";
 import { Button, Field, FieldMessage, Input, Label, Textarea } from "@wavekb/ui";
 import { createClient } from "@/lib/supabase/client";
 import { reviewMentorPaymentClaim, saveMentorOffer, saveMentorPaymentMethod } from "@/lib/mentor/client-repository";
 import { COURSE_COVER_FALLBACK, courseCoverSrc, removeMentorOfferCoverWithClient, replaceMentorOfferCoverWithClient, validateCourseCoverFile } from "@/lib/mentor/course-images";
+import { MentorUsdtAddressForms } from "./mentor-usdt-address-form";
 
-const selectClassName = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50";
-const paymentKinds: Array<[MentorPaymentMethod["kind"], string]> = [["alipay", "支付宝"], ["wechat", "微信"], ["bank", "银行卡"], ["binance", "币安"], ["crypto", "链上地址"], ["other", "其他"]];
 const serviceLabels: Record<MentorStudent["access_status"], string> = { active: "辅导中", expired: "已到期", completion_requested: "待学员确认结束", completed: "已完成", disputed: "结束有异议", revoked: "已撤销", refunded: "已退款" };
 
 function friendlyError(error: unknown): string {
@@ -26,17 +25,13 @@ type ManagedClaim = MentorPaymentClaim & { thread_id?: string | null };
 
 export function MentorManagement({ initialSettings, initialStudents, initialClaims }: { initialSettings: MentorSettings; initialStudents: MentorStudent[]; initialClaims: ManagedClaim[] }) {
   const [offers, setOffers] = useState(initialSettings.offers);
-  const [methods, setMethods] = useState(initialSettings.payment_methods);
   const [claims, setClaims] = useState(initialClaims);
   const [editingOffer, setEditingOffer] = useState<MentorOffer | null>(null);
-  const [editingMethod, setEditingMethod] = useState<MentorPaymentMethod | null>(null);
   const [offerPending, setOfferPending] = useState(false);
-  const [methodPending, setMethodPending] = useState(false);
   const [reviewingClaim, setReviewingClaim] = useState<string | null>(null);
   const [offerStatus, setOfferStatus] = useState("");
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState("");
-  const [methodStatus, setMethodStatus] = useState("");
   const [claimError, setClaimError] = useState("");
   const mentorId = initialSettings.profile.id;
   const previewSrc = coverPreview || (editingOffer?.image_url ? courseCoverSrc(editingOffer.image_url, mentorId, editingOffer.id) : "");
@@ -146,36 +141,6 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
       .sort((a, b) => (a.sort_order ?? 100) - (b.sort_order ?? 100)));
   }
 
-  async function submitMethod(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    setMethodPending(true);
-    setMethodStatus("");
-    const data = new FormData(form);
-    try {
-      const saved = await saveMentorPaymentMethod(createClient(), {
-        id: editingMethod?.id,
-        mentorId: initialSettings.profile.id,
-        kind: String(data.get("kind")) as MentorPaymentMethod["kind"],
-        label: String(data.get("label") || ""),
-        accountName: String(data.get("accountName") || ""),
-        accountValue: String(data.get("accountValue") || ""),
-        network: String(data.get("network") || ""),
-        instructions: String(data.get("instructions") || ""),
-        active: data.get("active") === "on",
-        sortOrder: editingMethod?.sort_order,
-      });
-      setMethods((current) => [...current.filter((method) => method.id !== saved.id), saved].sort((a, b) => Number(a.sort_order || 100) - Number(b.sort_order || 100)));
-      setEditingMethod(null);
-      form.reset();
-      setMethodStatus("收款方式已保存。");
-    } catch (error) {
-      setMethodStatus(friendlyError(error));
-    } finally {
-      setMethodPending(false);
-    }
-  }
-
   async function reviewClaim(claim: MentorPaymentClaim, confirm: boolean) {
     const action = confirm ? "确认已收到这笔款项并发放辅导权益" : "拒绝这条付款声明";
     if (!window.confirm(`${action}？`)) return;
@@ -237,7 +202,14 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
           </form>
         </section>
 
-        <section className="grid content-start gap-5 rounded-xl border bg-surface p-5 md:p-6" aria-labelledby="mentor-payments-title"><header><h2 id="mentor-payments-title" className="text-xl font-semibold">收款方式</h2><p className="mt-1 text-sm text-muted-foreground">停用后新买家不可见，已有付款声明仍保留原始引用。</p></header>{methods.length ? <div className="grid gap-2">{methods.map((method) => <article key={method.id} className="flex items-center justify-between gap-4 rounded-lg bg-muted p-3"><div className="min-w-0"><strong className="block truncate text-sm">{method.label}</strong><span className="block truncate text-xs text-muted-foreground">{method.account_value}，{method.active === false ? "已停用" : "可用"}</span></div><Button type="button" variant="ghost" size="icon" aria-label={`编辑 ${method.label}`} onClick={() => setEditingMethod(method)}><PencilSimple aria-hidden size={17} /></Button></article>)}</div> : null}<form key={editingMethod?.id || "new-method"} className="grid gap-4 border-t pt-5" onSubmit={submitMethod}><div className="flex items-center justify-between gap-3"><h3 className="font-semibold">{editingMethod ? "编辑收款方式" : "添加收款方式"}</h3>{editingMethod ? <Button type="button" variant="ghost" size="small" onClick={() => setEditingMethod(null)}>取消编辑</Button> : null}</div><div className="grid gap-4 sm:grid-cols-2"><Field><Label htmlFor="mentor-method-kind">类型</Label><select id="mentor-method-kind" name="kind" className={selectClassName} defaultValue={editingMethod?.kind || "binance"}>{paymentKinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field><Field><Label htmlFor="mentor-method-label">显示名称</Label><Input id="mentor-method-label" name="label" defaultValue={editingMethod?.label || ""} minLength={2} maxLength={60} required placeholder="币安 UID" /></Field></div><Field><Label htmlFor="mentor-method-account-name">收款人或昵称</Label><Input id="mentor-method-account-name" name="accountName" defaultValue={editingMethod?.account_name || ""} maxLength={120} /></Field><Field><Label htmlFor="mentor-method-account-value">账号、UID 或地址</Label><Input id="mentor-method-account-value" name="accountValue" defaultValue={editingMethod?.account_value || ""} minLength={2} maxLength={240} required /></Field><Field><Label htmlFor="mentor-method-network">网络或币种</Label><Input id="mentor-method-network" name="network" defaultValue={editingMethod?.network || ""} maxLength={80} placeholder="TRC20" /></Field><Field><Label htmlFor="mentor-method-instructions">付款说明</Label><Textarea id="mentor-method-instructions" name="instructions" defaultValue={editingMethod?.instructions || ""} rows={3} maxLength={1000} /></Field><label className="flex items-center gap-2 text-sm font-medium"><input name="active" type="checkbox" defaultChecked={editingMethod?.active ?? true} className="accent-primary" />允许新买家选择</label>{methodStatus ? <p role="status" className="text-sm text-muted-foreground">{methodStatus}</p> : null}<Button type="submit" disabled={methodPending} className="w-fit"><Plus aria-hidden size={17} />{methodPending ? "正在保存" : editingMethod ? "保存收款方式" : "添加收款方式"}</Button></form></section>
+        <section className="grid content-start gap-5 rounded-xl border bg-surface p-5 md:p-6" aria-labelledby="mentor-payments-title">
+          <header>
+            <h2 id="mentor-payments-title" className="text-xl font-semibold">USDT 收款地址</h2>
+            <p className="mt-1 text-sm text-muted-foreground">请填写你自己的收款地址。更换或停用地址后，已有订单和付款声明仍保留原收款信息。</p>
+          </header>
+          <MentorUsdtAddressForms mentorId={mentorId} methods={initialSettings.payment_methods}
+            saveAddress={(input) => saveMentorPaymentMethod(createClient(), input)} />
+        </section>
       </div>
     </div>
   );

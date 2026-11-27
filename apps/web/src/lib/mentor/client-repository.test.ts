@@ -1,5 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import { cancelUnsubmittedMentorOrder, getMyMentorOfferQuote, isDefiniteMentorCheckoutFailure, requestMentorServiceCompletion, respondMentorServiceCompletion, resumeManualMentorPayment, saveMentorOffer, submitManualMentorPayment } from "./client-repository";
+import { cancelUnsubmittedMentorOrder, getMyMentorOfferQuote, isDefiniteMentorCheckoutFailure, requestMentorServiceCompletion, respondMentorServiceCompletion, resumeManualMentorPayment, saveMentorOffer, saveMentorPaymentMethod, submitManualMentorPayment } from "./client-repository";
+
+it("normalizes the BEP20 destination and replaces it with a scoped compare-and-swap RPC", async () => {
+  const account = "0x1234567890abcdef1234567890abcdef12345678";
+  const saved = { id: "new", kind: "crypto", label: "USDT BEP20", network: "BEP20", account_value: account, active: true };
+  const rpc = vi.fn().mockResolvedValue({ data: saved, error: null });
+  await expect(saveMentorPaymentMethod({ rpc } as never, { mentorId: "mentor", network: "BEP20", address: ` ${account.toUpperCase()} `, expectedMethodId: "old" })).resolves.toEqual(saved);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith("set_mentor_usdt_address", { p_mentor_id: "mentor", p_network: "BEP20", p_address: account, p_expected_method_id: "old" });
+});
+
+it("rejects the zero EVM destination before writing to the mentor payout RPC", async () => {
+  const rpc = vi.fn();
+  await expect(saveMentorPaymentMethod({ rpc } as never, { mentorId: "mentor", network: "BEP20", address: "0x" + "0".repeat(40), expectedMethodId: null })).rejects.toThrow(/BEP20/);
+  expect(rpc).not.toHaveBeenCalled();
+});
 
 const input = { offerId: "offer-id", paymentMethodId: "method-id", buyerNote: "  转账编号 94217  ", requestId: "11111111-1111-4111-8111-111111111111", expectedQuote: { price_cents: 10000, currency: "USDT", duration_days: 30, weekly_questions: 3 } };
 

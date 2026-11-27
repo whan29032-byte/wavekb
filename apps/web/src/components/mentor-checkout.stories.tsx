@@ -31,8 +31,8 @@ const meta = {
       { id: "offer-2", name: "90 天进阶复盘", description: "适合已有规则框架、希望持续校准结构判断与执行纪律的交易者。", image_url: null, price_cents: 29800, currency: "USDT", duration_days: 90, weekly_questions: 5, active: true },
     ],
     paymentMethods: [
-      { id: "method-1", kind: "binance", label: "币安 UID", account_name: "Wave Mentor", account_value: "821064218", network: "USDT", instructions: "请核对收款昵称，不要在转账备注中填写敏感信息。", active: true },
-      { id: "method-2", kind: "crypto", label: "TRC20 地址", account_name: "", account_value: "TQ5QXJzLYU8tDPHnq9Q9dT1aX2cdexample", network: "TRC20", instructions: "仅支持 USDT TRC20。", active: true },
+      { id: "method-1", kind: "crypto", label: "USDT TRC20", account_name: "", account_value: "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7", network: "TRC20", instructions: "", active: true },
+      { id: "method-2", kind: "crypto", label: "USDT BEP20", account_name: "", account_value: "0x1234567890abcdef1234567890abcdef12345678", network: "BEP20", instructions: "", active: true },
     ],
   },
 } satisfies Meta<typeof MentorCheckout>;
