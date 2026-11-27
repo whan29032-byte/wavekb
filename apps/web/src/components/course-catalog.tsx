@@ -22,11 +22,11 @@ export function flattenActiveCourses(catalog: MentorCatalogItem[]): CatalogCours
     })));
 }
 
-function CourseCover({ offer }: { offer: MentorOffer }) {
+function CourseCover({ mentorId, offer }: { mentorId: string; offer: MentorOffer }) {
   const [failed, setFailed] = useState(false);
   return (
     <img
-      src={failed ? COURSE_COVER_FALLBACK : courseCoverSrc(offer.image_url)}
+      src={failed ? COURSE_COVER_FALLBACK : courseCoverSrc(offer.image_url, mentorId, offer.id)}
       alt={`${offer.name}课程封面`}
       className="academy-course-panel__image"
       loading="eager"
@@ -60,7 +60,7 @@ export function CourseCatalog({ catalog }: { catalog: MentorCatalogItem[] }) {
 
       <article className="academy-course-panel" key={course.offer.id}>
         <div className="academy-course-panel__cover">
-          <CourseCover key={course.offer.image_url ?? ""} offer={course.offer} />
+          <CourseCover key={course.offer.image_url ?? ""} mentorId={course.mentor.mentor_id} offer={course.offer} />
           <div className="academy-course-panel__cover-copy">
             <h2>{course.offer.name}</h2>
           </div>

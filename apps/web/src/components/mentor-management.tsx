@@ -9,7 +9,7 @@ import { formatMentorPrice, type MentorOffer, type MentorPaymentClaim, type Ment
 import { Button, Field, FieldMessage, Input, Label, Textarea } from "@wavekb/ui";
 import { createClient } from "@/lib/supabase/client";
 import { reviewMentorPaymentClaim, saveMentorOffer, saveMentorPaymentMethod } from "@/lib/mentor/client-repository";
-import { removeMentorOfferCoverWithClient, replaceMentorOfferCoverWithClient, validateCourseCoverFile } from "@/lib/mentor/course-images";
+import { COURSE_COVER_FALLBACK, courseCoverSrc, removeMentorOfferCoverWithClient, replaceMentorOfferCoverWithClient, validateCourseCoverFile } from "@/lib/mentor/course-images";
 
 const selectClassName = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50";
 const paymentKinds: Array<[MentorPaymentMethod["kind"], string]> = [["alipay", "支付宝"], ["wechat", "微信"], ["bank", "银行卡"], ["binance", "币安"], ["crypto", "链上地址"], ["other", "其他"]];
@@ -38,13 +38,15 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
   const [coverPreview, setCoverPreview] = useState("");
   const [methodStatus, setMethodStatus] = useState("");
   const [claimError, setClaimError] = useState("");
+  const mentorId = initialSettings.profile.id;
+  const previewSrc = coverPreview || (editingOffer?.image_url ? courseCoverSrc(editingOffer.image_url, mentorId, editingOffer.id) : "");
 
   useEffect(() => () => { if (coverPreview.startsWith("blob:")) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
 
   function beginEditOffer(offer: MentorOffer | null) {
     setEditingOffer(offer);
     setCoverFile(null);
-    setCoverPreview(offer?.image_url || "");
+    setCoverPreview("");
     setOfferStatus("");
   }
 
@@ -57,7 +59,7 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
       setOfferStatus("课程封面已选择，保存方案后上传。");
     } catch (error) {
       setCoverFile(null);
-      setCoverPreview(editingOffer?.image_url ?? "");
+      setCoverPreview("");
       setOfferStatus(friendlyError(error));
     }
   }
@@ -67,7 +69,7 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
     setOfferPending(true);
     setOfferStatus("正在移除课程封面…");
     try {
-      const result = await removeMentorOfferCoverWithClient(createClient(), editingOffer.id, editingOffer.image_url);
+      const result = await removeMentorOfferCoverWithClient(createClient(), mentorId, editingOffer.id, editingOffer.image_url);
       const updated = { ...editingOffer, image_url: null };
       setEditingOffer(updated);
       setOffers((current) => current.map((offer) => offer.id === updated.id ? updated : offer));
@@ -87,12 +89,13 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
     setOfferPending(true);
     setOfferStatus("");
     const data = new FormData(form);
+    const openedCover = editingOffer?.image_url ?? null;
     let saved: MentorOffer | undefined;
     try {
       const client = createClient();
       saved = await saveMentorOffer(client, {
         id: editingOffer?.id,
-        mentorId: initialSettings.profile.id,
+        mentorId,
         name: String(data.get("name") || ""),
         description: String(data.get("description") || ""),
         price: Number(data.get("price")),
@@ -102,10 +105,18 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
         sortOrder: Number(data.get("sortOrder")),
       });
       if (coverFile) {
+        if ((saved.image_url ?? null) !== openedCover) {
+          updateOfferList(saved);
+          setEditingOffer(saved);
+          setCoverFile(null);
+          setCoverPreview("");
+          setOfferStatus("方案已保存。其他编辑已更新封面，请重新选择图片。");
+          return;
+        }
         const cover = await replaceMentorOfferCoverWithClient(client, {
-          mentorId: initialSettings.profile.id,
+          mentorId,
           offerId: saved.id,
-          currentImageUrl: saved.image_url ?? null,
+          currentImageUrl: openedCover,
           file: coverFile,
           onProgress: (progress) => setOfferStatus(progress === "uploading" ? "正在上传课程封面…" : progress === "saving" ? "正在保存课程封面…" : progress === "cleaning" ? "正在清理旧课程封面…" : "课程封面已上传。"),
         });
@@ -202,7 +213,9 @@ export function MentorManagement({ initialSettings, initialStudents, initialClai
                   event.currentTarget.value = "";
                 }} />
                 <p id="mentor-offer-cover-help" className="text-xs leading-5 text-muted-foreground">JPEG、PNG 或 WebP，最大 5 MiB。保存方案时上传封面。</p>
-                {coverPreview ? <img src={coverPreview} alt="课程封面预览" className="aspect-video w-full rounded-lg border bg-muted object-cover" /> : null}
+                {previewSrc ? <img key={previewSrc} src={previewSrc} alt="课程封面预览" className="aspect-video w-full rounded-lg border bg-muted object-cover" referrerPolicy="no-referrer" onError={(event) => {
+                  if (event.currentTarget.getAttribute("src") !== COURSE_COVER_FALLBACK) event.currentTarget.src = COURSE_COVER_FALLBACK;
+                }} /> : null}
                 {editingOffer?.image_url ? <Button type="button" variant="danger" size="small" className="w-fit" onClick={() => void removeCover()}>
                   <Trash aria-hidden size={16} />移除课程封面
                 </Button> : null}

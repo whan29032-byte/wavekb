@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   COURSE_COVER_FALLBACK,
@@ -12,6 +12,10 @@ import {
 
 const mentorId = "33333333-3333-4333-8333-333333333333";
 const offerId = "44444444-4444-4444-8444-444444444444";
+const secondOffer = "55555555-5555-4555-8555-555555555555";
+const oldCover = `/storage/v1/object/public/mentor-course-covers/${mentorId}/${offerId}/old.webp`;
+
+afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("mentor offer course covers", () => {
   it("rejects non-images, unsupported image formats, oversize files, and malformed paths", () => {
@@ -25,35 +29,47 @@ describe("mentor offer course covers", () => {
   it("builds a non-overwriting owner/offer path and falls back for missing images", () => {
     const file = new File(["x"], "cover.png", { type: "image/png" });
     expect(courseCoverPath(mentorId, offerId, file, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")).toBe(`${mentorId}/${offerId}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png`);
-    expect(courseCoverSrc(null)).toBe(COURSE_COVER_FALLBACK);
-    expect(courseCoverSrc("   ")).toBe(COURSE_COVER_FALLBACK);
-    expect(courseCoverSrc("https://cdn.example/course.webp")).toBe("https://cdn.example/course.webp");
+    expect(courseCoverSrc(null, mentorId, offerId)).toBe(COURSE_COVER_FALLBACK);
+    expect(courseCoverSrc("   ", mentorId, offerId)).toBe(COURSE_COVER_FALLBACK);
+  });
+
+  it("resolves only the current offer's canonical cover against the configured origin", () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.supabase.co");
+    expect(courseCoverSrc(oldCover, mentorId, offerId)).toBe(`https://project.supabase.co${oldCover}`);
+    expect(courseCoverSrc(oldCover, mentorId, secondOffer)).toBe(COURSE_COVER_FALLBACK);
+    expect(courseCoverSrc(`https://untrusted.example${oldCover}`, mentorId, offerId)).toBe(COURSE_COVER_FALLBACK);
+    expect(courseCoverSrc(`${oldCover}\n`, mentorId, offerId)).toBe(COURSE_COVER_FALLBACK);
+    expect(courseCoverSrc(`${oldCover}?token=extra`, mentorId, offerId)).toBe(COURSE_COVER_FALLBACK);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    expect(courseCoverSrc(oldCover, mentorId, offerId)).toBe(COURSE_COVER_FALLBACK);
   });
 
   it("uploads, saves the new URL, then removes the old object", async () => {
     const events: string[] = [];
     const gateway = {
-      upload: vi.fn(async () => { events.push("upload"); return "https://project.supabase.co/storage/v1/object/public/mentor-course-covers/new.webp"; }),
+      upload: vi.fn(async () => { events.push("upload"); }),
       updateOffer: vi.fn(async () => { events.push("update"); }),
       remove: vi.fn(async () => { events.push("remove"); }),
     };
     const result = await replaceMentorOfferCover(gateway, {
-      mentorId, offerId, currentImageUrl: `https://project.supabase.co/storage/v1/object/public/mentor-course-covers/${mentorId}/${offerId}/old.webp`,
+      mentorId, offerId, currentImageUrl: oldCover,
       file: new File(["x"], "cover.webp", { type: "image/webp" }), uniqueId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     });
     expect(events).toEqual(["upload", "update", "remove"]);
-    expect(result.imageUrl).toContain("new.webp");
+    expect(result.imageUrl).toBe(`/storage/v1/object/public/mentor-course-covers/${mentorId}/${offerId}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webp`);
+    expect(gateway.updateOffer).toHaveBeenCalledWith(offerId, result.imageUrl, oldCover);
+    expect(gateway.remove).toHaveBeenCalledWith([`${mentorId}/${offerId}/old.webp`]);
   });
 
   it("removes the new object when saving fails and never deletes the old object first", async () => {
     const removed: string[][] = [];
     const gateway = {
-      upload: vi.fn(async () => "https://project.supabase.co/storage/v1/object/public/mentor-course-covers/new.webp"),
+      upload: vi.fn(async () => undefined),
       updateOffer: vi.fn(async () => { throw new Error("row update failed"); }),
       remove: vi.fn(async (paths: string[]) => { removed.push(paths); }),
     };
     await expect(replaceMentorOfferCover(gateway, {
-      mentorId, offerId, currentImageUrl: `https://project.supabase.co/storage/v1/object/public/mentor-course-covers/${mentorId}/${offerId}/old.webp`,
+      mentorId, offerId, currentImageUrl: oldCover,
       file: new File(["x"], "cover.webp", { type: "image/webp" }), uniqueId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     })).rejects.toThrow("row update failed");
     expect(removed).toEqual([[`${mentorId}/${offerId}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webp`]]);
@@ -66,7 +82,7 @@ describe("mentor offer course covers", () => {
       updateOffer: vi.fn(async (_id: string, imageUrl: string | null) => { events.push(`update:${imageUrl}`); }),
       remove: vi.fn(async () => { events.push("remove"); }),
     };
-    await removeMentorOfferCover(gateway, offerId, `https://project.supabase.co/storage/v1/object/public/mentor-course-covers/${mentorId}/${offerId}/old.webp`);
+    await removeMentorOfferCover(gateway, mentorId, offerId, oldCover);
     expect(events).toEqual(["update:null", "remove"]);
   });
 
@@ -76,7 +92,6 @@ describe("mentor offer course covers", () => {
     const bucket = {
       upload: vi.fn(async () => ({ error: null })),
       remove: vi.fn(async () => ({ error: null })),
-      getPublicUrl: (path: string) => ({ data: { publicUrl: `https://project.supabase.co/storage/v1/object/public/mentor-course-covers/${path}` } }),
     };
     const client = {
       from: () => ({ update: () => query }),
@@ -95,7 +110,7 @@ describe("mentor offer course covers", () => {
 
   it("skips storage cleanup when the old URL belongs to another offer", async () => {
     const gateway = { upload: vi.fn(), updateOffer: vi.fn(async () => undefined), remove: vi.fn() };
-    await removeMentorOfferCover(gateway, offerId, `https://project.supabase.co/storage/v1/object/public/mentor-course-covers/${mentorId}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cover.webp`);
+    await removeMentorOfferCover(gateway, mentorId, secondOffer, oldCover);
     expect(gateway.updateOffer).toHaveBeenCalled();
     expect(gateway.remove).not.toHaveBeenCalled();
   });

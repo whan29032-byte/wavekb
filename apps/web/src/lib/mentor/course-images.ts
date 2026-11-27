@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { publicSupabaseConfig } from "@/lib/env";
 
 export const COURSE_COVER_BUCKET = "mentor-course-covers";
 export const COURSE_COVER_FALLBACK = "/images/academy/course-default.png";
@@ -10,14 +11,15 @@ const mimeExtensions = {
   "image/webp": "webp",
 } as const;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const coverPrefix = `/storage/v1/object/public/${COURSE_COVER_BUCKET}/`;
+const coverFilename = /^[A-Za-z0-9_-]+[.](?:jpg|jpeg|png|webp)$/;
 
 export type CourseCoverProgress = "uploading" | "saving" | "cleaning" | "complete";
 
 export type CourseCoverGateway = {
-  upload(path: string, file: File): Promise<string>;
+  upload(path: string, file: File): Promise<void>;
   updateOffer(offerId: string, imageUrl: string | null, expectedImageUrl: string | null): Promise<void>;
   remove(paths: string[]): Promise<void>;
-  matchesPublicUrl?(path: string, imageUrl: string): boolean;
 };
 
 class CourseCoverUpdateUnconfirmedError extends Error {}
@@ -36,23 +38,22 @@ export function courseCoverPath(mentorId: string, offerId: string, file: File, u
   return `${mentorId}/${offerId}/${uniqueId}.${mimeExtensions[file.type as keyof typeof mimeExtensions]}`;
 }
 
-export function courseCoverSrc(imageUrl: string | null | undefined): string {
-  return String(imageUrl || "").trim() || COURSE_COVER_FALLBACK;
+export function courseCoverSrc(imageUrl: string | null | undefined, mentorId: string, offerId: string): string {
+  if (!imageUrl || !courseCoverStoragePath(mentorId, offerId, imageUrl)) return COURSE_COVER_FALLBACK;
+  try {
+    const origin = new URL(publicSupabaseConfig().url);
+    if (origin.protocol === "https:" || origin.protocol === "http:") return `${origin.origin}${imageUrl}`;
+  } catch {
+    return COURSE_COVER_FALLBACK;
+  }
+  return COURSE_COVER_FALLBACK;
 }
 
-function courseCoverStoragePath(gateway: CourseCoverGateway, offerId: string, imageUrl: string | null): string | null {
-  if (!imageUrl) return null;
-  try {
-    const url = new URL(imageUrl);
-    const marker = `/storage/v1/object/public/${COURSE_COVER_BUCKET}/`;
-    if (!url.pathname.startsWith(marker)) return null;
-    const path = decodeURIComponent(url.pathname.slice(marker.length));
-    const parts = path.split("/");
-    if (parts.length !== 3 || !uuidPattern.test(parts[0]) || parts[1] !== offerId || !/^[\w-]+\.(?:jpg|jpeg|png|webp)$/i.test(parts[2])) return null;
-    return gateway.matchesPublicUrl?.(path, imageUrl) === false ? null : path;
-  } catch {
-    return null;
-  }
+function courseCoverStoragePath(mentorId: string, offerId: string, imageUrl: string | null): string | null {
+  const offerPrefix = `${coverPrefix}${mentorId}/${offerId}/`;
+  if (!imageUrl?.startsWith(offerPrefix) || !uuidPattern.test(mentorId) || !uuidPattern.test(offerId)) return null;
+  const filename = imageUrl.slice(offerPrefix.length);
+  return coverFilename.test(filename) ? imageUrl.slice(coverPrefix.length) : null;
 }
 
 function notify(observer: ((progress: CourseCoverProgress) => void) | undefined, progress: CourseCoverProgress) {
@@ -72,7 +73,8 @@ export async function replaceMentorOfferCover(
 ): Promise<{ imageUrl: string; cleanupWarning: string }> {
   const path = courseCoverPath(value.mentorId, value.offerId, value.file, value.uniqueId);
   notify(value.onProgress, "uploading");
-  const imageUrl = await gateway.upload(path, value.file);
+  await gateway.upload(path, value.file);
+  const imageUrl = `${coverPrefix}${path}`;
   try {
     notify(value.onProgress, "saving");
     await gateway.updateOffer(value.offerId, imageUrl, value.currentImageUrl);
@@ -84,7 +86,7 @@ export async function replaceMentorOfferCover(
     throw error;
   }
 
-  const oldPath = courseCoverStoragePath(gateway, value.offerId, value.currentImageUrl);
+  const oldPath = courseCoverStoragePath(value.mentorId, value.offerId, value.currentImageUrl);
   let cleanupWarning = "";
   if (oldPath && oldPath !== path) {
     notify(value.onProgress, "cleaning");
@@ -97,11 +99,12 @@ export async function replaceMentorOfferCover(
 
 export async function removeMentorOfferCover(
   gateway: CourseCoverGateway,
+  mentorId: string,
   offerId: string,
   currentImageUrl: string | null,
 ): Promise<{ cleanupWarning: string }> {
   await gateway.updateOffer(offerId, null, currentImageUrl);
-  const oldPath = courseCoverStoragePath(gateway, offerId, currentImageUrl);
+  const oldPath = courseCoverStoragePath(mentorId, offerId, currentImageUrl);
   if (!oldPath) return { cleanupWarning: "" };
   try {
     await gateway.remove([oldPath]);
@@ -115,11 +118,8 @@ function supabaseCourseCoverGateway(client: SupabaseClient): CourseCoverGateway 
   const bucket = client.storage.from(COURSE_COVER_BUCKET);
   return {
     async upload(path, file) {
-      const publicUrl = bucket.getPublicUrl(path).data.publicUrl;
-      if (!publicUrl) throw new Error("无法生成课程封面的公开地址。");
       const result = await bucket.upload(path, file, { upsert: false, contentType: file.type, cacheControl: "3600" });
       if (result.error) throw new Error(result.error.message);
-      return publicUrl;
     },
     async updateOffer(offerId, imageUrl, expectedImageUrl) {
       const update = client.from("mentor_offers")
@@ -137,9 +137,6 @@ function supabaseCourseCoverGateway(client: SupabaseClient): CourseCoverGateway 
       const result = await bucket.remove(paths);
       if (result.error) throw result.error;
     },
-    matchesPublicUrl(path, imageUrl) {
-      return bucket.getPublicUrl(path).data.publicUrl === imageUrl;
-    },
   };
 }
 
@@ -150,6 +147,6 @@ export function replaceMentorOfferCoverWithClient(
   return replaceMentorOfferCover(supabaseCourseCoverGateway(client), value);
 }
 
-export function removeMentorOfferCoverWithClient(client: SupabaseClient, offerId: string, currentImageUrl: string | null) {
-  return removeMentorOfferCover(supabaseCourseCoverGateway(client), offerId, currentImageUrl);
+export function removeMentorOfferCoverWithClient(client: SupabaseClient, mentorId: string, offerId: string, currentImageUrl: string | null) {
+  return removeMentorOfferCover(supabaseCourseCoverGateway(client), mentorId, offerId, currentImageUrl);
 }

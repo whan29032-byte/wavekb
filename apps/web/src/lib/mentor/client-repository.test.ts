@@ -66,7 +66,7 @@ describe("mentor service lifecycle", () => {
 
 describe("mentor offer presentation data", () => {
   it("persists an explicitly supplied nullable course cover without changing offer identity", async () => {
-    const saved = { id: "offer", mentor_id: "mentor", name: "课程", description: "", image_url: "https://cdn.example/course.webp", price_cents: 5200, currency: "USDT", duration_days: 30, weekly_questions: 3, active: true };
+    const saved = { id: "offer", mentor_id: "mentor", name: "课程", description: "", image_url: "/storage/v1/object/public/mentor-course-covers/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444/course.webp", price_cents: 5200, currency: "USDT", duration_days: 30, weekly_questions: 3, active: true };
     const single = vi.fn(async () => ({ data: saved, error: null }));
     const select = vi.fn(() => ({ single }));
     const upsert = vi.fn(() => ({ select }));

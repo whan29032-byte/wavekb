@@ -85,7 +85,7 @@ async function createDatabase() {
 test("cover migration publishes nullable image_url through public, owner, and admin catalog paths", async () => {
   const database = await createDatabase();
   try {
-    const imageUrl = "https://project.supabase.co/storage/v1/object/public/mentor-course-covers/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444/cover.webp";
+    const imageUrl = "/storage/v1/object/public/mentor-course-covers/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444/cover.webp";
     assert.equal((await database.query("select offers from public.list_mentor_catalog()")).rows[0].offers[0].image_url, null);
     await database.query("select set_config('test.actor',$1,false)", [ownerId]);
     await database.exec("set role authenticated");
@@ -107,7 +107,7 @@ test("cover migration publishes nullable image_url through public, owner, and ad
   }
 });
 
-test("cover bucket is public, image-only, size-limited, and storage writes are owner/admin scoped", async () => {
+test("cover downloads are public while metadata and writes are owner/admin scoped", async () => {
   const database = await createDatabase();
   try {
     const bucket = (await database.query("select public,file_size_limit,allowed_mime_types from storage.buckets where id='mentor-course-covers'")).rows[0];
@@ -121,14 +121,16 @@ test("cover bucket is public, image-only, size-limited, and storage writes are o
     await database.query("select set_config('test.actor',$1,false)", [ownerId]);
     await database.exec("set role authenticated");
     await database.query("insert into storage.objects(bucket_id,name) values('mentor-course-covers',$1)", [validPath]);
+    assert.deepEqual((await database.query("select name from storage.objects")).rows, [{ name: validPath }]);
     await database.exec("reset role");
 
     await database.exec("set role anon");
-    assert.deepEqual((await database.query("select name from storage.objects")).rows, [{ name: validPath }]);
+    assert.deepEqual((await database.query("select name from storage.objects")).rows, []);
     await database.exec("reset role");
 
     await database.query("select set_config('test.actor',$1,false)", [strangerId]);
     await database.exec("set role authenticated");
+    assert.deepEqual((await database.query("select name from storage.objects")).rows, []);
     await assert.rejects(database.query("insert into storage.objects(bucket_id,name) values('mentor-course-covers',$1)", [validPath]), /row-level security/i);
     assert.equal((await database.query("delete from storage.objects where name=$1 returning name", [validPath])).rows.length, 0);
     assert.equal((await database.query("update storage.objects set name=name where name=$1 returning name", [validPath])).rows.length, 0);
@@ -137,8 +139,30 @@ test("cover bucket is public, image-only, size-limited, and storage writes are o
 
     await database.query("select set_config('test.admin','true',false)");
     await database.exec("set role authenticated");
+    assert.deepEqual((await database.query("select name from storage.objects")).rows, [{ name: validPath }]);
     assert.deepEqual((await database.query("delete from storage.objects where name=$1 returning name", [validPath])).rows, [{ name: validPath }]);
     await database.exec("reset role");
+  } finally {
+    await database.close();
+  }
+});
+
+test("an offer accepts only a canonical cover reference belonging to its own mentor and offer", async () => {
+  const database = await createDatabase();
+  const prefix = "/storage/v1/object/public/mentor-course-covers";
+  try {
+    await database.query("select set_config('test.actor',$1,false)", [ownerId]);
+    await database.exec("set role authenticated");
+    for (const reference of [
+      `https://untrusted.example${prefix}/${mentorId}/${offerId}/cover.webp`,
+      `${prefix}/${strangerId}/${offerId}/cover.webp`,
+      `${prefix}/${mentorId}/55555555-5555-4555-8555-555555555555/cover.webp`,
+      `${prefix}/${mentorId}/${offerId}/../cover.webp`,
+      `${prefix}/${mentorId}/${offerId}/cover.webp?token=untrusted`,
+      `${prefix}/${mentorId}/${offerId}/cover.svg`,
+    ]) {
+      await assert.rejects(database.query("update public.mentor_offers set image_url=$1 where id=$2", [reference, offerId]), /mentor_offers_image_url_check/);
+    }
   } finally {
     await database.close();
   }

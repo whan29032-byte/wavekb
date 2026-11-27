@@ -3,6 +3,17 @@ begin;
 alter table public.mentor_offers
   add column if not exists image_url text;
 
+alter table public.mentor_offers
+  drop constraint if exists mentor_offers_image_url_check;
+alter table public.mentor_offers
+  add constraint mentor_offers_image_url_check check (
+    image_url is null
+    or image_url ~ (
+      '^/storage/v1/object/public/mentor-course-covers/'
+      || mentor_id::text || '/' || id::text || '/[A-Za-z0-9_-]+[.](jpg|jpeg|png|webp)$'
+    )
+  );
+
 -- The existing offer-owner policy consults mentor_profiles under the caller's RLS.
 drop policy if exists mentor_profiles_owner_read on public.mentor_profiles;
 create policy mentor_profiles_owner_read
@@ -77,9 +88,23 @@ on conflict (id) do update set
   allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists mentor_course_covers_public_read on storage.objects;
-create policy mentor_course_covers_public_read
-on storage.objects for select
-using (bucket_id = 'mentor-course-covers');
+drop policy if exists mentor_course_covers_owner_read on storage.objects;
+create policy mentor_course_covers_owner_read
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'mentor-course-covers'
+  and (
+    public.mentor_is_admin()
+    or (cardinality(storage.foldername(name)) = 2 and exists (
+      select 1
+      from public.mentor_profiles mentor
+      join public.mentor_offers offer on offer.mentor_id = mentor.id
+      where mentor.id::text = (storage.foldername(storage.objects.name))[1]
+        and offer.id::text = (storage.foldername(storage.objects.name))[2]
+        and mentor.owner_id = auth.uid()
+    ))
+  )
+);
 
 drop policy if exists mentor_course_covers_owner_insert on storage.objects;
 create policy mentor_course_covers_owner_insert
