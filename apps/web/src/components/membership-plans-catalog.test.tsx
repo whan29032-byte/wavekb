@@ -6,6 +6,26 @@ import { walletPreviewMine } from "./membership-wallet.fixtures";
 import type { WalletCatalog } from "@/lib/membership/wallet-types";
 afterEach(cleanup);
 describe("MembershipPlansCatalog", () => {
+  it("does not expose a published monthly VIP price in the annual public catalog", () => {
+    const catalog = membershipPreviewCatalog(true);
+    catalog.plans[0].prices.push({
+      id: "00000000-0000-4000-8000-000000000106",
+      plan_key: "vip",
+      term_months: 1,
+      amount_minor: 1700,
+      currency: "USD",
+      published: true,
+      revision: 1,
+    });
+
+    render(<MembershipPlansCatalog catalog={catalog} />);
+
+    expect(screen.queryByText(/US\$17\.00/)).toBeNull();
+    expect(screen.queryByText(/\/ 1 个月/)).toBeNull();
+    expect(screen.getByText(/US\$52\.00/)).toBeDefined();
+    expect(screen.getByText(/US\$188\.00/)).toBeDefined();
+  });
+
   it("consumes only the canonical annual VIP and SVIP preview catalog", () => {
     const catalog = membershipPreviewCatalog(true);
     expect(catalog.plans.map((plan) => [plan.key, plan.ai_daily_limit, plan.mentor_discount_bps,
