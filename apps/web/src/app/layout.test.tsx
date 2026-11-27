@@ -1,0 +1,31 @@
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import RootLayout from "./layout";
+import { AcademyPageShell } from "@/components/academy-page-shell";
+
+vi.mock("@/components/academy-brand", () => ({
+  ACADEMY_BRAND_NAME: "学园都市 / ACADEMY CITY",
+  AcademyBrand: () => <span>学园都市 / ACADEMY CITY</span>,
+}));
+vi.mock("@/components/site-header", () => ({ SiteHeader: () => <header>站点导航</header> }));
+vi.mock("@/components/social-desktop", () => ({ SocialDesktop: () => null }));
+vi.mock("@/components/pwa-registration", () => ({ PwaRegistration: () => null }));
+
+function renderLayout(children: ReactNode) {
+  const html = renderToStaticMarkup(<RootLayout>{children}</RootLayout>);
+  return new DOMParser().parseFromString(html, "text/html");
+}
+
+it.each([
+  ["Academy shell", <AcademyPageShell key="academy" title="工具"><p>工具入口</p></AcademyPageShell>],
+  ["legacy route", <section key="legacy"><h1>旧页面</h1></section>],
+])("keeps the skip-link target as the sole main landmark for a %s", (_routeKind, children) => {
+  const document = renderLayout(children);
+  const skipLink = document.querySelector<HTMLAnchorElement>(".skip-link");
+  const target = document.querySelector(skipLink?.hash ?? "#missing");
+
+  expect(skipLink?.getAttribute("href")).toBe("#wavekb-main");
+  expect(target?.tagName).toBe("MAIN");
+  expect(document.querySelectorAll("main")).toHaveLength(1);
+});

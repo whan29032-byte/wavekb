@@ -78,7 +78,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="font-sans antialiased">
         <a href="#wavekb-main" className="skip-link">跳到主要内容</a>
         <SiteHeader />
-        <div id="wavekb-main" className="academy-site-content">{children}</div>
+        <main id="wavekb-main" className="academy-site-content">{children}</main>
         <footer className="academy-site-footer border-t border-border bg-surface-subtle/55">
           <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 md:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
             <div className="grid gap-3">

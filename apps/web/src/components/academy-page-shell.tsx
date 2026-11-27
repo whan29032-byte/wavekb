@@ -20,7 +20,7 @@ export function AcademyPageShell({
   return (
     <section className="academy-page-shell">
       <div aria-hidden className="academy-page-shell__landscape" />
-      <main className="academy-page-shell__main">
+      <div className="academy-page-shell__main">
         <header className="academy-page-shell__header">
           <div className="academy-page-shell__heading">
             {eyebrow ? <p className="academy-page-shell__eyebrow">{eyebrow}</p> : null}
@@ -32,7 +32,7 @@ export function AcademyPageShell({
         <div className="academy-page-shell__content">{children}</div>
         {paymentRail ? <section aria-label="支付方式" className="academy-page-shell__rail">{paymentRail}</section> : null}
         {footerRail ? <footer className="academy-page-shell__footer">{footerRail}</footer> : null}
-      </main>
+      </div>
     </section>
   );
 }

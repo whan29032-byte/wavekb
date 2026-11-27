@@ -3,9 +3,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MobileNavigation } from "./mobile-navigation";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/courses" }));
+const navigationState = vi.hoisted(() => ({ pathname: "/courses" }));
+
+vi.mock("next/navigation", () => ({ usePathname: () => navigationState.pathname }));
 vi.mock("next/link", () => ({ default: ({ prefetch, ...props }: ComponentProps<"a"> & { prefetch?: boolean | null }) => { void prefetch; return <a {...props} />; } }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  navigationState.pathname = "/courses";
+});
 
 it("uses the shared five-item navigation and marks the current Academy section", () => {
   render(<MobileNavigation />);
@@ -40,4 +45,19 @@ it("closes after a navigation choice", () => {
   mentor.addEventListener("click", (event) => event.preventDefault());
   fireEvent.click(mentor);
   expect(screen.queryByRole("navigation", { name: "移动主导航" })).toBeNull();
+});
+
+it.each([
+  ["/membership/plans", "订阅"],
+  ["/membership/plans/annual", "订阅"],
+  ["/membership/profile", "我的会员"],
+])("marks exactly one mobile item current at %s", (pathname, expectedLabel) => {
+  navigationState.pathname = pathname;
+  render(<MobileNavigation />);
+  fireEvent.click(screen.getByRole("button", { name: "展开主导航" }));
+
+  const navigation = screen.getByRole("navigation", { name: "移动主导航" });
+  const currentLinks = within(navigation).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
+  expect(currentLinks).toHaveLength(1);
+  expect(currentLinks[0]?.textContent).toBe(expectedLabel);
 });

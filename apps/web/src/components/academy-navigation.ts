@@ -13,7 +13,11 @@ const TOOL_ROUTES = ["/tools", "/knowledge", "/community", "/workbench", "/leade
 
 export function isAcademyNavigationItemActive(item: AcademyNavigationItem, pathname: string) {
   if (item.section === "plans") return pathname === item.href || pathname.startsWith(`${item.href}/`);
-  if (item.section === "membership") return pathname === item.href;
+  if (item.section === "membership") {
+    const isMembershipRoute = pathname === item.href || pathname.startsWith(`${item.href}/`);
+    const isPlansRoute = pathname === "/membership/plans" || pathname.startsWith("/membership/plans/");
+    return isMembershipRoute && !isPlansRoute;
+  }
   if (item.section === "mentors") return pathname === item.href || pathname.startsWith(`${item.href}/`) || pathname.startsWith("/tutoring");
   if (item.section === "tools") return TOOL_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
