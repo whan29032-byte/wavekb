@@ -1,25 +1,31 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { MobileNavigation } from "./mobile-navigation";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { SiteHeader } from "./site-header";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/tools" }));
 vi.mock("@/components/account-navigation", () => ({ AccountNavigation: () => <span>账户</span> }));
 vi.mock("@/components/appearance-settings", () => ({ AppearanceSettings: () => <button type="button">网站外观</button> }));
 
 afterEach(cleanup);
 
-it("keeps the private trading workbench out of the desktop global navigation", () => {
+it("renders the official brand and the shared five-item desktop navigation", () => {
   render(<SiteHeader />);
+
+  expect(screen.getAllByRole("img", { name: "学园都市 / ACADEMY CITY" }).length).toBeGreaterThan(0);
   const navigation = screen.getByRole("navigation", { name: "主导航" });
-  expect(within(navigation).queryByRole("link", { name: "交易工作台" })).toBeNull();
-  expect(within(navigation).getByRole("link", { name: "交易收益排行榜" }).getAttribute("href")).toBe("/leaderboard");
+  const links = within(navigation).getAllByRole("link");
+  expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["订阅", "/membership/plans"],
+    ["课程", "/courses"],
+    ["导师", "/mentors"],
+    ["工具", "/tools"],
+    ["我的会员", "/membership"],
+  ]);
+  expect(within(navigation).getByRole("link", { name: "工具" }).getAttribute("aria-current")).toBe("page");
 });
 
-it("keeps the private trading workbench out of the mobile global navigation", () => {
-  render(<MobileNavigation />);
-  fireEvent.click(screen.getByRole("button", { name: "展开主导航" }));
-  const navigation = screen.getByRole("navigation", { name: "移动主导航" });
-  expect(within(navigation).queryByRole("link", { name: "交易工作台" })).toBeNull();
-  expect(within(navigation).getByRole("link", { name: "交易收益榜" }).getAttribute("href")).toBe("/leaderboard");
+it("keeps account and appearance controls in the responsive site shell", () => {
+  render(<SiteHeader />);
+  expect(screen.getAllByText("账户").length).toBeGreaterThan(0);
+  expect(screen.getAllByRole("button", { name: "网站外观" }).length).toBeGreaterThan(0);
 });

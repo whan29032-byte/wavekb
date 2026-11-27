@@ -1,19 +1,43 @@
 import type { ComponentProps } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MobileNavigation } from "./mobile-navigation";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/knowledge" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/courses" }));
 vi.mock("next/link", () => ({ default: ({ prefetch, ...props }: ComponentProps<"a"> & { prefetch?: boolean | null }) => { void prefetch; return <a {...props} />; } }));
 afterEach(cleanup);
 
-it("keeps the existing main menu without membership marketing and dismisses after selection", () => {
+it("uses the shared five-item navigation and marks the current Academy section", () => {
   render(<MobileNavigation />);
   fireEvent.click(screen.getByRole("button", { name: "展开主导航" }));
-  expect(screen.queryByRole("link", { name: /会员/ })).toBeNull();
-  const knowledge = screen.getByRole("link", { name: "知识库" });
-  expect(knowledge.getAttribute("href")).toBe("/knowledge");
-  expect(knowledge.getAttribute("aria-current")).toBe("page");
-  fireEvent.click(knowledge);
+
+  const navigation = screen.getByRole("navigation", { name: "移动主导航" });
+  expect(within(navigation).getAllByRole("link").map((link) => link.textContent)).toEqual([
+    "订阅",
+    "课程",
+    "导师",
+    "工具",
+    "我的会员",
+  ]);
+  expect(within(navigation).getByRole("link", { name: "课程" }).getAttribute("aria-current")).toBe("page");
+});
+
+it("closes on Escape and returns focus to the menu trigger", () => {
+  render(<MobileNavigation />);
+  const trigger = screen.getByRole("button", { name: "展开主导航" });
+  trigger.focus();
+  fireEvent.click(trigger);
+  fireEvent.keyDown(document, { key: "Escape" });
+
+  expect(screen.queryByRole("navigation", { name: "移动主导航" })).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});
+
+it("closes after a navigation choice", () => {
+  render(<MobileNavigation />);
+  fireEvent.click(screen.getByRole("button", { name: "展开主导航" }));
+  const mentor = screen.getByRole("link", { name: "导师" });
+  mentor.addEventListener("click", (event) => event.preventDefault());
+  fireEvent.click(mentor);
   expect(screen.queryByRole("navigation", { name: "移动主导航" })).toBeNull();
 });

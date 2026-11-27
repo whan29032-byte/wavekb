@@ -11,17 +11,17 @@ async function optionalModule<T>(path: string): Promise<T | null> {
   return import(/* @vite-ignore */ path).catch(() => null) as Promise<T | null>;
 }
 
-it("publishes an installable WaveKB standalone manifest", async () => {
+it("publishes an installable Academy City standalone manifest", async () => {
   const routeModule = await optionalModule<{ default: () => Record<string, unknown> }>("./manifest");
   const manifest = routeModule?.default();
 
   expect(manifest).toMatchObject({
-    name: "WaveKB",
-    short_name: "WaveKB",
+    name: "学园都市 / ACADEMY CITY",
+    short_name: "学园都市",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    theme_color: "#3f6f9f",
+    theme_color: "#082642",
   });
   expect(manifest?.icons).toEqual(expect.arrayContaining([
     expect.objectContaining({ sizes: "192x192", type: "image/png" }),
@@ -74,21 +74,36 @@ it("lists every generated knowledge route and only canonical public URLs", async
   expect(urls.some((url) => /\/(?:api|admin|account|friends|login|member|messages|profile|register|recover|tutoring|workbench)(?:\/|$)/.test(new URL(url).pathname))).toBe(false);
 });
 
-it("exposes Chinese Wave Theory metadata, social cards, Apple settings, and an accessible viewport", () => {
+it("exposes Academy City metadata, social cards, Apple settings, and an accessible viewport", () => {
   const { metadata, viewport } = rootLayout as typeof rootLayout & { viewport?: { userScalable?: boolean; maximumScale?: number; themeColor?: unknown; viewportFit?: string } };
   const description = String(metadata.description);
 
   expect(metadata.metadataBase?.toString()).toBe("https://wavekb.com/");
-  expect(description).toContain("波浪理论");
-  expect(description).toContain("艾略特波浪理论");
+  expect(description).toContain("学园都市");
+  expect(String(metadata.applicationName)).toBe("学园都市 / ACADEMY CITY");
   expect(metadata.alternates).toMatchObject({ canonical: "/" });
-  expect(metadata.openGraph).toMatchObject({ type: "website", url: "/", siteName: "WaveKB" });
+  expect(metadata.openGraph).toMatchObject({ type: "website", url: "/", siteName: "学园都市 / ACADEMY CITY" });
   expect(metadata.twitter).toMatchObject({ card: "summary_large_image" });
-  expect(metadata.appleWebApp).toMatchObject({ capable: true, title: "WaveKB", statusBarStyle: "default" });
+  expect(metadata.appleWebApp).toMatchObject({ capable: true, title: "学园都市", statusBarStyle: "default" });
   expect(viewport?.themeColor).toBeTruthy();
   expect(viewport?.userScalable).not.toBe(false);
   expect(viewport?.maximumScale).toBeUndefined();
   expect(viewport?.viewportFit).toBe("cover");
+});
+
+it("uses the official Academy City identity for generated icons and social imagery", async () => {
+  const [icon, appleIcon, openGraph] = await Promise.all([
+    optionalModule<{ generateImageMetadata: () => Array<{ alt: string }> }>("./icon"),
+    optionalModule<{ alt: string }>("./apple-icon"),
+    optionalModule<{ alt: string }>("./opengraph-image"),
+  ]);
+
+  expect(icon?.generateImageMetadata().map((entry) => entry.alt)).toEqual([
+    "学园都市 / ACADEMY CITY",
+    "学园都市 / ACADEMY CITY",
+  ]);
+  expect(appleIcon?.alt).toBe("学园都市 / ACADEMY CITY");
+  expect(openGraph?.alt).toBe("学园都市 / ACADEMY CITY");
 });
 
 it("publishes canonical metadata for generated knowledge pages", async () => {

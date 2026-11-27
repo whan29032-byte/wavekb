@@ -2,14 +2,14 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "WaveKB",
-    short_name: "WaveKB",
-    description: "波浪理论与艾略特波浪理论知识库和研究社区。",
+    name: "学园都市 / ACADEMY CITY",
+    short_name: "学园都市",
+    description: "知识、课程、导师与会员服务汇集于同一座学园都市。",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#f7f8fa",
-    theme_color: "#3f6f9f",
+    background_color: "#03172a",
+    theme_color: "#082642",
     lang: "zh-CN",
     icons: [
       { src: "/icon/192", sizes: "192x192", type: "image/png" },

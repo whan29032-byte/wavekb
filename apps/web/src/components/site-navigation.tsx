@@ -1,79 +1,35 @@
 "use client";
 
+import { Books, CreditCard, GraduationCap, IdentificationCard, Toolbox } from "@phosphor-icons/react";
 import { usePathname } from "next/navigation";
-import { BookOpenText, ChatsCircle, Coins, GraduationCap, Newspaper, Trophy } from "@phosphor-icons/react";
 import { ReadingPriorityLink as Link } from "@/components/reading-priority-link";
+import { ACADEMY_NAVIGATION, isAcademyNavigationItemActive, type AcademyNavigationSection } from "@/components/academy-navigation";
 
-const items = [
-  {
-    href: "/knowledge",
-    label: "知识库",
-    ariaLabel: "知识库",
-    icon: BookOpenText,
-    labelClass: "",
-    matches: (pathname: string) => pathname === "/knowledge" || pathname.startsWith("/knowledge/"),
-  },
-  {
-    href: "/community/idea_sharing",
-    label: "社区",
-    ariaLabel: "社区",
-    icon: ChatsCircle,
-    labelClass: "",
-    matches: (pathname: string) => pathname === "/community" || pathname.startsWith("/community/"),
-  },
-  {
-    href: "/mentors",
-    label: "导师",
-    ariaLabel: "导师",
-    icon: GraduationCap,
-    labelClass: "",
-    matches: (pathname: string) => pathname === "/mentors" || pathname.startsWith("/mentors/") || pathname.startsWith("/tutoring"),
-  },
-  {
-    href: "/leaderboard",
-    label: "收益榜",
-    ariaLabel: "交易收益排行榜",
-    icon: Trophy,
-    labelClass: "hidden xl:inline",
-    matches: (pathname: string) => pathname === "/leaderboard",
-  },
-  {
-    href: "/rewards",
-    label: "积分商城",
-    ariaLabel: "积分商城",
-    icon: Coins,
-    labelClass: "hidden xl:inline",
-    matches: (pathname: string) => pathname === "/rewards",
-  },
-  {
-    href: "/research",
-    label: "机构研报",
-    ariaLabel: "机构研报",
-    icon: Newspaper,
-    labelClass: "hidden xl:inline",
-    prefetch: false,
-    matches: (pathname: string) => pathname === "/research" || pathname.startsWith("/research/"),
-  },
-] as const;
+const ICONS: Record<AcademyNavigationSection, typeof CreditCard> = {
+  plans: CreditCard,
+  courses: Books,
+  mentors: GraduationCap,
+  tools: Toolbox,
+  membership: IdentificationCard,
+};
 
 export function SiteNavigation() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
+
   return (
-    <nav aria-label="主导航" className="hidden items-center gap-1 lg:flex">
-      {items.map((item) => {
-        const Icon = item.icon;
-        const active = pathname ? item.matches(pathname) : false;
+    <nav aria-label="主导航" className="academy-site-navigation">
+      {ACADEMY_NAVIGATION.map((item) => {
+        const Icon = ICONS[item.section];
+        const active = isAcademyNavigationItemActive(item, pathname);
         return (
           <Link
             key={item.href}
             href={item.href}
-            prefetch={"prefetch" in item ? item.prefetch : undefined}
-            aria-label={item.ariaLabel}
             aria-current={active ? "page" : undefined}
-            className={`flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium transition-colors ${active ? "bg-primary-selected text-primary" : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"}`}
+            className="academy-site-navigation__link"
           >
-            <Icon aria-hidden size={18} weight="duotone" />
-            <span className={item.labelClass}>{item.label}</span>
+            <Icon aria-hidden size={20} weight={active ? "fill" : "duotone"} />
+            <span>{item.label}</span>
           </Link>
         );
       })}
