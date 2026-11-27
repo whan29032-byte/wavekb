@@ -18,9 +18,7 @@ const asActor = async (db, actor, role = "authenticated") => {
   await db.exec(`set role ${role}`);
 };
 
-test("mentor settlement preserves older claims and atomically replaces only explicitly selected USDT networks", async () => {
-  const db = await createCheckoutDatabase();
-  try {
+async function prepareCurrentCheckout(db) {
     await db.exec(`
       grant usage on schema auth to authenticated, anon;
       update profiles set role='admin' where id='${ids.other}';
@@ -42,6 +40,12 @@ test("mentor settlement preserves older claims and atomically replaces only expl
       "202611260001_membership_wallet_bsc_usdt.sql", "202611270001_membership_visual_tiers.sql"]) {
       await db.exec(await checkoutMigration(name));
     }
+}
+
+test("mentor settlement preserves older claims and atomically replaces only explicitly selected USDT networks", async () => {
+  const db = await createCheckoutDatabase();
+  try {
+    await prepareCurrentCheckout(db);
     const historical = await submitCheckout(db);
     if (!process.env.MENTOR_USDT_BASELINE) {
       await db.exec(await checkoutMigration("202611270004_mentor_usdt_networks.sql"));
@@ -112,6 +116,43 @@ test("mentor settlement preserves older claims and atomically replaces only expl
       from mentor_orders orders join mentor_payment_claims claim on claim.order_id=orders.id
       join mentor_payment_methods method on method.id=claim.payment_method_id where orders.id=$1
     `, [receipt.order_id])).rows, [{ payment_method_id: first.id, account_value: bsc, status: "confirmed" }]);
+  } finally {
+    await db.close();
+  }
+});
+
+test("hosted allocation closes while historical Stripe settlement and unbound cancellation still work", async () => {
+  const db = await createCheckoutDatabase();
+  try {
+    await prepareCurrentCheckout(db);
+    await db.query("update mentor_offers set currency='USD' where id=$1", [ids.offer]);
+    const hosted = () => select(db, "public.create_mentor_order($1)", [ids.offer]);
+    await asActor(db, ids.other);
+    const registered = await hosted();
+    await asActor(db, null, "service_role");
+    await db.query("select public.register_mentor_checkout_session($1,$2,'cs_task5_historical')", [ids.other, registered]);
+    await asActor(db, ids.buyer);
+    const unbound = await hosted();
+    await db.exec("reset role");
+    await db.exec(await checkoutMigration("202611270004_mentor_usdt_networks.sql"));
+
+    await asActor(db, null, "service_role");
+    await assert.rejects(db.query("select public.register_mentor_checkout_session($1,$2,'cs_task5_new')", [ids.buyer, unbound]), /permission denied/);
+    await asActor(db, ids.buyer);
+    assert.equal(await hosted(), unbound);
+    assert.equal(await select(db, "public.cancel_unsubmitted_mentor_order($1, true)", [unbound]), unbound);
+    await assert.rejects(hosted(), /hosted_mentor_checkout_closed/);
+    assert.deepEqual((await db.query("select id,status,currency from mentor_orders where buyer_id=$1",[ids.buyer])).rows,
+      [{ id: unbound, status: "cancelled", currency: "USD" }]);
+    await asActor(db, ids.other);
+    assert.equal(await hosted(), registered);
+    await asActor(db, null, "service_role");
+    const settle = () => select(db, "public.apply_verified_mentor_payment_event('evt_task5_historical','checkout.session.completed',$1,'cs_task5_historical',10000,'USD','paid')", [registered]);
+    assert.equal((await settle()).status, "paid");
+    assert.equal((await settle()).duplicate, true);
+    await asActor(db, ids.other);
+    assert.deepEqual((await db.query("select id,status,currency,provider_order_id from mentor_orders where id=$1",[registered])).rows,
+      [{ id: registered, status: "paid", currency: "USD", provider_order_id: "cs_task5_historical" }]);
   } finally {
     await db.close();
   }

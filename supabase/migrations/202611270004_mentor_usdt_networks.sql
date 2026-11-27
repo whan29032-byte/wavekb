@@ -152,6 +152,25 @@ revoke all on function public.mentor_usdt_method_valid(text,text,text,text),
   public.set_mentor_usdt_address(uuid,text,text,uuid) from public, anon, authenticated, service_role;
 grant execute on function public.set_mentor_usdt_address(uuid,text,text,uuid) to authenticated;
 
+-- The legacy RPC remains a lookup for an already-issued pending order. All new
+-- checkouts go through the manual USDT route above. Bound provider events and
+-- cancellation of unbound orders retain their existing dedicated RPCs.
+create or replace function public.create_mentor_order(p_offer_id uuid)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_actor uuid := auth.uid(); v_existing uuid;
+begin
+  if v_actor is null then raise exception 'authentication_required'; end if;
+  if not public.account_is_active() then raise exception 'account_ineligible'; end if;
+  select id into v_existing from public.mentor_orders
+  where buyer_id = v_actor and offer_id = p_offer_id and status = 'pending'
+    and payment_method_id is null and (payment_provider is null or payment_provider = 'stripe')
+  order by created_at desc, id limit 1;
+  if v_existing is null then raise exception 'hosted_mentor_checkout_closed'; end if;
+  return v_existing;
+end;
+$$;
+revoke all on function public.register_mentor_checkout_session(uuid,uuid,text) from service_role;
+
 create or replace function public.wavekb_schema_version()
 returns text language sql stable as $$ select '202611270004'; $$;
 

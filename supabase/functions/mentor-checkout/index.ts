@@ -35,17 +35,6 @@ async function rest(path: string, init?: RequestInit) {
   return payload;
 }
 
-function safeReturnUrl(value: unknown, fallbackHash: string) {
-  const siteOrigin = env("SITE_ORIGIN");
-  const fallback = `${siteOrigin}/${fallbackHash}`;
-  try {
-    const url = new URL(String(value || ""));
-    return url.origin === new URL(siteOrigin).origin ? url.toString() : fallback;
-  } catch (_) {
-    return fallback;
-  }
-}
-
 Deno.serve(async request => {
   if (request.method === "OPTIONS") return new Response("ok", {headers: corsHeaders});
   if (request.method !== "POST") return json({error: "method_not_allowed"}, 405);
@@ -73,7 +62,7 @@ Deno.serve(async request => {
     const body = await request.json();
     const orderId = String(body.orderId || "");
     const orders = await rest(
-      `mentor_orders?id=eq.${encodeURIComponent(orderId)}&select=id,buyer_id,offer_id,offer_name_snapshot,amount_cents,currency,status,payment_provider,payment_method_id,provider_order_id`
+      `mentor_orders?id=eq.${encodeURIComponent(orderId)}&select=id,buyer_id,status,payment_provider,payment_method_id,provider_order_id`
     );
     const order = orders?.[0];
     if (!order || order.buyer_id !== user.id) {
@@ -89,42 +78,18 @@ Deno.serve(async request => {
       return json({error: "order_payment_route_invalid"}, 409);
     }
 
-    const offers = await rest(
-      `mentor_offers?id=eq.${encodeURIComponent(order.offer_id)}&select=name`
-    );
-    const offerName = order.offer_name_snapshot || offers?.[0]?.name || "一对一波浪辅导";
-    const params = new URLSearchParams();
-    params.set("mode", "payment");
-    params.set("success_url", safeReturnUrl(body.successUrl, "#mentors=success"));
-    params.set("cancel_url", safeReturnUrl(body.cancelUrl, "#mentors=catalog"));
-    params.set("client_reference_id", order.id);
-    params.set("metadata[order_id]", order.id);
-    params.set("payment_intent_data[metadata][order_id]", order.id);
-    params.set("line_items[0][quantity]", "1");
-    params.set("line_items[0][price_data][currency]", String(order.currency).toLowerCase());
-    params.set("line_items[0][price_data][unit_amount]", String(order.amount_cents));
-    params.set("line_items[0][price_data][product_data][name]", offerName);
-
-    const stripeResponse = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`,
-        "content-type": "application/x-www-form-urlencoded",
-        "idempotency-key": `wavekb-mentor-${order.id}`
-      },
-      body: params
+    if (order.payment_provider !== "stripe" || !/^cs_[A-Za-z0-9_]+$/.test(order.provider_order_id ?? "")) {
+      return json({error: "hosted_mentor_checkout_closed"}, 409);
+    }
+    const stripeResponse = await fetch(`https://api.stripe.com/v1/checkout/sessions/${order.provider_order_id}`, {
+      method: "GET",
+      headers: { authorization: `Bearer ${env("STRIPE_SECRET_KEY")}` },
     });
     const session = await stripeResponse.json().catch(() => null);
-    if (!stripeResponse.ok || !session?.id || !session?.url) {
-      throw new Error(session?.error?.message || "stripe_checkout_failed");
+    if (!stripeResponse.ok || session?.id !== order.provider_order_id) throw new Error("stripe_checkout_unavailable");
+    if (session.status !== "open" || session.payment_status !== "unpaid" || typeof session.url !== "string" || !session.url.startsWith("https://")) {
+      return json({error: "order_not_payable"}, 409);
     }
-
-    await rest("rpc/register_mentor_checkout_session", {
-      method: "POST",
-      body: JSON.stringify({
-        p_actor: user.id, p_order_id: order.id, p_provider_order_id: session.id
-      })
-    });
     return json({checkoutUrl: session.url, orderId: order.id});
   } catch (error) {
     const code = String(error?.message || error);

@@ -21,7 +21,7 @@ async function checkout(overrides = {}) {
       else if (url.includes("/rest/v1/profiles?")) payload = [{ account_status: "active", public_uid: 11111, ...overrides.profile }];
       else if (url.includes("/rest/v1/mentor_orders?")) payload = [{ id: orderId, buyer_id: buyer, offer_id: "offer-test", amount_cents: 10000, currency: "USD", status: "pending", payment_provider: null, payment_method_id: null, ...overrides.order }];
       else if (url.includes("/rest/v1/mentor_offers?")) payload = [{ name: "Test-only offer" }];
-      else if (url.includes("api.stripe.com")) payload = { id: "cs_test_checkout", url: "https://stripe-test.invalid/checkout" };
+      else if (url.includes("api.stripe.com")) payload = { id: "cs_test_checkout", status: "open", payment_status: "unpaid", url: "https://stripe-test.invalid/checkout", ...overrides.session };
       else if (url.includes("/rpc/register_mentor_checkout_session")) payload = null;
       else throw new Error(`Unexpected mocked URL: ${url}`);
       return new Response(JSON.stringify(payload), { status: 200 });
@@ -31,15 +31,22 @@ async function checkout(overrides = {}) {
   return { handler, calls, request };
 }
 
-test("hosted checkout keeps buyer authentication, one-time mode and safe return URLs, then binds its session by RPC", async () => {
+test("an unregistered legacy order cannot allocate a Stripe session", async () => {
   const { handler, calls, request } = await checkout();
-  assert.equal((await handler(request())).status, 200);
-  const stripe = calls.find((call) => call.url.includes("api.stripe.com"));
-  assert.equal(stripe.options.body.get("mode"), "payment");
-  assert.equal(stripe.options.body.get("success_url"), "https://site-test.invalid/#mentors=success");
-  const registration = calls.find((call) => call.url.includes("register_mentor_checkout_session"));
-  assert.deepEqual(JSON.parse(registration.options.body), { p_actor: buyer, p_order_id: orderId, p_provider_order_id: "cs_test_checkout" });
-  assert.equal(calls.some((call) => call.options.method === "PATCH"), false);
+  const response = await handler(request());
+  assert.equal(response.status, 409);
+  assert.deepEqual(await response.json(), { error: "hosted_mentor_checkout_closed" });
+  assert.equal(calls.some((call) => call.url.includes("api.stripe.com") || call.url.includes("register_mentor_checkout_session")), false);
+});
+
+test("a registered historical session is only retrieved by its exact stored ID", async () => {
+  const { handler, calls, request } = await checkout({ order: { payment_provider: "stripe", provider_order_id: "cs_test_checkout" } });
+  const response = await handler(request());
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { checkoutUrl: "https://stripe-test.invalid/checkout", orderId });
+  assert.deepEqual(calls.filter((call) => call.url.includes("api.stripe.com")).map((call) => [call.url, call.options.method]),
+    [["https://api.stripe.com/v1/checkout/sessions/cs_test_checkout", "GET"]]);
+  assert.equal(calls.some((call) => call.url.includes("register_mentor_checkout_session")), false);
 });
 
 test("banned and unconfirmed buyers are rejected before any provider checkout call", async () => {
