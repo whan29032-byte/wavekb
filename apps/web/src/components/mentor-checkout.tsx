@@ -8,6 +8,7 @@ import { formatMentorPrice, isActiveMentorUsdtMethod, type MentorOffer, type Men
 import { Button, Field, FieldMessage, Input, Label } from "@wavekb/ui";
 import { createClient } from "@/lib/supabase/client";
 import { getMyMentorOfferQuote, isDefiniteMentorCheckoutFailure, submitManualMentorPayment, type MentorOfferQuote, type MembershipMentorQuote } from "@/lib/mentor/client-repository";
+import { isPurchasableMentorOffer } from "@/lib/mentor/offer-eligibility";
 import { MentorPaymentSummary, useBuyerMentorClaims } from "@/components/mentor-payment-status";
 
 const retiredRecipientMessage = "导师的收款地址已变更或停用。若已转账，请联系导师核对原转账，勿重复转账。";
@@ -86,7 +87,7 @@ export function MentorCheckout(props: CheckoutProps) {
 
 function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, paymentMethodsError, returnPath, initialOfferId }: CheckoutProps) {
   const router = useRouter();
-  const activeOffers = useMemo(() => offers.filter((offer) => offer.active !== false && offer.currency === "USDT"), [offers]);
+  const activeOffers = useMemo(() => offers.filter(isPurchasableMentorOffer), [offers]);
   const availableMethods = useMemo(() => paymentMethods.filter(isActiveMentorUsdtMethod), [paymentMethods]);
   const [chosenOfferId, setOfferId] = useState(activeOffers.find((offer) => offer.id === initialOfferId)?.id ?? activeOffers[0]?.id ?? "");
   const [chosenMethodId, setMethodId] = useState(availableMethods[0]?.id || "");

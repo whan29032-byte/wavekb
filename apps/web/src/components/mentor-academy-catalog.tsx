@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { formatMentorPrice, type MentorCatalogItem } from "@wavekb/domain";
 import type { CommercePlan, EffectiveMembershipEntitlements } from "@/lib/membership/commerce-types";
+import { isPurchasableMentorOffer } from "@/lib/mentor/offer-eligibility";
 import { MentorAvatar } from "./mentor-avatar";
 import { AcademyNetworkBadges } from "./academy-payment-rail";
 
@@ -39,7 +40,7 @@ export function MentorAcademyCatalog({ catalog, plans = [], effective, hideHeadi
       {catalog?.length ? (
         <ul aria-label="导师列表" className="grid w-full max-w-[42rem] gap-3 sm:grid-cols-2">
           {catalog.map((mentor) => {
-            const startingOffer = mentor.offers.filter((offer) => offer.active !== false && offer.currency === "USDT")
+            const startingOffer = mentor.offers.filter(isPurchasableMentorOffer)
               .reduce<number | null>((price, offer) => price === null ? offer.price_cents : Math.min(price, offer.price_cents), null);
             return (
               <li key={mentor.mentor_id} className="min-w-0">

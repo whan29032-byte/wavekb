@@ -21,7 +21,7 @@ export function MembershipPlanSelector({ plans, selectedPriceId, disabled = fals
                 <MembershipPlanCard plan={plan} price={price} control={(
                   <input type="radio" name="membership-plan" value={price.id} checked={checked} disabled={disabled}
                     onChange={() => onChange(plan, price)} className="absolute right-5 top-5 z-10 size-5 accent-[var(--academy-accent)]" />
-                )} action={<span className={membershipPlanActionClass}><MembershipPlanAction>{checked ? "已选择" : "立即订阅"}</MembershipPlanAction></span>} />
+                )} action={disabled ? <span className="inline-flex min-h-11 items-center justify-center rounded-pill border border-academy-border px-4 text-sm text-academy-text">暂不可订阅</span> : <span className={membershipPlanActionClass}><MembershipPlanAction>{checked ? "已选择" : "立即订阅"}</MembershipPlanAction></span>} />
               </label>
             );
           })}

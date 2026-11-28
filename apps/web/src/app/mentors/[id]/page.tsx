@@ -9,6 +9,7 @@ import { MentorSettlementRail } from "@/components/mentor-academy-catalog";
 import { MentorAvatar } from "@/components/mentor-avatar";
 import { MentorCheckout } from "@/components/mentor-checkout";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { isPurchasableMentorOffer } from "@/lib/mentor/offer-eligibility";
 import { getMentorDetail, listMentorPaymentMethods, listMyMentorAccess } from "@/lib/mentor/server-repository";
 import { publicMetadata } from "@/lib/seo";
 
@@ -32,7 +33,7 @@ export default async function MentorDetailPage({ params, searchParams }: { param
     ) : Promise.resolve({ methods: [], error: undefined }),
   ]);
   const access = accessList.find((item) => item.mentor_id === id && ["active", "completion_requested", "disputed"].includes(item.status));
-  const offers = mentor.offers.filter((offer) => offer.active !== false && offer.currency === "USDT");
+  const offers = mentor.offers.filter(isPurchasableMentorOffer);
   const requestedOfferId = typeof requestedOffer === "string" && offers.some((offer) => offer.id === requestedOffer) ? requestedOffer : undefined;
 
   return (

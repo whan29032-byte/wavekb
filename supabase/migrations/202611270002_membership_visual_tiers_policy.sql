@@ -128,8 +128,7 @@ begin
   select * into v_order from public.membership_wallet_orders where request_id=p_request_id for update;
   if found then
     if v_order.buyer_id<>p_actor_id or v_order.price_id<>p_price_id or v_order.route_id<>p_route_id or v_order.expected_quote<>p_expected_quote then raise exception 'request_conflict'; end if;
-    if not public.membership_order_policy_is_canonical(v_order.plan_key,v_order.term_months,v_order.amount_minor,v_order.currency,
-      v_order.ai_daily_limit_snapshot,v_order.mentor_discount_bps_snapshot) then raise exception 'membership_purchase_policy_invalid'; end if;
+    -- Replays keep the original invoice. Annual purchase policy applies below to new orders only.
     if v_order.status='pending' and v_order.expires_at<=now() then update public.membership_wallet_orders set status='expired',updated_at=now() where id=v_order.id; end if;
     return public.membership_wallet_order_receipt(v_order.id);
   end if;

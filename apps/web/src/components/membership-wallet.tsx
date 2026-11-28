@@ -110,7 +110,16 @@ export function MembershipWallet({ actorId, initial, initialPlans = [], initialP
       if (original && persisted) {
         try { const confirmed = await read(current); recovered = settleCheckpoint(confirmed.snapshot, original);
           const code = failure instanceof Error ? failure.message : "";
-          if (!recovered && original.kind === "checkout" && failure instanceof MembershipWalletCheckoutError && failure.status === 409 && code === "membership_wallet_quote_changed") { clearWalletAttempt(original); setAttempt(null); setError(membershipWalletError(failure)); setMessage("服务器明确拒绝旧报价，已核实原请求没有订单。请核对新报价后主动创建；不会自动创建另一笔付款。"); return; }
+          if (!recovered && original.kind === "checkout" && failure instanceof MembershipWalletCheckoutError && failure.status === 409
+            && (code === "membership_wallet_quote_changed" || code === "membership_price_unavailable")) {
+            clearWalletAttempt(original);
+            setAttempt(null);
+            setError(code === "membership_wallet_quote_changed" ? membershipWalletError(failure) : "");
+            setMessage(code === "membership_price_unavailable"
+              ? "原方案已下架或报价不可用，已核实原请求没有订单。请刷新后核对新报价，再主动创建；不会自动创建另一笔付款。"
+              : "服务器明确拒绝旧报价，已核实原请求没有订单。请核对新报价后主动创建；不会自动创建另一笔付款。");
+            return;
+          }
         } catch { /* Keep the exact request when no authoritative receipt exists. */ }
       }
       if (current !== revision.current) return; setError(recovered ? "" : membershipWalletError(failure)); if (/checkpoint|storage|SecurityError|QuotaExceededError/.test(String(failure))) setChecked(false);
@@ -161,23 +170,28 @@ export function MembershipWalletSummary({ mine, plans, initialPlanKey, error = "
   const { plan, price } = selected ?? {};
   const route = mine?.catalog.routes.find((entry) => entry.id === routeId);
   const choices = mine?.catalog.routes.filter((entry) => ["tron-usdt", "bsc-usdt"].includes(entry.id) && entry.asset === "USDT" && entry.enabled && entry.recipient !== null) ?? [];
-  const canCreate = Boolean(mine?.catalog.purchase_available && !unresolved(mine, now ?? 0) && route?.enabled && route.recipient && plan && price && acknowledged && !blocked && !pending);
+  const hasUnresolved = Boolean(mine && unresolved(mine, now ?? 0));
+  const acceptsCheckout = Boolean(mine?.catalog.purchase_available && !hasUnresolved);
+  const canCreate = Boolean(acceptsCheckout && route?.enabled && route.recipient && plan && price && acknowledged && !blocked && !pending);
   return <section aria-labelledby="membership-wallet-title" className="grid gap-6">
     <h2 id="membership-wallet-title" className="sr-only">会员钱包支付</h2>
     {error ? <FieldMessage role="alert">{error}</FieldMessage> : null}{message ? <p role="status" className="rounded-xl border bg-muted/40 p-4 text-sm leading-6">{message}</p> : null}
     {hasAttempt ? <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={pending} onClick={onRecover}>核对并继续原钱包请求</Button> : null}
+    {mine && (!mine.catalog.purchase_available ? <p role="status" className="rounded-xl border bg-muted/40 p-4 text-sm leading-6">钱包收款尚未配置或未开放，当前不可付款。不显示真实或样例付款地址；原有账号与公开内容不受影响。</p> : hasUnresolved ? <p role="status" className="text-sm leading-6">请先处理下方原订单或等待核验结果，不要重复创建订单或转账。</p> : null)}
+    {acceptsCheckout || annual.length ? <form className="grid max-w-[52rem] gap-5" onSubmit={(event) => { event.preventDefault(); if (canCreate && !preview && plan && price && route) onCreate(plan, price, route.id); }}>
+      <MembershipPlanSelector plans={plans} selectedPriceId={price?.id ?? ""} disabled={!acceptsCheckout || pending || blocked} onChange={(_plan, nextPrice) => { setPriceId(nextPrice.id); setAcknowledged(false); }} />
+      {acceptsCheckout ? <AcademyPaymentRail routes={choices} selectedRouteId={routeId} disabled={pending || blocked} onChange={(nextRouteId) => { setRouteId(nextRouteId); setAcknowledged(false); }} /> : null}
+      <p className="text-sm leading-6 text-muted-foreground">{acceptsCheckout ? "创建订单后服务端分配唯一小数尾数，实际到账金额比基价增加最多 0.009999。请使用订单显示的全部 6 位小数，另付钱包手续费；不能只转整数。USDT 一次性付款，不自动续费。" : null}升级到 SVIP 时，不按 VIP 剩余时长抵扣或折算。SVIP 自链上确认起独立计时，原 VIP 记录保留。</p>
+      {acceptsCheckout ? <>
+        <label className="flex min-h-11 items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} disabled={pending || blocked} />我会核对同链同币、完整到账金额，并在 30 分钟内转账。少付、超付或迟到须人工核对，不自动退款。</label>
+        <p className="text-sm leading-6 text-muted-foreground">付款与人工核对问题请联系 <a className="text-academy-accent underline underline-offset-4" href="mailto:whan29032@gmail.com">站点支持</a> 并附订单编号。请勿发送私钥、助记词或钱包登录信息。<Link className="ml-2 text-academy-accent underline underline-offset-4" href="/terms">服务条款</Link></p>
+        <Button type="submit" className="min-h-11 w-fit" disabled={!canCreate || preview}>生成钱包付款订单</Button>
+      </> : null}
+    </form> : null}
     {!mine ? <div id="membership-orders" className="grid scroll-mt-20 gap-3">
       <p className="rounded-xl border border-dashed p-5 text-sm leading-6 text-muted-foreground">未能读取本人钱包支付记录，请点击核对后重试。未知状态不视为已开通，也不显示付款地址。</p>
       <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={pending} onClick={onRefresh}>{pending ? "正在核对…" : "核对钱包订单"}</Button>
     </div> : <>
-      {!mine.catalog.purchase_available ? <p role="status" className="rounded-xl border bg-muted/40 p-4 text-sm leading-6">钱包收款尚未配置或未开放，当前不可付款。不显示真实或样例付款地址；原有账号与公开内容不受影响。</p> : unresolved(mine, now ?? 0) ? <p role="status" className="text-sm leading-6">请先处理下方原订单或等待核验结果，不要重复创建订单或转账。</p> : <form className="grid max-w-[52rem] gap-5" onSubmit={(event) => { event.preventDefault(); if (canCreate && plan && price && route) onCreate(plan, price, route.id); }}>
-        <MembershipPlanSelector plans={plans} selectedPriceId={price?.id ?? ""} disabled={pending || blocked} onChange={(_plan, nextPrice) => { setPriceId(nextPrice.id); setAcknowledged(false); }} />
-        <AcademyPaymentRail routes={choices} selectedRouteId={routeId} disabled={pending || blocked} onChange={(nextRouteId) => { setRouteId(nextRouteId); setAcknowledged(false); }} />
-        <p className="text-sm leading-6 text-muted-foreground">创建订单后服务端分配唯一小数尾数，实际到账金额比基价增加最多 0.009999。请使用订单显示的全部 6 位小数，另付钱包手续费；不能只转整数。USDT 一次性付款，不自动续费。升级到 SVIP 时，不按 VIP 剩余时长抵扣或折算。SVIP 自链上确认起独立计时，原 VIP 记录保留。</p>
-        <label className="flex min-h-11 items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} disabled={pending || blocked} />我会核对同链同币、完整到账金额，并在 30 分钟内转账。少付、超付或迟到须人工核对，不自动退款。</label>
-        <p className="text-sm leading-6 text-muted-foreground">付款与人工核对问题请联系 <a className="text-academy-accent underline underline-offset-4" href="mailto:whan29032@gmail.com">站点支持</a> 并附订单编号。请勿发送私钥、助记词或钱包登录信息。<Link className="ml-2 text-academy-accent underline underline-offset-4" href="/terms">服务条款</Link></p>
-        <Button type="submit" className="min-h-11 w-fit" disabled={!canCreate || preview}>生成钱包付款订单</Button>
-      </form>}
       <div className="grid gap-2 rounded-xl border bg-surface p-5"><h3 className="font-semibold">当前实际会员权益</h3><p>{effectiveMembershipLabel(mine.effective)}</p><p className="text-sm text-muted-foreground">平台 AI 每日 {mine.effective.ai_daily_limit} 次 · {membershipDiscount(mine.effective.mentor_discount_bps)}</p></div>
       <div id="membership-orders" className="grid scroll-mt-20 gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

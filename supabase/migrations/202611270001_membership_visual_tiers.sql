@@ -75,8 +75,8 @@ returns jsonb language sql stable security definer set search_path='' as $$
       case when exists(select 1 from recognized where plan_key='svip') then 'svip'
            when exists(select 1 from recognized where plan_key='vip') then 'vip'
            else 'none' end as membership_tier,
-      coalesce((select max(ai_daily_limit) from recognized),0) as ai_daily_limit,
-      coalesce((select max(mentor_discount_bps) from recognized),0) as mentor_discount_bps
+      coalesce((select max(ai_daily_limit) from sources),0) as ai_daily_limit,
+      coalesce((select max(mentor_discount_bps) from sources),0) as mentor_discount_bps
   )
   select jsonb_build_object(
     'user_id',p_user_id,

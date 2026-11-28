@@ -544,7 +544,7 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
 
 .academy-plan-grid { display: grid; max-width: 42.25rem; gap: .75rem; }
 .academy-plan-choice { min-width: 0; cursor: pointer; }
-.academy-plan-choice:has(:disabled) { cursor: not-allowed; opacity: .7; }
+.academy-plan-choice:has(:disabled) { cursor: not-allowed; }
 
 .academy-plan-card {
   position: relative;

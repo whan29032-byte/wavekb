@@ -23,11 +23,14 @@ it("loads active mentor offers into the course catalog without inventing catalog
   expect(screen.getByRole("link", { name: "立即查看并购买" }).getAttribute("href")).toBe("/mentors/real-mentor?offer=real-offer");
 });
 
-it("renders a truthful no-purchase empty state when no active offer exists", async () => {
+it("renders a truthful empty state when only inactive USDT or active legacy fiat offers exist", async () => {
   repository.list.mockResolvedValue([{
     mentor_id: "mentor", display_name: "导师", headline: "", bio: "", avatar_url: null,
     specialties: [], credentials: [], languages: [], verification_label: "认证导师",
-    offers: [{ id: "inactive", name: "已下架", description: "", image_url: null, price_cents: 5200, currency: "USDT", duration_days: 30, weekly_questions: 3, active: false }],
+    offers: [
+      { id: "inactive", name: "已下架", description: "", image_url: null, price_cents: 5200, currency: "USDT", duration_days: 30, weekly_questions: 3, active: false },
+      { id: "legacy", name: "旧 USD 方案", description: "", image_url: null, price_cents: 5200, currency: "USD", duration_days: 30, weekly_questions: 3, active: true },
+    ],
   }]);
   render(await CoursesPage());
   expect(screen.getByRole("heading", { name: "当前暂无可购买课程" })).toBeDefined();

@@ -25,6 +25,7 @@ describe("commerce strict response boundaries",()=>{
   });
   it.each([
     {membership_tier:"none",has_vip:false,ai_daily_limit:0,mentor_discount_bps:0},
+    {membership_tier:"none",has_vip:false,ai_daily_limit:345,mentor_discount_bps:2789},
     {membership_tier:"vip",has_vip:true,ai_daily_limit:50,mentor_discount_bps:1000},
     {membership_tier:"svip",has_vip:true,ai_daily_limit:200,mentor_discount_bps:2000},
   ])("accepts coherent effective membership tier %s",(state)=>{
@@ -32,7 +33,7 @@ describe("commerce strict response boundaries",()=>{
   });
   it.each([
     {membership_tier:"invalid"},{membership_tier:"none",has_vip:true},{membership_tier:"vip",has_vip:false},
-    {membership_tier:"svip",has_vip:false},{membership_tier:"none",ai_daily_limit:1},{membership_tier:"none",mentor_discount_bps:1},
+    {membership_tier:"svip",has_vip:false},
     {eligible:false,membership_tier:"vip",has_vip:true},{eligible:false,membership_tier:"none",ai_daily_limit:50},
     {eligible:false,membership_tier:"none",mentor_discount_bps:1000},
   ])("rejects inconsistent effective tier and benefits %s",(patch)=>{

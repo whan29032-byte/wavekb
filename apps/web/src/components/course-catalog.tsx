@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle } from "@phosphor-ico
 import { formatMentorPrice, type MentorCatalogItem, type MentorOffer } from "@wavekb/domain";
 import { Button } from "@wavekb/ui";
 import { COURSE_COVER_FALLBACK, courseCoverSrc } from "@/lib/mentor/course-images";
+import { isPurchasableMentorOffer } from "@/lib/mentor/offer-eligibility";
 
 export type CatalogCourse = {
   mentor: Pick<MentorCatalogItem, "mentor_id" | "display_name" | "headline">;
@@ -15,7 +16,7 @@ export type CatalogCourse = {
 
 export function flattenActiveCourses(catalog: MentorCatalogItem[]): CatalogCourse[] {
   return catalog.flatMap((mentor) => mentor.offers
-    .filter((offer) => offer.active !== false)
+    .filter(isPurchasableMentorOffer)
     .map((offer) => ({
       mentor: { mentor_id: mentor.mentor_id, display_name: mentor.display_name, headline: mentor.headline },
       offer,

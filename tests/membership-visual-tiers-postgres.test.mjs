@@ -186,6 +186,46 @@ test('admin writes reject every noncanonical published tier price and fixed enti
     ['svip',200,2100,svip.plan_revision,'change fixed discount','cccccccc-cccc-4ccc-8ccc-ccccccccccc6',ids.owner]),/membership_entitlements_policy_invalid/);
 }));
 
+test('active historical custom grants contribute numeric benefits without minting a named tier',()=>fixture(async db=>{
+  await db.exec(`insert into membership_plans(key,title,enabled,ai_daily_limit,mentor_discount_bps)
+    values('legacy','历史授予',true,345,2789),('inactive_legacy','已关闭历史授予',false,500,3000)`);
+  await db.query(`insert into membership_grants(user_id,plan_key,status,starts_at,ends_at)
+    values($1,'legacy','active',now()-interval '1 day',now()+interval '1 year'),
+          ($1,'inactive_legacy','active',now()-interval '1 day',now()+interval '1 year')`,[ids.buyer]);
+  await migrate(db);
+  assert.deepEqual(await effective(db),{user_id:ids.buyer,eligible:true,has_vip:false,membership_tier:'none',ai_daily_limit:345,mentor_discount_bps:2789});
+  await db.exec('reset role');
+  await db.query("insert into membership_grants(user_id,plan_key,status,starts_at,ends_at) values($1,'svip','active',now()-interval '1 day',now()+interval '1 year')",[ids.buyer]);
+  assert.deepEqual(await effective(db),{user_id:ids.buyer,eligible:true,has_vip:true,membership_tier:'svip',ai_daily_limit:345,mentor_discount_bps:2789});
+  await db.exec('reset role');
+  await db.query("update profiles set account_status='banned' where id=$1",[ids.buyer]);
+  assert.deepEqual(await effective(db),{user_id:ids.buyer,eligible:false,has_vip:false,membership_tier:'none',ai_daily_limit:0,mentor_discount_bps:0});
+}));
+
+for (const afterHostedRetirement of [false,true]) test(`replays a frozen monthly wallet receipt at tier cutover (hosted retired: ${afterHostedRetirement}) without allowing a new monthly order`,()=>fixture(async db=>{
+  await configurePurchases(db);
+  const monthly=(await db.query(`select x.*,p.revision plan_revision from membership_prices x join membership_plans p on p.key=x.plan_key
+    where x.plan_key='vip' and x.term_months=1 and x.currency='USD'`)).rows[0];
+  const routeRevision=await value(db,"(select revision from membership_wallet_routes where id='bsc-usdt')");
+  const expected={...quote(monthly),route_revision:routeRevision};
+  const prepare=(actorId,request,quoteValue=expected)=>value(db,'prepare_membership_wallet_order($1,$2,$3,$4,$5::jsonb)',
+    [actorId,monthly.id,'bsc-usdt',request,JSON.stringify(quoteValue)]);
+  await actor(db,null,'service_role');
+  const historical=await prepare(ids.buyer,ids.request);
+  assert.equal(historical.term_months,1);
+  assert.equal(historical.status,'pending');
+
+  await migratePolicy(db);
+  if (afterHostedRetirement) await db.exec(await load('202611270005_membership_usdt_only.sql'));
+  await actor(db,null,'service_role');
+  assert.deepEqual(await prepare(ids.buyer,ids.request),historical);
+  await assert.rejects(prepare(ids.other,ids.request),/request_conflict/);
+  await assert.rejects(prepare(ids.buyer,ids.request,{...expected,amount_minor:9999}),/request_conflict/);
+  await assert.rejects(prepare(ids.buyer,ids.request2),/membership_price_unavailable/);
+  await db.exec('reset role');
+  assert.equal(await value(db,'(select count(*)::integer from membership_wallet_orders)'),1);
+}));
+
 test('both real checkout paths reject a corrupt published monthly row even if the price write guard is bypassed',()=>fixture(async db=>{
   await migratePolicy(db); await configurePurchases(db);
   const monthly=(await db.query(`select x.*,p.revision plan_revision from membership_prices x join membership_plans p on p.key=x.plan_key

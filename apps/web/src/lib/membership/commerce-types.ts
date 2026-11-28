@@ -57,8 +57,7 @@ function effective(v: unknown): v is EffectiveMembershipEntitlements {
   return record(v) && uuid(v.user_id) && typeof v.eligible === "boolean" && typeof v.has_vip === "boolean"
     && tier(v.membership_tier) && v.has_vip === (v.membership_tier !== "none")
     && integer(v.ai_daily_limit, 0, 10000) && integer(v.mentor_discount_bps, 0, 10000)
-    && (v.eligible || v.membership_tier === "none")
-    && (v.membership_tier !== "none" || (v.ai_daily_limit === 0 && v.mentor_discount_bps === 0));
+    && (v.eligible || (v.membership_tier === "none" && v.ai_daily_limit === 0 && v.mentor_discount_bps === 0));
 }
 function quote(v: unknown): boolean {
   return record(v) && uuid(v.price_id) && key(v.plan_key) && integer(v.price_revision, 1) && integer(v.plan_revision, 1)

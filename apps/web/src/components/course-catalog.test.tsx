@@ -16,6 +16,7 @@ const catalog: MentorCatalogItem[] = [
       { id: firstOfferId, mentor_id: mentorId, name: "服务器第一课", description: "第一项真实说明", image_url: null, price_cents: 168800, currency: "USDT", duration_days: 30, weekly_questions: 4, active: true, sort_order: 90 },
       { id: secondOfferId, mentor_id: mentorId, name: "服务器第二课", description: "第二项真实说明", image_url: brokenCover, price_cents: 5200, currency: "USDT", duration_days: 7, weekly_questions: 1, active: true, sort_order: 10 },
       { id: "offer-hidden", mentor_id: mentorId, name: "已下架", description: "", image_url: null, price_cents: 1, currency: "USDT", duration_days: 1, weekly_questions: 1, active: false },
+      { id: "offer-fiat", mentor_id: mentorId, name: "旧 USD 方案", description: "", image_url: null, price_cents: 1, currency: "USD", duration_days: 1, weekly_questions: 1, active: true },
     ],
   },
   {
@@ -29,7 +30,7 @@ beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", storageOrigin); });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 describe("CourseCatalog", () => {
-  it("keeps server mentor/offer order and removes inactive offers without sorting by price", () => {
+  it("keeps server order and removes inactive or non-USDT offers without sorting by price", () => {
     expect(flattenActiveCourses(catalog).map((course) => course.offer.id)).toEqual([firstOfferId, secondOfferId, "offer-b"]);
   });
 

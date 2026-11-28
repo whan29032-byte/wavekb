@@ -34,6 +34,13 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 812, height: 375 }
           for (const button of await page.getByRole("button", { name: /复制|提交.*哈希/ }).all()) await expect(button).toBeDisabled();
           await expect(page.getByText("有效 VIP 会员", { exact: true })).toHaveCount(story.id.endsWith("--paid") ? 1 : 0);
         }
+        if (["membership-wallet--unconfigured", "membership-wallet--pending"].includes(story.id)) {
+          const plans = page.getByRole("group", { name: "选择年度会员方案" });
+          await expect(plans.getByRole("radio", { name: /^VIP .*52 USDT \/ 年/ })).toBeDisabled();
+          await expect(plans.getByRole("radio", { name: /^SVIP .*188 USDT \/ 年/ })).toBeDisabled();
+          await expect(page.getByText(/升级到 SVIP 时，不按 VIP 剩余时长抵扣/)).toBeVisible();
+          await expect(page.getByRole("button", { name: "生成钱包付款订单" })).toHaveCount(0);
+        }
         if (story.id.endsWith("--multiple-networks") || story.id.endsWith("--annual-checkout")) {
           const plans = page.locator('input[name="membership-plan"]');
           const routes = page.locator('input[name="membership-network"]');

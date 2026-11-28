@@ -4,6 +4,7 @@ import { Button, Card } from "@wavekb/ui";
 import { AcademyCatalogShell } from "@/components/academy-catalog-shell";
 import { CourseCatalog } from "@/components/course-catalog";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { isPurchasableMentorOffer } from "@/lib/mentor/offer-eligibility";
 import { listMentorCatalog } from "@/lib/mentor/server-repository";
 
 export const metadata: Metadata = {
@@ -32,7 +33,7 @@ function CatalogError() {
 }
 
 function CourseCatalogContent({ catalog, failed }: { catalog: Awaited<ReturnType<typeof listMentorCatalog>>; failed: boolean }) {
-  const hasCourses = catalog.some((mentor) => mentor.offers.some((offer) => offer.active !== false));
+  const hasCourses = catalog.some((mentor) => mentor.offers.some(isPurchasableMentorOffer));
   return failed ? <CatalogError /> : hasCourses ? <CourseCatalog catalog={catalog} /> : <EmptyCatalog />;
 }
 

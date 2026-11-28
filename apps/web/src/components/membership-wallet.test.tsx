@@ -2,9 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MembershipWallet, MembershipWalletSummary } from "./membership-wallet";
 import { walletPreviewMine, walletPreviewOrder, walletPreviewVerification } from "./membership-wallet.fixtures";
-import { membershipPreviewActor, membershipPreviewCatalog, membershipPreviewMine, membershipPreviewPlan } from "./membership-commerce.fixtures";
-import { readWalletAttempt, walletAttemptKey } from "@/lib/membership/wallet-recovery";
+import { membershipPreviewActor, membershipPreviewCatalog, membershipPreviewHistoricalMonthlyPrice, membershipPreviewMine, membershipPreviewPlan, membershipPreviewRequest } from "./membership-commerce.fixtures";
+import { readWalletAttempt, walletAttemptKey, writeWalletAttempt } from "@/lib/membership/wallet-recovery";
 import { MembershipWalletCheckoutError } from "@/lib/membership/wallet-client-repository";
+import { walletExpectedQuote } from "@/lib/membership/wallet-types";
 import { installBrowserStorage } from "@/test/browser-storage";
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), user: vi.fn(), mine: vi.fn(), commerce: vi.fn(), create: vi.fn(), submit: vi.fn(), unsubscribe: vi.fn(), refresh: vi.fn() }));
@@ -52,7 +53,20 @@ describe("MembershipWallet authentic owner checkout and proof recovery", () => {
   it("blocks a second checkout while an unresolved wallet order exists", () => {
     show({ ...walletPreviewMine(true), orders: [walletPreviewOrder()] });
     expect(screen.getByRole("status").textContent).toContain("请先处理下方原订单");
-    expect(screen.queryByRole("group", { name: "选择年度会员方案" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "生成钱包付款订单" })).toBeNull();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["closed", walletPreviewMine()],
+    ["pending", { ...walletPreviewMine(true), orders: [walletPreviewOrder()] }],
+    ["unavailable", null],
+  ])("keeps published tiers and upgrade terms visible without purchase controls when %s", (_state, initial) => {
+    render(<MembershipWallet actorId={membershipPreviewActor} initial={initial} initialPlans={membershipPreviewCatalog().plans} />);
+    const tiles = within(screen.getByRole("group", { name: "选择年度会员方案" }));
+    expect((tiles.getByRole("radio", { name: /VIP 会员方案插图.*52 USDT \/ 年/ }) as HTMLInputElement).disabled).toBe(true);
+    expect((tiles.getByRole("radio", { name: /SVIP 会员方案插图.*188 USDT \/ 年/ }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(/升级到 SVIP 时，不按 VIP 剩余时长抵扣/)).toBeDefined();
+    expect(screen.queryByRole("group", { name: "支付网络" })).toBeNull();
     expect(screen.queryByRole("button", { name: "生成钱包付款订单" })).toBeNull();
     expect(mocks.create).not.toHaveBeenCalled();
   });
@@ -87,6 +101,24 @@ describe("MembershipWallet authentic owner checkout and proof recovery", () => {
   });
   it("releases only an acknowledged exact 409 quote rejection after a successful absent-original read", async () => {
     mocks.create.mockRejectedValue(new MembershipWalletCheckoutError("membership_wallet_quote_changed", 409)); show(); await buy(); await screen.findByText(/服务器明确拒绝旧报价/); expect(readWalletAttempt(membershipPreviewActor)).toBeNull(); expect(mocks.create).toHaveBeenCalledOnce();
+  });
+  it.each([
+    [new MembershipWalletCheckoutError("membership_price_unavailable", 409), true],
+    [new MembershipWalletCheckoutError("membership_price_unavailable", 503), false],
+    [new Error("membership_price_unavailable"), false],
+  ])("replays the saved monthly request and only unlocks a definite acknowledged price retirement (%s)", async (failure, released) => {
+    const route = walletPreviewMine(true).catalog.routes.find((entry) => entry.id === "bsc-usdt")!;
+    const original = { kind: "checkout" as const, ownerId: membershipPreviewActor, requestId: membershipPreviewRequest, routeId: route.id,
+      expectedQuote: walletExpectedQuote(membershipPreviewPlan, membershipPreviewHistoricalMonthlyPrice, route) };
+    writeWalletAttempt(original);
+    mocks.create.mockRejectedValue(failure);
+    show();
+    expect(mocks.create).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "核对并继续原钱包请求" }));
+    await screen.findByText(released ? /原方案已下架或报价不可用.*核对新报价/ : /结果仍不确定，原请求已保留/);
+    expect(mocks.create).toHaveBeenCalledExactlyOnceWith({ priceId: original.expectedQuote.price_id, routeId: original.routeId, requestId: original.requestId, expectedQuote: original.expectedQuote });
+    expect(readWalletAttempt(membershipPreviewActor)).toEqual(released ? null : original);
+    expect(mocks.submit).not.toHaveBeenCalled();
   });
   it("does not create checkout when the displayed quote or route changed", async () => {
     const changed = walletPreviewMine(true); changed.catalog.routes.find((route) => route.id === "bsc-usdt")!.revision = 2; mocks.mine.mockResolvedValue(changed); show(); await buy(); await screen.findByText(/报价或收款配置已经更新/); expect(mocks.create).not.toHaveBeenCalled(); expect(readWalletAttempt(membershipPreviewActor)).toBeNull();
