@@ -3,6 +3,23 @@ import { APPEARANCE_BOOTSTRAP } from "./appearance-bootstrap";
 import { applyAppearance, normalizeAppearance } from "./appearance";
 import { installBrowserStorage } from "@/test/browser-storage";
 afterEach(() => { vi.unstubAllGlobals(); document.documentElement.removeAttribute("style"); });
+it.each([null, "{", '{"theme":"constructor","mode":"invalid"}'])("paints dark before hydration for missing or invalid saved appearance (%j)", (raw) => {
+  installBrowserStorage();
+  if (raw !== null) localStorage.setItem("wavekb:appearance:v1", raw);
+  Function(APPEARANCE_BOOTSTRAP)();
+  expect(document.documentElement.dataset).toMatchObject({ wavekbMode: "dark", wavekbTheme: "wave" });
+});
+it("paints dark before hydration when storage access throws", () => {
+  vi.stubGlobal("localStorage", { getItem() { throw new Error("Blocked"); } });
+  Function(APPEARANCE_BOOTSTRAP)();
+  expect(document.documentElement.dataset.wavekbMode).toBe("dark");
+});
+it.each(["light", "dark", "system"] as const)("preserves %s before hydration", (mode) => {
+  installBrowserStorage();
+  localStorage.setItem("wavekb:appearance:v1", JSON.stringify({ theme: "sakura", mode }));
+  Function(APPEARANCE_BOOTSTRAP)();
+  expect(document.documentElement.dataset).toMatchObject({ wavekbMode: mode, wavekbTheme: "sakura" });
+});
 it.each(["#000000", "#ffffff", "#557fb8", "#ff0000", "#ffff00"])("first paint matches hydrated colors for %s", (color) => {
   installBrowserStorage();
   const settings = normalizeAppearance({ theme: "custom", mode: "dark", customColor: color, reduceMotion: true });

@@ -8,16 +8,18 @@ export const APPEARANCE_THEMES = {
   custom: { label: "自定义", note: "专属强调色", swatch: "#557fb8" },
 } as const;
 export type AppearanceTheme = keyof typeof APPEARANCE_THEMES;
-export type AppearanceMode = "system" | "light" | "dark";
+export const APPEARANCE_MODES = ["system", "light", "dark"] as const;
+export type AppearanceMode = typeof APPEARANCE_MODES[number];
 export type AppearanceSettings = { theme: AppearanceTheme; mode: AppearanceMode; customColor: string; reduceMotion?: boolean };
-export const DEFAULT_APPEARANCE: AppearanceSettings = { theme: "wave", mode: "system", customColor: "#557fb8" };
+export const DEFAULT_APPEARANCE: AppearanceSettings = { theme: "wave", mode: "dark", customColor: "#557fb8" };
+export const APPEARANCE_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
 export function normalizeAppearance(value: unknown): AppearanceSettings {
   const source = value && typeof value === "object" ? value as Partial<AppearanceSettings> : {};
   return {
-    theme: source.theme && source.theme in APPEARANCE_THEMES ? source.theme : DEFAULT_APPEARANCE.theme,
-    mode: source.mode === "light" || source.mode === "dark" || source.mode === "system" ? source.mode : DEFAULT_APPEARANCE.mode,
-    customColor: typeof source.customColor === "string" && /^#[0-9a-f]{6}$/i.test(source.customColor) ? source.customColor.toLowerCase() : DEFAULT_APPEARANCE.customColor,
+    theme: typeof source.theme === "string" && Object.hasOwn(APPEARANCE_THEMES, source.theme) ? source.theme : DEFAULT_APPEARANCE.theme,
+    mode: source.mode && APPEARANCE_MODES.includes(source.mode) ? source.mode : DEFAULT_APPEARANCE.mode,
+    customColor: typeof source.customColor === "string" && APPEARANCE_COLOR_PATTERN.test(source.customColor) ? source.customColor.toLowerCase() : DEFAULT_APPEARANCE.customColor,
     ...(source.reduceMotion === true ? { reduceMotion: true } : {}),
   };
 }

@@ -5,6 +5,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SocialDesktop } from "@/components/social-desktop";
 import { PwaRegistration } from "@/components/pwa-registration";
 import "./globals.css";
+import { DEFAULT_APPEARANCE } from "@/lib/appearance";
 import { APPEARANCE_BOOTSTRAP } from "@/lib/appearance-bootstrap";
 import { PWA_BOOTSTRAP } from "@/lib/pwa-bootstrap";
 import { serializeJsonLd, SITE_URL } from "@/lib/seo";
@@ -68,7 +69,7 @@ const structuredData = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="zh-CN" suppressHydrationWarning>
+    <html lang="zh-CN" data-wavekb-mode={DEFAULT_APPEARANCE.mode} data-wavekb-theme={DEFAULT_APPEARANCE.theme} suppressHydrationWarning>
       <head>
         {/* Register independently of stylesheet-blocked classic scripts. The
             appearance bootstrap still runs before any page content paints. */}
