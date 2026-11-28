@@ -344,8 +344,28 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
   border-radius: var(--radius-control);
 }
 
-.academy-brand img { width: 11.875rem; height: auto; }
-.academy-brand--compact img { width: 9.0625rem; }
+.academy-brand__art {
+  position: relative;
+  display: block;
+  width: 11.875rem;
+  max-width: 100%;
+  aspect-ratio: 225 / 78;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, black 5%, black 95%, transparent);
+}
+
+.academy-brand__art img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 162%;
+  max-width: none;
+  height: auto;
+  transform: translate(-50%, -44%);
+}
+
+.academy-brand--compact { min-width: 0; }
+.academy-brand--compact .academy-brand__art { width: 9.0625rem; }
 
 .academy-site-rail {
   display: none;
@@ -700,7 +720,7 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
 
 @media (min-width: 1730px) {
   .academy-site-rail { width: 22rem; padding-left: 6.5rem; }
-  .academy-site-rail .academy-brand img { width: 14rem; }
+  .academy-site-rail .academy-brand__art { width: 14rem; }
   .academy-site-navigation { gap: .25rem; }
   .academy-site-navigation__link { font-size: 1.05rem; }
   .academy-site-content, .academy-site-footer { margin-left: 22rem; }
@@ -710,7 +730,7 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
 }
 
 @media (max-width: 639px) {
-  .academy-brand--compact img { width: 8.25rem; }
+  .academy-brand--compact .academy-brand__art { width: 8.25rem; }
   .academy-page-shell__landscape {
     background-image: linear-gradient(rgb(3 23 42 / 70%), var(--academy-canvas)), url("/images/academy/academy-city-landscape.png");
     background-position: 64% center;
