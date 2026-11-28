@@ -271,7 +271,7 @@ def build_wavekb(output, parent_origin=None, release=False):
     if release and (not parent_origin or dirty):
         raise SystemExit("WaveKB release requires an exact parent origin and a clean committed source tree")
     out.mkdir(parents=True, exist_ok=True)
-    for name in ["wavekb-market.html", "wavekb-market.css", "wavekb-market.js", "vela.bundle.js", "drawing_favbar.js", "web/feeds_web.js"]:
+    for name in ["wavekb-market.html", "wavekb-market.css", "wavekb-market.js", "wavekb_bridge.js", "vela.bundle.js", "drawing_favbar.js", "web/feeds_web.js"]:
         target = out / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(Path(HUB) / name, target)
