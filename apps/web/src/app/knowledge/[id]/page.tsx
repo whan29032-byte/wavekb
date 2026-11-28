@@ -3,6 +3,7 @@ import { ReadingPriorityLink as Link } from "@/components/reading-priority-link"
 import { ArrowLeft, ArrowRight, Images, SealCheck } from "@phosphor-icons/react/dist/ssr";
 import { notFound } from "next/navigation";
 import { getKnowledgePage, knowledgeData, type KnowledgeAsset } from "@wavekb/knowledge";
+import { AcademyPageShell } from "@/components/academy-page-shell";
 import { KnowledgeImageViewer } from "@/components/knowledge-image-viewer";
 import { KnowledgeUnitIllustrations } from "@/components/knowledge-unit-illustrations";
 import { KnowledgeBodyReference, KnowledgeSourceUnitIndex, publicSourceUnitPages } from "@/components/knowledge-body-reference";
@@ -65,12 +66,12 @@ export default async function KnowledgeDetailPage({ params }: PageProps) {
     : null;
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-[minmax(0,1fr)_16rem] md:px-6 md:py-14">
-      <article className="grid min-w-0 gap-8">
+    <AcademyPageShell variant="reading" className="academy-reading">
+      <article className="academy-reading__article grid min-w-0 gap-8">
         <Link href="/knowledge" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"><ArrowLeft aria-hidden size={17} />返回知识库</Link>
-        <header className="grid gap-4 border-b pb-7">
+        <header className="academy-reading__header grid gap-4 border-b pb-7">
           <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground"><span>{page.kind === "core" ? "核心知识" : "辅助资料"}</span><span aria-hidden>/</span><span className="inline-flex items-center gap-1"><SealCheck aria-hidden size={16} className="text-primary" />{page.status === "verified" ? "已核验" : page.status}</span>{knowledgePageSourceLabels(page).map((label) => <span key={label} className="rounded-full bg-muted px-2 py-1">{label}</span>)}</div>
-          <h1 className="max-w-[24ch] text-3xl font-semibold leading-tight tracking-[-0.035em] md:text-5xl">{page.title}</h1>
+          <h1 className="academy-reading__title text-title font-semibold leading-tight tracking-[-0.035em]">{page.title}</h1>
           {page.kind === "core" ? <p className="max-w-[76ch] text-sm leading-7 text-muted-foreground">这是现有整理条目的补充与版本对照视图，文字和图示保留各自实际来源；117条目中81条以第10版、36条以第11版为主来源，不代表第11版全文已逐条核验。<Link href={`/knowledge/books/${SOURCE_BOOK_ID}`} className="ml-1 font-semibold text-primary hover:underline">阅读第11版原书</Link></p> : null}
         </header>
 
@@ -109,6 +110,6 @@ export default async function KnowledgeDetailPage({ params }: PageProps) {
         </div>
         {related.length ? <nav className="grid gap-2" aria-label="相关知识"><h2 className="text-sm font-semibold">相关知识</h2>{related.slice(0, 8).map((item) => <Link key={item.id} href={`/knowledge/${item.id}`} className="flex items-start justify-between gap-2 rounded-lg bg-muted p-3 text-sm leading-5 hover:text-primary"><span>{item.title}</span><ArrowRight aria-hidden size={15} className="mt-0.5 shrink-0" /></Link>)}{related.length > 8 ? <details className="rounded-lg border p-3 open:grid open:gap-3"><summary className="cursor-pointer rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">展开全部关联（另 {related.length - 8} 条）</summary><div className="grid gap-2 pt-1">{related.slice(8).map((item) => <Link key={item.id} href={`/knowledge/${item.id}`} className="flex items-start justify-between gap-2 rounded-lg bg-muted p-3 text-sm leading-5 hover:text-primary"><span>{item.title}</span><ArrowRight aria-hidden size={15} className="mt-0.5 shrink-0" /></Link>)}</div></details> : null}</nav> : null}
       </aside>
-    </main>
+    </AcademyPageShell>
   );
 }

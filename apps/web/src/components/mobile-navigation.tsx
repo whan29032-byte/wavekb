@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { List, X } from "@phosphor-icons/react";
 import { usePathname } from "next/navigation";
 import { ReadingPriorityLink as Link } from "@/components/reading-priority-link";
-import { ACADEMY_NAVIGATION, isAcademyNavigationItemActive } from "@/components/academy-navigation";
+import { academyNavigationCurrent, academyNavigationForPath } from "@/components/academy-navigation";
 
 export function MobileNavigation() {
   const [open, setOpen] = useState(false);
@@ -49,11 +49,11 @@ export function MobileNavigation() {
       </button>
       {open ? (
         <nav ref={panel} id={id} aria-label="移动主导航" className="academy-mobile-navigation">
-          {ACADEMY_NAVIGATION.map((item) => (
+          {academyNavigationForPath(pathname).map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              aria-current={isAcademyNavigationItemActive(item, pathname) ? "page" : undefined}
+              aria-current={academyNavigationCurrent(item, pathname)}
               onClick={() => setOpen(false)}
               className="academy-mobile-navigation__link"
             >

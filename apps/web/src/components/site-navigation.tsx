@@ -1,14 +1,17 @@
 "use client";
 
-import { Books, CreditCard, GraduationCap, IdentificationCard, Toolbox } from "@phosphor-icons/react";
+import { BookOpenText, Books, ChatsCircle, CreditCard, GraduationCap, IdentificationCard, Toolbox } from "@phosphor-icons/react";
 import { usePathname } from "next/navigation";
 import { ReadingPriorityLink as Link } from "@/components/reading-priority-link";
-import { ACADEMY_NAVIGATION, isAcademyNavigationItemActive, type AcademyNavigationSection } from "@/components/academy-navigation";
+import { academyNavigationCurrent, academyNavigationForPath, type AcademyNavigationSection } from "@/components/academy-navigation";
 
 const ICONS: Record<AcademyNavigationSection, typeof CreditCard> = {
+  academy: CreditCard,
   plans: CreditCard,
   courses: Books,
   mentors: GraduationCap,
+  knowledge: BookOpenText,
+  community: ChatsCircle,
   tools: Toolbox,
   membership: IdentificationCard,
 };
@@ -18,17 +21,17 @@ export function SiteNavigation() {
 
   return (
     <nav aria-label="主导航" className="academy-site-navigation">
-      {ACADEMY_NAVIGATION.map((item) => {
+      {academyNavigationForPath(pathname).map((item) => {
         const Icon = ICONS[item.section];
-        const active = isAcademyNavigationItemActive(item, pathname);
+        const current = academyNavigationCurrent(item, pathname);
         return (
           <Link
             key={item.href}
             href={item.href}
-            aria-current={active ? "page" : undefined}
+            aria-current={current}
             className="academy-site-navigation__link"
           >
-            <Icon aria-hidden size={20} weight={active ? "fill" : "duotone"} />
+            <Icon aria-hidden size={20} weight={current ? "fill" : "duotone"} />
             <span>{item.label}</span>
           </Link>
         );

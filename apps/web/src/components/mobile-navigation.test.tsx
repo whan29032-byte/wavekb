@@ -12,7 +12,7 @@ afterEach(() => {
   navigationState.pathname = "/courses";
 });
 
-it("uses the shared five-item navigation and marks the current Academy section", () => {
+it("uses the original Academy section links in the course menu", () => {
   render(<MobileNavigation />);
   fireEvent.click(screen.getByRole("button", { name: "展开主导航" }));
 
@@ -48,16 +48,18 @@ it("closes after a navigation choice", () => {
 });
 
 it.each([
-  ["/membership/plans", "订阅"],
-  ["/membership/plans/annual", "订阅"],
+  ["/membership/plans", "订阅", "location"],
+  ["/mentors/one", "订阅", "location"],
   ["/membership/profile", "我的会员"],
-])("marks exactly one mobile item current at %s", (pathname, expectedLabel) => {
+  ["/knowledge/unit-ewp-method-nominal-vs-real", "知识库"],
+  ["/community/idea_sharing", "社区"],
+])("marks exactly one mobile item current at %s", (pathname, expectedLabel, current = "page") => {
   navigationState.pathname = pathname;
   render(<MobileNavigation />);
   fireEvent.click(screen.getByRole("button", { name: "展开主导航" }));
 
   const navigation = screen.getByRole("navigation", { name: "移动主导航" });
-  const currentLinks = within(navigation).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
+  const currentLinks = within(navigation).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === current);
   expect(currentLinks).toHaveLength(1);
   expect(currentLinks[0]?.textContent).toBe(expectedLabel);
 });

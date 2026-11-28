@@ -13,16 +13,16 @@ afterEach(() => {
   navigationState.pathname = "/tools";
 });
 
-it("renders the official brand and the shared five-item desktop navigation", () => {
+it("keeps direct knowledge and community links in the shared desktop navigation", () => {
   render(<SiteHeader />);
 
   expect(screen.getAllByRole("img", { name: "学园都市 / ACADEMY CITY" }).length).toBeGreaterThan(0);
   const navigation = screen.getByRole("navigation", { name: "主导航" });
   const links = within(navigation).getAllByRole("link");
   expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-    ["订阅", "/membership/plans"],
-    ["课程", "/courses"],
-    ["导师", "/mentors"],
+    ["订阅", "/courses"],
+    ["知识库", "/knowledge"],
+    ["社区", "/community/idea_sharing"],
     ["工具", "/tools"],
     ["我的会员", "/membership"],
   ]);
@@ -36,15 +36,17 @@ it("keeps account and appearance controls in the responsive site shell", () => {
 });
 
 it.each([
-  ["/membership/plans", "订阅"],
-  ["/membership/plans/annual", "订阅"],
+  ["/membership/plans", "订阅", "location"],
+  ["/mentors/one", "订阅", "location"],
   ["/membership/profile", "我的会员"],
-])("marks exactly one desktop item current at %s", (pathname, expectedLabel) => {
+  ["/knowledge/unit-ewp-method-nominal-vs-real", "知识库"],
+  ["/community/post/demo", "社区"],
+])("marks exactly one desktop item current at %s", (pathname, expectedLabel, current = "page") => {
   navigationState.pathname = pathname;
   render(<SiteHeader />);
 
   const navigation = screen.getByRole("navigation", { name: "主导航" });
-  const currentLinks = within(navigation).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
+  const currentLinks = within(navigation).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === current);
   expect(currentLinks).toHaveLength(1);
   expect(currentLinks[0]?.textContent).toBe(expectedLabel);
 });

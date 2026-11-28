@@ -22,7 +22,7 @@ it("renders the new neon lockup with the permanent bilingual accessible name", a
   expect(screen.getByRole("link", { name: "学园都市 / ACADEMY CITY 首页" }).getAttribute("href")).toBe("/");
 });
 
-it("publishes one fixed five-item navigation contract for desktop and mobile shells", async () => {
+it("keeps the five section destinations in the Academy course workspace", async () => {
   const navigationModule = await optionalModule<{ ACADEMY_NAVIGATION: ReadonlyArray<{ href: string; label: string }> }>("./academy-navigation");
 
   expect(navigationModule?.ACADEMY_NAVIGATION).toEqual([

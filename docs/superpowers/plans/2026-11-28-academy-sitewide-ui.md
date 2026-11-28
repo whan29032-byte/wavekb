@@ -15,6 +15,7 @@
 - 默认深蓝，保留浅色切换。深蓝与浅色都属于新版 UI。
 - 已保存的明亮、深色或跟随系统原样读取，不覆盖、不迁移存储键。保留配色、自定义强调色、减少动态效果和现有 `wavekb:appearance:v1`。
 - 以现有 Academy City 商业页面和用户提供的蓝色霓虹字标为基准。真实内容、目录、已有路由、认证、权限、订单和支付流程保持不变。
+- 最新视觉反馈：仅桌面 `/courses` 保留深蓝左栏。全站普通顶栏的「订阅」进入 `/courses`；课程里的左栏子入口继续分别打开 VIP 订阅、课程与导师目录。
 - 不新增数据库迁移，不更改支付 API，不复制演示内容进真实网站。多导师功能独立于本计划；首次 UI 预览不等待线上迁移。
 - 先本地验收，不推送或部署。保留原工作树的用户改动、截图和其他计划；以文件清单限定候选分支的资产导入。
 
@@ -53,7 +54,7 @@
 
 **Files:** Modify `apps/web/src/components/academy-navigation.ts`, `site-navigation.tsx`, `mobile-navigation.tsx` and its test, `site-header.tsx` and its test, `site-footer.tsx`, `academy-page-shell.tsx`, `appearance-settings.tsx`, `apps/web/src/app/globals.css`, `apps/web/src/app/page.tsx`, `apps/web/src/app/knowledge/[id]/page.tsx` and existing test. Create `apps/web/e2e/academy-sitewide-preview.spec.ts`.
 
-**Interfaces:** Extend shared Academy navigation with typed entries for `/knowledge` and `/community/idea_sharing` and nested route active states, shared on desktop/mobile. Extend `AcademyPageShell` via `variant?: "display" | "reading" | "operations"` (default `"display"` for existing callers) and keep optional slots unchanged. Use the existing real pages `/` and `/knowledge/unit-ewp-method-nominal-vs-real` for the preview.
+**Interfaces:** Use a single header with the exact course workspace route marker; share public vs. course menus across desktop/mobile. The public header includes `/knowledge` and `/community/idea_sharing` plus 「订阅」 pointing to `/courses`; only desktop `/courses` has the fixed local rail. Extend `AcademyPageShell` via `variant?: "display" | "reading" | "operations"` (default `"display"` for existing callers) and keep optional slots unchanged. Use the existing real pages `/` and `/knowledge/unit-ewp-method-nominal-vs-real` for the preview.
 
 - [ ] Add browser tests for each route: `expect(...getByRole("main")).toHaveCount(1)`; the skip link points to that landmark; home exposes knowledge/community destinations and decorative lake, article retains real heading, content, links and image/reading interactions with no lake behind the body. At 320px and desktop Rail-bottom position, assert the appearance menu's mode controls remain in the viewport or scrollable within it and Escape returns focus. At 200% using browser zoom or equivalent reduced CSS viewport, assert long Chinese headings and source-link affordances stay operable.
 - [ ] Run `pnpm test:web src/components/site-header.test.tsx src/components/mobile-navigation.test.tsx src/app/knowledge` and the preview spec; expect new shell assertions to fail on the old presentation.

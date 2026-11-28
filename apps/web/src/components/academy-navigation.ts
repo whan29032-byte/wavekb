@@ -6,19 +6,40 @@ export const ACADEMY_NAVIGATION = [
   { href: "/membership", label: "我的会员", section: "membership" },
 ] as const;
 
-export type AcademyNavigationItem = (typeof ACADEMY_NAVIGATION)[number];
+const PUBLIC_NAVIGATION = [
+  { href: "/courses", label: "订阅", section: "academy" },
+  { href: "/knowledge", label: "知识库", section: "knowledge" },
+  { href: "/community/idea_sharing", label: "社区", section: "community" },
+  ACADEMY_NAVIGATION[3],
+  ACADEMY_NAVIGATION[4],
+] as const;
+
+export type AcademyNavigationItem = (typeof ACADEMY_NAVIGATION | typeof PUBLIC_NAVIGATION)[number];
 export type AcademyNavigationSection = AcademyNavigationItem["section"];
 
-const TOOL_ROUTES = ["/tools", "/knowledge", "/community", "/workbench", "/leaderboard", "/rewards", "/research"];
+const TOOL_ROUTES = ["/tools", "/workbench", "/leaderboard", "/rewards", "/research"];
 
-export function isAcademyNavigationItemActive(item: AcademyNavigationItem, pathname: string) {
-  if (item.section === "plans") return pathname === item.href || pathname.startsWith(`${item.href}/`);
-  if (item.section === "membership") {
-    const isMembershipRoute = pathname === item.href || pathname.startsWith(`${item.href}/`);
-    const isPlansRoute = pathname === "/membership/plans" || pathname.startsWith("/membership/plans/");
-    return isMembershipRoute && !isPlansRoute;
+export function isAcademyCourseWorkspace(pathname: string) {
+  return pathname === "/courses" || pathname === "/courses/";
+}
+
+export function academyNavigationForPath(pathname: string) {
+  return isAcademyCourseWorkspace(pathname) ? ACADEMY_NAVIGATION : PUBLIC_NAVIGATION;
+}
+
+function inside(pathname: string, route: string) {
+  return pathname === route || pathname.startsWith(`${route}/`);
+}
+
+export function academyNavigationCurrent(item: AcademyNavigationItem, pathname: string): "page" | "location" | undefined {
+  if (item.section === "academy") {
+    return ["/membership/plans", "/mentors", "/tutoring", "/mentor/manage"].some((route) => inside(pathname, route))
+      ? "location" : undefined;
   }
-  if (item.section === "mentors") return pathname === item.href || pathname.startsWith(`${item.href}/`) || pathname.startsWith("/tutoring");
-  if (item.section === "tools") return TOOL_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  if (item.section === "membership") {
+    return inside(pathname, item.href) && !inside(pathname, "/membership/plans") ? "page" : undefined;
+  }
+  if (item.section === "community") return inside(pathname, "/community") ? "page" : undefined;
+  if (item.section === "tools") return TOOL_ROUTES.some((route) => inside(pathname, route)) ? "page" : undefined;
+  return inside(pathname, item.href) ? "page" : undefined;
 }

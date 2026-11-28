@@ -52,21 +52,26 @@ for (const viewport of viewports) {
       const capture = process.env.ACADEMY_CAPTURE_DIR;
       await page.screenshot({ path: capture ? join(capture, screenshot) : testInfo.outputPath(screenshot), animations: "disabled" });
 
+      const isCoursePage = entry.screen === "courses";
+      const activeNavLabel = isCoursePage ? "课程" : "订阅";
+      const current = isCoursePage ? "page" : "location";
+      const header = page.getByRole("banner");
       if (viewport.width < 1024) {
-        expect((await page.locator(".academy-mobile-header").boundingBox())?.height).toBeLessThanOrEqual(65);
+        expect((await header.boundingBox())?.height).toBeLessThanOrEqual(65);
         const trigger = page.getByRole("button", { name: "展开主导航" });
         await trigger.focus();
         await page.keyboard.press("Enter");
         const menu = page.getByRole("navigation", { name: "移动主导航" });
-        await expect(menu.getByRole("link", { name: entry.heading, exact: true })).toHaveAttribute("aria-current", "page");
+        await expect(menu.getByRole("link", { name: activeNavLabel, exact: true })).toHaveAttribute("aria-current", current);
         await expect(menu.getByRole("link", { name: "订阅", exact: true })).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(menu).toHaveCount(0);
         await expect(trigger).toBeFocused();
       } else {
         const navigation = page.getByRole("navigation", { name: "主导航", exact: true });
-        await expect(navigation.getByRole("link", { name: entry.heading, exact: true })).toHaveAttribute("aria-current", "page");
-        await expect(navigation.getByRole("link", { name: entry.heading, exact: true })).toHaveAttribute("href", entry.route);
+        await expect(navigation.getByRole("link", { name: activeNavLabel, exact: true })).toHaveAttribute("aria-current", current);
+        await expect(navigation.getByRole("link", { name: activeNavLabel, exact: true })).toHaveAttribute("href", "/courses");
+        await expect(header).toHaveCSS("position", isCoursePage ? "fixed" : "sticky");
       }
       if (entry.screen === "membership") {
         if (viewport.width === 320 || viewport.width === 2007) {
