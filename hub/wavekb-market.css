@@ -10,6 +10,9 @@ a{color:inherit;text-underline-offset:3px}
 input,select,button{min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;font:inherit;padding:4px 8px}
 input{width:10ch;font-variant-numeric:tabular-nums}
 :is(a,input,select,button):focus-visible{outline:2px solid currentColor;outline-offset:2px}
-#chart{position:relative;min-width:0;min-height:0}
+#chart-container{position:relative;min-width:0;min-height:0}
+#chart{width:100%;height:100%;position:relative;min-width:0;min-height:0}
 #market-latest{font-weight:600;font-variant-numeric:tabular-nums}
+#fill-choices{position:absolute;z-index:35;inset:auto 16px 48px auto;display:grid;max-width:calc(100% - 32px);max-height:50%;overflow:auto;gap:4px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#fill-choices[hidden]{display:none}
 .vela-ui-layer{z-index:30;pointer-events:none}.vela-ui-layer>*{pointer-events:auto}

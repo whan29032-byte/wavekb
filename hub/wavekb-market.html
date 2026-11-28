@@ -11,7 +11,7 @@
 <body>
   <header>
     <form id="market-controls">
-      <label>币安 U 本位 <input id="contract" name="contract" value="BTCUSDT" maxlength="30" pattern="[A-Za-z0-9]{2,24}[Uu][Ss][Dd][Tt]" autocomplete="off" spellcheck="false" required></label>
+      <label>币安 U 本位 <input id="contract" name="contract" value="BTCUSDT" maxlength="30" pattern="[A-Za-z0-9]{1,24}[Uu][Ss][Dd][Tt]" autocomplete="off" spellcheck="false" required></label>
       <label>周期 <select id="period" name="period">
         <option value="1m">1 分钟</option><option value="5m">5 分钟</option><option value="15m">15 分钟</option>
         <option value="30m">30 分钟</option><option value="1h">1 小时</option><option value="4h">4 小时</option><option value="1d">1 天</option>
@@ -21,7 +21,7 @@
     <output id="market-status" role="status" aria-live="polite" data-state="loading">正在加载历史行情</output>
     <output id="market-latest" aria-label="最新成交价" aria-live="off">— USDT</output>
   </header>
-  <main id="chart" aria-label="币安实时 K 线"></main>
+  <main id="chart-container" aria-label="币安实时 K 线"><div id="chart"></div><div id="fill-choices" role="group" aria-label="重合成交" hidden></div></main>
   <footer><a href="SOURCE.txt">源码与许可</a><span>Based on TradeX by Saifullah Shafin</span> <a href="THIRD_PARTY_NOTICES.md">Vela 与第三方许可</a></footer>
   <script src="wavekb-config.js"></script>
   <script src="web/feeds_web.js"></script>

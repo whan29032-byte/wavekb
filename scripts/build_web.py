@@ -277,6 +277,9 @@ def build_wavekb(output, parent_origin=None, release=False):
         shutil.copy2(Path(HUB) / name, target)
     for name in ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "TRADEMARK.md"]:
         shutil.copy2(Path(ROOT) / name, out / name)
+    (out / "licenses").mkdir()
+    for name in ["Apache-2.0.txt", "MIT-lightweight-charts-drawing.txt", "NOTICE-vela.txt", "NOTICE-klinecharts.txt"]:
+        shutil.copy2(Path(ROOT) / "licenses" / name, out / "licenses" / name)
     (out / "wavekb-config.js").write_text(f"window.WaveKBParentOrigin = {json.dumps(parent_origin)};\n", encoding="utf-8")
     ancestors = parent_origin or "'none'"
     (out / "_headers").write_text(f"/*\n  Content-Security-Policy: frame-ancestors {ancestors}\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n", encoding="utf-8")

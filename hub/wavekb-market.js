@@ -9,11 +9,13 @@
   const latest = document.getElementById('market-latest');
   const contract = document.getElementById('contract');
   const period = document.getElementById('period');
+  const choices = document.getElementById('fill-choices');
   const layer = 'wavekb-private-fills';
   const roleLabel = { open: '开', add: '+', reduce: '−', close: '平', reverse_open: '反' };
   const roleText = { open: '开仓', add: '加仓', reduce: '减仓', close: '平仓', reverse_open: '反手开仓' };
   let workspace, revision = 0, currentSymbol = '', markerSymbol = '', activeFills = [], shownFills = [], fillIndicator, paintTargets = [], firstHistoryMs = Infinity;
-  let focusedRevision = 0;
+  let focusedRevision = 0, selectedMarket = null, stopSubscription;
+  const drawingsBySymbol = new Map();
 
   // Annotation content stays outside the frame. This layer draws only the exact trade-price points.
   VelaLab.registerRendererLayer({ id: layer, placement: 'above-data', create() {
@@ -84,33 +86,52 @@
     }
   }
 
+  function closeChoices() { choices.hidden = true; choices.replaceChildren(); }
+
   const bridge = window.WaveKBTradeBridge.start({
     market(value, lockSymbol) {
       contract.readOnly = lockSymbol;
       markerSymbol = lockSymbol ? value.symbol : '';
       if (currentSymbol !== value.symbol || period.value !== value.timeframe) openMarket(value.symbol, value.timeframe);
     },
-    markers(value) { activeFills = value; applyMarkers(); },
+    markers(value) { closeChoices(); activeFills = value; applyMarkers(); },
   });
 
   chart.addEventListener('click', (event) => {
+    closeChoices();
     let closest, distance = 12;
     for (const entry of paintTargets) {
       const box = entry.canvas.getBoundingClientRect();
       const next = Math.hypot(event.clientX - box.left - entry.x, event.clientY - box.top - entry.y);
       if (next < distance) { distance = next; closest = entry; }
     }
-    if (closest) bridge.select(closest.id);
+    if (!closest) return;
+    const overlap = paintTargets.filter((entry) => entry.canvas === closest.canvas && Math.hypot(entry.x - closest.x, entry.y - closest.y) < 6);
+    if (overlap.length <= 1) { bridge.select(closest.id); return; }
+    for (const entry of overlap) {
+      const fill = shownFills.find((item) => item.marker === entry.id);
+      if (!fill) continue;
+      const item = document.createElement('button'); item.type = 'button';
+      item.textContent = `${entry.id.slice(1)}. ${roleText[fill.role]} · ${fill.price} USDT · ${new Date(fill.timestamp).toLocaleTimeString('zh-CN')}`;
+      item.addEventListener('click', () => { bridge.select(entry.id); closeChoices(); });
+      choices.append(item);
+    }
+    choices.hidden = false;
+    choices.querySelector('button')?.focus();
   }, true);
+  choices.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeChoices(); });
   function show(state) {
     status.dataset.state = state;
     status.textContent = statusText[state];
   }
   function openMarket(symbol, interval) {
-    if (!/^[A-Z0-9]{2,24}USDT$/.test(symbol) || !Object.hasOwn(periods, interval)) return;
+    if (!/^[A-Z0-9]{1,24}USDT$/.test(symbol) || !Object.hasOwn(periods, interval)) return;
+    if (selectedMarket?.symbol === symbol && selectedMarket.interval === interval && status.dataset.state !== 'unavailable') return;
+    const changedSymbol = currentSymbol !== symbol;
+    if (workspace && changedSymbol) drawingsBySymbol.set(currentSymbol, workspace.chart.drawings.toJSON());
     const version = ++revision;
-    workspace?.destroy();
-    chart.replaceChildren();
+    stopSubscription?.(); stopSubscription = undefined;
+    closeChoices();
     currentSymbol = symbol;
     paintTargets = [];
     firstHistoryMs = Infinity;
@@ -122,18 +143,28 @@
     period.value = interval;
     const ticker = `BINF_${symbol}`;
     const [feedPeriod, velaPeriod] = periods[interval];
-    let historyTime = 0;
-    const ownMarket = (value, tf) => value === ticker && tf === velaPeriod;
+    selectedMarket = { symbol, interval, ticker, feedPeriod, velaPeriod, historyTime: 0 };
+    if (workspace) {
+      const view = workspace.chart;
+      if (changedSymbol) view.drawings.fromJSON(drawingsBySymbol.get(symbol) ?? { version: 1, drawings: [] });
+      void view.setMarket({ symbol: `lab:${ticker}`, timeframe: velaPeriod }).then(() => {
+        if (version === revision) applyMarkers();
+      }).catch(() => { if (version === revision) show('unavailable'); });
+      return;
+    }
+
+    const marketFor = (value, tf) => selectedMarket?.ticker === value && selectedMarket.velaPeriod === tf ? selectedMarket : null;
     const toVela = (bar) => ({ ...bar, time: bar.time * 1000 });
     const provider = {
-      async listSymbols() { return [{ ticker, description: `${symbol} 永续合约`, type: 'crypto' }]; },
+      async listSymbols() { return [{ ticker: selectedMarket.ticker, description: `${selectedMarket.symbol} 永续合约`, type: 'crypto' }]; },
       async getBars(value, tf, range = {}) {
-        if (!ownMarket(value, tf)) return [];
+        const scope = marketFor(value, tf), version = revision;
+        if (!scope) return [];
         try {
-          const rows = await feed.history(ticker, feedPeriod, Math.min(range.limit || 600, 1500), range.to);
+          const rows = await feed.history(scope.ticker, scope.feedPeriod, Math.min(range.limit || 600, 1500), range.to);
           if (version !== revision) return [];
           if (rows.length) {
-            historyTime = Math.max(historyTime, rows.at(-1).time);
+            scope.historyTime = Math.max(scope.historyTime, rows.at(-1).time);
             firstHistoryMs = Math.min(firstHistoryMs, rows[0].time * 1000);
           }
           return rows.filter((row) => !range.from || row.time * 1000 >= range.from).map(toVela);
@@ -143,8 +174,9 @@
         }
       },
       subscribe(value, tf, onBar) {
-        if (!ownMarket(value, tf) || version !== revision) return () => {};
-        return feed.live(ticker, feedPeriod, (bar, event) => {
+        const scope = marketFor(value, tf), version = revision;
+        if (!scope) return () => {};
+        const stop = feed.live(scope.ticker, scope.feedPeriod, (bar, event) => {
           if (version !== revision) return;
           onBar(toVela(bar));
           if (event) {
@@ -152,7 +184,9 @@
             latest.dataset.candleTime = String(bar.time);
             latest.dataset.eventTime = String(event);
           }
-        }, (state) => { if (version === revision) show(state); }, historyTime);
+        }, (state) => { if (version === revision) show(state); }, scope.historyTime);
+        stopSubscription = stop;
+        return () => { if (stopSubscription === stop) stopSubscription = undefined; stop(); };
       },
     };
     const dark = matchMedia('(prefers-color-scheme: dark)').matches;

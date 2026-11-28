@@ -8,7 +8,7 @@
   const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
   function isMarket(value) {
     return record(value) && Object.keys(value).length === 4 && value.provider === 'binance' && value.product === 'usdt_perpetual'
-      && typeof value.symbol === 'string' && /^[A-Z0-9]{2,24}USDT$/.test(value.symbol) && periods.has(value.timeframe);
+      && typeof value.symbol === 'string' && /^[A-Z0-9]{1,24}USDT$/.test(value.symbol) && periods.has(value.timeframe);
   }
   function isMarker(value) {
     return record(value) && Object.keys(value).length === 4 && typeof value.marker === 'string' && markerId.test(value.marker)
