@@ -1,0 +1,15 @@
+:root{color-scheme:light dark;font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif;color:#18212c;background:#f7f8fa;--line:#d8dee7;--panel:#fff;--secondary:#596574}
+@media(prefers-color-scheme:dark){:root{color:#f0f4f8;background:#111923;--line:#354354;--panel:#19232f;--secondary:#aeb9c7}}
+*{box-sizing:border-box}
+body{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
+header,footer,form{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+header,footer{padding:8px 12px;background:var(--panel)}
+header{border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);font-size:.875rem;color:var(--secondary)}
+a{color:inherit;text-underline-offset:3px}
+input,select,button{min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;font:inherit;padding:4px 8px}
+input{width:10ch;font-variant-numeric:tabular-nums}
+:is(a,input,select,button):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#chart{position:relative;min-width:0;min-height:0}
+#market-latest{font-weight:600;font-variant-numeric:tabular-nums}
+.vela-ui-layer{z-index:30;pointer-events:none}.vela-ui-layer>*{pointer-events:auto}

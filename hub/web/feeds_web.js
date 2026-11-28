@@ -10,9 +10,9 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const health = {};   // feed id -> {ok, msg, at}: the status lights
   const mark = (id, ok, msg) => { health[id] = { ok, msg, at: Date.now() }; };
-  async function getJSON(id, url) {
+  async function getJSON(id, url, signal) {
     let r;
-    try { r = await fetch(url, { cache: "no-store" }); }
+    try { r = await fetch(url, { cache: "no-store", signal }); }
     catch (e) { mark(id, false, "not reachable from this browser (blocked in your country or network?)"); throw new Error(`${id}: not reachable from your browser`); }
     if (!r.ok) { mark(id, false, `HTTP ${r.status}`); throw new Error(`${id}: HTTP ${r.status}${r.status === 451 || r.status === 403 ? " (not available in your country)" : ""}`); }
     return r.json();
@@ -53,17 +53,116 @@
   const BIN_TF = { M1: "1m", M5: "5m", M15: "15m", M30: "30m", H1: "1h", H4: "4h", D1: "1d" };
   const BIN_ALIAS = { XAUUSD: "BINF_XAUUSDT", XAGUSD: "BINF_XAGUSDT" };
   function bsym(t) { let s = String(t).toUpperCase().split(":").pop(); s = BIN_ALIAS[s] || s; return s.startsWith("BINF_") ? [s.slice(5), true] : [s.endsWith("USD") ? s + "T" : s, false]; }
+  // WaveKB: USDⓈ-M needs a validated feed whose lifecycle is scoped to one market and period.
+  const FUTURES_KLINES = "https://fapi.binance.com/fapi/v1/klines";
+  const FUTURES_STALE_MS = 20_000;
+  function validCandle(t, o, h, l, c, v, step) {
+    if (!Number.isSafeInteger(t) || t <= 0 || t % (step * 1000) !== 0) return null;
+    if ([o, h, l, c, v].some((value) => typeof value !== "string" || !/^\d+(\.\d+)?$/.test(value) || !Number.isFinite(+value))) return null;
+    if (+l <= 0 || +h < Math.max(+o, +c) || +l > Math.min(+o, +c)) return null;
+    return bar(t / 1000, o, h, l, c, v);
+  }
+  function futuresLive(symbol, tf, onBar, onStatus, initialTime) {
+    const interval = BIN_TF[tf], step = SEC[tf];
+    if (!/^[A-Z0-9]{2,32}$/.test(symbol) || !step) { onStatus?.("unavailable"); return () => {}; }
+    const url = `wss://fstream.binance.com/market/ws/${symbol.toLowerCase()}@kline_${interval}`;
+    let ws, stopped = false, retry, idle, tries = 0, generation = 0;
+    let lastTime = Number.isSafeInteger(initialTime) && initialTime > 0 ? initialTime : 0, lastEvent = 0, status;
+    function report(next) {
+      if (stopped || status === next) return;
+      status = next;
+      mark("binance", next === "live", next);
+      onStatus?.(next);
+    }
+    function open() {
+      if (stopped) return;
+      const epoch = ++generation;
+      let pending, filling = false, first = true;
+      const belongs = () => !stopped && epoch === generation;
+      function reconnect(next) {
+        if (!belongs()) return;
+        generation++;
+        clearTimeout(idle);
+        report(next);
+        try { ws?.close(); } catch (_) {}
+        retry = setTimeout(open, Math.min(30_000, 1000 * 2 ** tries++));
+      }
+      function arm() {
+        clearTimeout(idle);
+        idle = setTimeout(() => reconnect("stale"), FUTURES_STALE_MS);
+      }
+      function emit(value, event) {
+        lastTime = value.time;
+        lastEvent = event;
+        onBar(value, event || undefined);
+      }
+      async function drain() {
+        if (filling || !pending || !belongs()) return;
+        const { value, event } = pending;
+        const delta = value.time - lastTime;
+        if (lastTime > 0 && (delta > step || (first && delta >= step))) {
+          filling = true;
+          report("backfilling");
+          const from = lastTime, count = Math.min(1500, delta / step);
+          try {
+            const history = await getJSON("binance", `${FUTURES_KLINES}?symbol=${symbol}&interval=${interval}&limit=${count}&startTime=${from * 1000}&endTime=${(from + count * step) * 1000 - 1}`, window.AbortSignal?.timeout?.(10_000));
+            if (!belongs()) return;
+            const candles = new Map();
+            for (const row of history) {
+              if (!Array.isArray(row)) continue;
+              const candle = validCandle(...row.slice(0, 6), step);
+              if (candle && candle.time >= from && candle.time < from + count * step) candles.set(candle.time, candle);
+            }
+            if (candles.size !== count) { reconnect("gap"); return; }
+            for (let t = from; t < from + count * step; t += step) emit(candles.get(t), 0);
+          } catch (_) {
+            reconnect("gap");
+            return;
+          } finally { filling = false; }
+          first = false;
+          await drain();
+          return;
+        }
+        pending = null;
+        first = false;
+        tries = 0;
+        emit(value, event);
+        report("live");
+      }
+      try { ws = new NativeWS(url); } catch (_) { reconnect("reconnecting"); return; }
+      arm();
+      ws.onclose = () => reconnect("reconnecting");
+      ws.onerror = () => reconnect("reconnecting");
+      ws.onmessage = (incoming) => {
+        if (!belongs()) return;
+        let frame;
+        try { frame = JSON.parse(incoming.data); } catch (_) { return; }
+        const k = frame?.k, event = frame?.E;
+        if (frame?.e !== "kline" || frame.s !== symbol || !k || k.s !== symbol || k.i !== interval || !Number.isSafeInteger(event)) return;
+        const value = validCandle(k.t, k.o, k.h, k.l, k.c, k.v, step);
+        if (!value || event < k.t || value.time < lastTime || (value.time === lastTime && event <= lastEvent)) return;
+        if (pending && (value.time < pending.value.time || (value.time === pending.value.time && event <= pending.event))) return;
+        arm();
+        pending = { value, event };
+        void drain();
+      };
+    }
+    report("connecting");
+    open();
+    return () => { stopped = true; clearTimeout(idle); clearTimeout(retry); try { ws?.close(); } catch (_) {} };
+  }
   const binance = {
     async history(t, tf, limit = 1000, toMs) {
       const [s, fut] = bsym(t);
-      const base = fut ? "https://fapi.binance.com/fapi/v1/klines" : "https://data-api.binance.vision/api/v3/klines";
+      const base = fut ? FUTURES_KLINES : "https://data-api.binance.vision/api/v3/klines";
       const rows = await getJSON("binance", `${base}?symbol=${s}&interval=${BIN_TF[tf]}&limit=${Math.min(limit, fut ? 1500 : 1000)}` + (toMs ? `&endTime=${Math.floor(toMs)}` : ""));
       mark("binance", true, "ok");
       return rows.map((k) => bar(k[0] / 1000, k[1], k[2], k[3], k[4], k[5]));
     },
-    live(t, tf, onBar, onStatus) {
+    live(t, tf, onBar, onStatus, initialTime) {
       const [s, fut] = bsym(t);
-      const url = (fut ? "wss://fstream.binance.com/market/ws/" : "wss://data-stream.binance.vision/ws/") + `${s.toLowerCase()}@kline_${BIN_TF[tf]}`;
+      if (fut) return futuresLive(s, tf, onBar, onStatus, initialTime);
+      const url = `wss://data-stream.binance.vision/ws/${s.toLowerCase()}@kline_${BIN_TF[tf]}`;
       return socket("binance", url, () => {}, (m) => { const k = m.k; if (k) onBar(bar(k.t / 1000, k.o, k.h, k.l, k.c, k.v), m.E); }, onStatus);
     },
   };

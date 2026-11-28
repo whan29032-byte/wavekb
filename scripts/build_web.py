@@ -10,7 +10,8 @@ Lists are made on the laptop, not on Vercel: Vercel builds run in the US, where 
 so a list made there would be empty. The dump runs a clean PUBLIC copy of the server (no private/, no .env, no caches)
 on spare ports and refuses any remote/local MT5 row. Stdlib only, so it also runs on Vercel's build machine.
 """
-import ast, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
+import argparse, ast, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HUB = os.path.join(ROOT, "hub")
@@ -258,5 +259,47 @@ def root_signin():
     return s
 
 
+def build_wavekb(output, parent_origin=None, release=False):
+    """Separate static application without desktop or the upstream web account shell."""
+    if parent_origin and not re.fullmatch(r"https://[a-z0-9.-]+(?::[0-9]{1,5})?", parent_origin):
+        raise SystemExit("WaveKB parent origin must be an exact HTTPS origin")
+    out = Path(output).resolve()
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise SystemExit("WaveKB build requires a new or empty output directory")
+    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip())
+    if release and (not parent_origin or dirty):
+        raise SystemExit("WaveKB release requires an exact parent origin and a clean committed source tree")
+    out.mkdir(parents=True, exist_ok=True)
+    for name in ["wavekb-market.html", "wavekb-market.css", "wavekb-market.js", "vela.bundle.js", "drawing_favbar.js", "web/feeds_web.js"]:
+        target = out / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(Path(HUB) / name, target)
+    for name in ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "TRADEMARK.md"]:
+        shutil.copy2(Path(ROOT) / name, out / name)
+    (out / "wavekb-config.js").write_text(f"window.WaveKBParentOrigin = {json.dumps(parent_origin)};\n", encoding="utf-8")
+    ancestors = parent_origin or "'none'"
+    (out / "_headers").write_text(f"/*\n  Content-Security-Policy: frame-ancestors {ancestors}\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n", encoding="utf-8")
+    if release:
+        subprocess.run(["git", "archive", "--format=zip", f"--output={out / 'SOURCE.zip'}", sha], cwd=ROOT, check=True)
+    (out / "SOURCE.txt").write_text(
+        "Based on TradeX by Saifullah Shafin - https://github.com/saifullahshafin/open-source-tradingview\n"
+        "Modified by WaveKB. AGPL-3.0-only; see LICENSE and NOTICE.\n"
+        f"Build commit: {sha}\n"
+        + ("Corresponding source: SOURCE.zip (download from this chart origin).\n" if release else "Local preview; do not distribute. Release builds package corresponding source in SOURCE.zip.\n"),
+        encoding="utf-8",
+    )
+    print("WaveKB standalone chart built" + (" with matching SOURCE.zip" if release else " for local preview"))
+
+
 if __name__ == "__main__":
-    refresh_lists() if "--refresh-lists" in sys.argv else build()
+    if "--wavekb" in sys.argv:
+        args = argparse.ArgumentParser(description="Build the dedicated WaveKB chart")
+        args.add_argument("--wavekb", action="store_true")
+        args.add_argument("--output", required=True)
+        args.add_argument("--parent-origin")
+        args.add_argument("--release", action="store_true")
+        opts = args.parse_args()
+        build_wavekb(opts.output, opts.parent_origin, opts.release)
+    else:
+        refresh_lists() if "--refresh-lists" in sys.argv else build()

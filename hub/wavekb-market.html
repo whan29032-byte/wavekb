@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src https://fapi.binance.com wss://fstream.binance.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>WaveKB 实时行情</title>
+  <link rel="stylesheet" href="wavekb-market.css">
+</head>
+<body>
+  <header>
+    <form id="market-controls">
+      <label>币安 U 本位 <input id="contract" name="contract" value="BTCUSDT" maxlength="30" pattern="[A-Za-z0-9]{2,24}[Uu][Ss][Dd][Tt]" autocomplete="off" spellcheck="false" required></label>
+      <label>周期 <select id="period" name="period">
+        <option value="1m">1 分钟</option><option value="5m">5 分钟</option><option value="15m">15 分钟</option>
+        <option value="30m">30 分钟</option><option value="1h">1 小时</option><option value="4h">4 小时</option><option value="1d">1 天</option>
+      </select></label>
+      <button type="submit">打开行情</button>
+    </form>
+    <output id="market-status" role="status" aria-live="polite" data-state="loading">正在加载历史行情</output>
+    <output id="market-latest" aria-label="最新成交价" aria-live="off">— USDT</output>
+  </header>
+  <main id="chart" aria-label="币安实时 K 线"></main>
+  <footer><a href="SOURCE.txt">源码与许可</a><span>Based on TradeX by Saifullah Shafin</span> <a href="THIRD_PARTY_NOTICES.md">Vela 与第三方许可</a></footer>
+  <script src="wavekb-config.js"></script>
+  <script src="web/feeds_web.js"></script>
+  <script src="vela.bundle.js"></script>
+  <script src="drawing_favbar.js"></script>
+  <script src="wavekb-market.js"></script>
+</body>
+</html>
