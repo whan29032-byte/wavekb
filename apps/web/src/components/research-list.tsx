@@ -25,6 +25,6 @@ export function ResearchArticle({ item }: { item: ResearchView }) {
       {item.numbers.length ? <section><h2 className="mb-3 text-lg font-semibold">关键数据</h2><dl className="divide-y rounded-lg border bg-surface px-4">{item.numbers.map((number, index) => <div key={index} className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-3"><dt className="text-muted-foreground">{number.label}</dt><dd className="font-semibold tabular-nums">{number.value}</dd></div>)}</dl></section> : null}
       {item.interpretation ? <section><h2 className="mb-2 text-lg font-semibold">数据源解读</h2><p className="whitespace-pre-wrap break-words">{item.interpretation}</p></section> : null}
     </div>
-    <footer className="border-t pt-5 text-xs leading-6 text-muted-foreground"><p>内容由 Tline API 提供，按源数据展示。机构观点及数据源解读不代表 WaveKB 立场，不构成投资建议。</p>{item.sourceUrl ? <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-2 font-semibold text-primary hover:underline">核对机构原文<ArrowSquareOut aria-hidden size={15} /></a> : null}</footer>
+    <footer className="border-t pt-5 text-xs leading-6 text-muted-foreground"><p>内容由 Tline API 提供，按源数据展示。机构观点及数据源解读不代表学园都市立场，不构成投资建议。</p>{item.sourceUrl ? <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-2 font-semibold text-primary hover:underline">核对机构原文<ArrowSquareOut aria-hidden size={15} /></a> : null}</footer>
   </article>;
 }

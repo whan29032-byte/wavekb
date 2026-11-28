@@ -1,4 +1,4 @@
-# WaveKB Token 体系
+# 学园都市 Token 体系
 
 代码位置：`apps/web/src/app/globals.css`。颜色通过 Tailwind v4 `@theme inline` 暴露为 `bg-*`、`text-*`、`border-*`、`ring-*`。
 
@@ -98,3 +98,14 @@ text-display  text-title  text-heading  text-caption
 - 临时 HEX 必须写明用途和生命周期；第三方 Logo、OG 图、身份铭牌例外。
 - 修改主题强调色时，必须同时验证 light/dark 按钮前景、焦点环和选中底色。
 - 不覆盖 Tailwind 默认的 `rounded-lg`、`shadow-sm` 等尺度；使用项目命名，避免全站意外漂移。
+
+## 7. Academy 局部语义
+
+| 角色 | Token | 用途 |
+| --- | --- | --- |
+| 蓝黑底与凸起底 | `--academy-canvas`、`--academy-canvas-raised` | 全景下方与缺省封面 |
+| 潜蓝面板 | `--academy-surface`、`--academy-surface-strong` | 导师、课程、订阅交互面板；半透明时实测后景 |
+| 主文与次文 | `--academy-text`、`--academy-muted` | 页面正文、权益与辅助信息 |
+| 边框与强调 | `--academy-border`、`--academy-accent` | 卡片、导航、焦点、SVIP 推荐 |
+
+`.academy-page-shell` 与导航局部映射共享语义。插画渐变为登记的品牌图层例外；权益文字的可读性以渲染像素验收，不从透明色值推算。

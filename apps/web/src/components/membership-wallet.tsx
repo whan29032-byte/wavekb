@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, FieldMessage, Input, Label } from "@wavekb/ui";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { membershipCommerceRepository } from "@/lib/membership/commerce-client-repository";
 import { MembershipWalletCheckoutError, membershipWalletRepository } from "@/lib/membership/wallet-client-repository";
@@ -10,8 +11,9 @@ import { clearWalletAttempt, readWalletAttempt, walletAttemptKey, writeWalletAtt
 import { membershipWalletError, parseWalletQuote, walletAmountDecimal, walletExpectedQuote, walletNetworkLabel, walletTransferHash, type MyMembershipWallet, type WalletOrder, type WalletRouteId, type WalletVerification } from "@/lib/membership/wallet-types";
 import type { CommercePlan, MembershipPrice } from "@/lib/membership/commerce-types";
 import { membershipDate } from "@/components/membership-center";
-import { membershipDiscount } from "@/components/membership-plans-catalog";
+import { effectiveMembershipLabel, membershipDiscount } from "@/components/membership-plans-catalog";
 import { MembershipPlanSelector } from "@/components/membership-plan-selector";
+import { annualMembershipChoices, type AnnualMembershipTier } from "@/components/membership-plan-card";
 import { AcademyPaymentRail } from "@/components/academy-payment-rail";
 
 function unresolved(mine: MyMembershipWallet, now = Date.now()) {
@@ -28,7 +30,7 @@ function attemptReceipt(mine: MyMembershipWallet, attempt: WalletAttempt): boole
   return mine.verifications.some((proof) => proof.order_id === attempt.orderId && proof.tx_hash === attempt.txHash);
 }
 
-export function MembershipWallet({ actorId, initial, initialPlans = [], initialError = "" }: { actorId: string; initial: MyMembershipWallet | null; initialPlans?: CommercePlan[]; initialError?: string }) {
+export function MembershipWallet({ actorId, initial, initialPlans = [], initialPlanKey, initialError = "" }: { actorId: string; initial: MyMembershipWallet | null; initialPlans?: CommercePlan[]; initialPlanKey?: AnnualMembershipTier; initialError?: string }) {
   const router = useRouter();
   const [mine, setMine] = useState(initial); const [plans, setPlans] = useState(initialPlans); const [error, setError] = useState(initialError); const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false); const [attempt, setAttempt] = useState<WalletAttempt | null>(null); const [checked, setChecked] = useState(false); const [identityChanged, setIdentityChanged] = useState(false);
@@ -117,8 +119,8 @@ export function MembershipWallet({ actorId, initial, initialPlans = [], initialE
       else if (original) setMessage("原请求未能安全持久化，尚未发起付款或提交哈希。请核对已有订单后重试，不会继续创建新付款。");
     } finally { if (current === revision.current) { lock.current = false; setPending(false); } }
   }
-  if (identityChanged) return <section className="grid gap-3 rounded-xl border bg-surface p-5"><p role="alert">账号已变化，旧钱包订单与收款信息已清除。</p><a href="/membership" className="inline-flex min-h-11 w-fit items-center rounded-lg border px-4 text-primary">重新核对当前账号</a></section>;
-  return <MembershipWalletSummary mine={mine} plans={plans} error={error} message={message} pending={pending} blocked={!checked || Boolean(attempt)} hasAttempt={Boolean(attempt)} onRefresh={() => void refresh()} onRecover={() => void operate()} onCreate={(plan, price, routeId) => void operate({ plan, price, routeId })} onSubmit={(order, txHash) => void operate({ order, txHash })} />;
+  if (identityChanged) return <section id="membership-orders" className="grid scroll-mt-20 gap-3 rounded-xl border bg-surface p-5"><p role="alert">账号已变化，旧钱包订单与收款信息已清除。</p><a href="/membership" className="inline-flex min-h-11 w-fit items-center rounded-lg border px-4 text-primary">重新核对当前账号</a></section>;
+  return <MembershipWalletSummary mine={mine} plans={plans} initialPlanKey={initialPlanKey} error={error} message={message} pending={pending} blocked={!checked || Boolean(attempt)} hasAttempt={Boolean(attempt)} onRefresh={() => void refresh()} onRecover={() => void operate()} onCreate={(plan, price, routeId) => void operate({ plan, price, routeId })} onSubmit={(order, txHash) => void operate({ order, txHash })} />;
 }
 
 export function walletOrderLabel(order: WalletOrder, verification?: WalletVerification, now: number | null = null) {
@@ -146,27 +148,45 @@ function WalletInvoice({ order, verification, pending, blocked, preview, now, on
   </article>;
 }
 
-export function MembershipWalletSummary({ mine, plans, error = "", message = "", pending = false, blocked = false, hasAttempt = false, preview = false, onRefresh, onRecover, onCreate, onSubmit }: { mine: MyMembershipWallet | null; plans: CommercePlan[]; error?: string; message?: string; pending?: boolean; blocked?: boolean; hasAttempt?: boolean; preview?: boolean; onRefresh: () => void; onRecover: () => void; onCreate: (plan: CommercePlan, price: MembershipPrice, routeId: WalletRouteId) => void; onSubmit: (order: WalletOrder, hash: string) => void }) {
-  const [routeId, setRouteId] = useState<string>(""); const [priceId, setPriceId] = useState<string>(""); const [acknowledged, setAcknowledged] = useState(false);
+export function MembershipWalletSummary({ mine, plans, initialPlanKey, error = "", message = "", pending = false, blocked = false, hasAttempt = false, preview = false, onRefresh, onRecover, onCreate, onSubmit }: { mine: MyMembershipWallet | null; plans: CommercePlan[]; initialPlanKey?: AnnualMembershipTier; error?: string; message?: string; pending?: boolean; blocked?: boolean; hasAttempt?: boolean; preview?: boolean; onRefresh: () => void; onRecover: () => void; onCreate: (plan: CommercePlan, price: MembershipPrice, routeId: WalletRouteId) => void; onSubmit: (order: WalletOrder, hash: string) => void }) {
+  const [routeId, setRouteId] = useState("");
+  const [selectedPriceId, setPriceId] = useState<string | null>(null);
+  const [acknowledged, setAcknowledged] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => { const update = () => setNow(Date.now()); update(); const timer = window.setInterval(update, 1000); return () => window.clearInterval(timer); }, []);
-  const route = mine?.catalog.routes.find((entry) => entry.id === routeId); const plan = plans.find((entry) => entry.prices.some((price) => price.id === priceId)); const price = plan?.prices.find((entry) => entry.id === priceId);
+  const annual = annualMembershipChoices(plans);
+  const selected = selectedPriceId === null
+    ? annual.find(({ plan }) => plan.key === initialPlanKey)
+    : annual.find(({ price }) => price.id === selectedPriceId);
+  const { plan, price } = selected ?? {};
+  const route = mine?.catalog.routes.find((entry) => entry.id === routeId);
   const choices = mine?.catalog.routes.filter((entry) => ["tron-usdt", "bsc-usdt"].includes(entry.id) && entry.asset === "USDT" && entry.enabled && entry.recipient !== null) ?? [];
   const canCreate = Boolean(mine?.catalog.purchase_available && !unresolved(mine, now ?? 0) && route?.enabled && route.recipient && plan && price && acknowledged && !blocked && !pending);
   return <section aria-labelledby="membership-wallet-title" className="grid gap-6">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="membership-wallet-title" className="text-xl font-semibold">VIP 钱包支付</h2><Button type="button" variant="secondary" className="min-h-11" disabled={pending} onClick={onRefresh}>{pending ? "正在核对…" : "核对钱包订单"}</Button></div>
-    <p className="text-sm leading-6 text-muted-foreground">使用 USDT 一次性开通，不自动续费。仅支持 TRON（TRC20）与 BNB Smart Chain（BEP20）；不需要提交私钥、助记词或钱包登录信息。</p>
+    <h2 id="membership-wallet-title" className="sr-only">会员钱包支付</h2>
     {error ? <FieldMessage role="alert">{error}</FieldMessage> : null}{message ? <p role="status" className="rounded-xl border bg-muted/40 p-4 text-sm leading-6">{message}</p> : null}
     {hasAttempt ? <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={pending} onClick={onRecover}>核对并继续原钱包请求</Button> : null}
-    {!mine ? <p className="rounded-xl border border-dashed p-5 text-sm leading-6 text-muted-foreground">未能读取本人钱包支付记录，请点击核对后重试。未知状态不视为已开通，也不显示付款地址。</p> : <>
+    {!mine ? <div id="membership-orders" className="grid scroll-mt-20 gap-3">
+      <p className="rounded-xl border border-dashed p-5 text-sm leading-6 text-muted-foreground">未能读取本人钱包支付记录，请点击核对后重试。未知状态不视为已开通，也不显示付款地址。</p>
+      <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={pending} onClick={onRefresh}>{pending ? "正在核对…" : "核对钱包订单"}</Button>
+    </div> : <>
       {!mine.catalog.purchase_available ? <p role="status" className="rounded-xl border bg-muted/40 p-4 text-sm leading-6">钱包收款尚未配置或未开放，当前不可付款。不显示真实或样例付款地址；原有账号与公开内容不受影响。</p> : unresolved(mine, now ?? 0) ? <p role="status" className="text-sm leading-6">请先处理下方原订单或等待核验结果，不要重复创建订单或转账。</p> : <form className="grid max-w-[52rem] gap-5" onSubmit={(event) => { event.preventDefault(); if (canCreate && plan && price && route) onCreate(plan, price, route.id); }}>
-        <h3 className="font-semibold">选择方案与付款网络</h3>
-        <MembershipPlanSelector plans={plans} selectedPriceId={priceId} disabled={pending || blocked} onChange={(_plan, nextPrice) => { setPriceId(nextPrice.id); setAcknowledged(false); }} />
+        <MembershipPlanSelector plans={plans} selectedPriceId={price?.id ?? ""} disabled={pending || blocked} onChange={(_plan, nextPrice) => { setPriceId(nextPrice.id); setAcknowledged(false); }} />
         <AcademyPaymentRail routes={choices} selectedRouteId={routeId} disabled={pending || blocked} onChange={(nextRouteId) => { setRouteId(nextRouteId); setAcknowledged(false); }} />
-        <p className="text-sm leading-6 text-muted-foreground">创建订单后服务端分配唯一小数尾数，实际到账金额比基价增加最多 0.009999。请使用订单显示的全部 6 位小数，另付钱包手续费；不能只转整数。</p><label className="flex min-h-11 items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} disabled={pending || blocked} />我会核对同链同币、完整到账金额，并在 30 分钟内转账。少付、超付或迟到须人工核对，不自动退款。</label><Button type="submit" className="min-h-11 w-fit" disabled={!canCreate || preview}>生成钱包付款订单</Button>
+        <p className="text-sm leading-6 text-muted-foreground">创建订单后服务端分配唯一小数尾数，实际到账金额比基价增加最多 0.009999。请使用订单显示的全部 6 位小数，另付钱包手续费；不能只转整数。USDT 一次性付款，不自动续费。升级到 SVIP 时，不按 VIP 剩余时长抵扣或折算。SVIP 自链上确认起独立计时，原 VIP 记录保留。</p>
+        <label className="flex min-h-11 items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} disabled={pending || blocked} />我会核对同链同币、完整到账金额，并在 30 分钟内转账。少付、超付或迟到须人工核对，不自动退款。</label>
+        <p className="text-sm leading-6 text-muted-foreground">付款与人工核对问题请联系 <a className="text-academy-accent underline underline-offset-4" href="mailto:whan29032@gmail.com">站点支持</a> 并附订单编号。请勿发送私钥、助记词或钱包登录信息。<Link className="ml-2 text-academy-accent underline underline-offset-4" href="/terms">服务条款</Link></p>
+        <Button type="submit" className="min-h-11 w-fit" disabled={!canCreate || preview}>生成钱包付款订单</Button>
       </form>}
-      <div className="grid gap-2 rounded-xl border bg-surface p-5"><h3 className="font-semibold">当前实际 VIP 权益</h3><p>{mine.effective.has_vip ? "有效 VIP 会员" : "暂无有效 VIP 权益"}</p><p className="text-sm text-muted-foreground">平台 AI 每日 {mine.effective.ai_daily_limit} 次 · {membershipDiscount(mine.effective.mentor_discount_bps)}</p></div>
-      <div className="grid gap-4"><h3 className="text-lg font-semibold">我的钱包付款订单</h3>{mine.orders.length ? mine.orders.map((order) => <WalletInvoice key={order.id} order={order} verification={mine.verifications.find((entry) => entry.order_id === order.id)} pending={pending} blocked={blocked} preview={preview} now={now} onSubmit={onSubmit} />) : <p className="text-sm text-muted-foreground">暂无钱包付款订单，尚未发起任何转账。</p>}</div>
+      <div className="grid gap-2 rounded-xl border bg-surface p-5"><h3 className="font-semibold">当前实际会员权益</h3><p>{effectiveMembershipLabel(mine.effective)}</p><p className="text-sm text-muted-foreground">平台 AI 每日 {mine.effective.ai_daily_limit} 次 · {membershipDiscount(mine.effective.mentor_discount_bps)}</p></div>
+      <div id="membership-orders" className="grid scroll-mt-20 gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-semibold">我的钱包付款订单</h3>
+          <Button type="button" variant="secondary" className="min-h-11" disabled={pending} onClick={onRefresh}>{pending ? "正在核对…" : "核对钱包订单"}</Button>
+        </div>
+        {!preview ? <Link href="#membership-history" className="academy-section-link w-fit">查看既有购买与授权记录</Link> : null}
+        {mine.orders.length ? mine.orders.map((order) => <WalletInvoice key={order.id} order={order} verification={mine.verifications.find((entry) => entry.order_id === order.id)} pending={pending} blocked={blocked} preview={preview} now={now} onSubmit={onSubmit} />) : <p className="text-sm text-muted-foreground">暂无钱包付款订单，尚未发起任何转账。</p>}
+      </div>
       <div className="grid gap-3"><h3 className="text-lg font-semibold">钱包购买生效记录</h3>{mine.purchase_grants.length ? <ul className="grid gap-3">{mine.purchase_grants.map((grant) => <li key={grant.id} className="grid gap-2 rounded-xl border bg-surface p-4 text-sm"><strong>{grant.title} · {{ active: "生效中", scheduled: "尚未生效", expired: "已到期", disabled: "方案已停用", revoked: "已撤销" }[grant.status]}</strong><span>北京时间：{membershipDate(grant.starts_at)} — {membershipDate(grant.ends_at)}</span><span className="text-muted-foreground">购买时平台 AI 每日 {grant.ai_daily_limit} 次 · {membershipDiscount(grant.mentor_discount_bps)}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">暂无钱包购买生效记录。</p>}</div>
     </>}
   </section>;

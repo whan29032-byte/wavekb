@@ -8,6 +8,7 @@ export function AcademyPageShell({
   children,
   paymentRail,
   footerRail,
+  followingContent,
 }: {
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -16,6 +17,7 @@ export function AcademyPageShell({
   children: ReactNode;
   paymentRail?: ReactNode;
   footerRail?: ReactNode;
+  followingContent?: ReactNode;
 }) {
   return (
     <section className="academy-page-shell">
@@ -32,6 +34,7 @@ export function AcademyPageShell({
         <div className="academy-page-shell__content">{children}</div>
         {paymentRail ? <section aria-label="支付方式" className="academy-page-shell__rail">{paymentRail}</section> : null}
         {footerRail ? <footer className="academy-page-shell__footer">{footerRail}</footer> : null}
+        {followingContent}
       </div>
     </section>
   );

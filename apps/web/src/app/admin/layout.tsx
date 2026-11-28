@@ -6,7 +6,7 @@ import { AdminNavigation } from "@/components/admin-navigation";
 import { getAdminActor } from "@/lib/admin/auth";
 import { getCurrentUser } from "@/lib/auth/dal";
 
-export const metadata: Metadata = { title: { default: "管理后台", template: "%s | WaveKB 管理后台" }, robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { default: "管理后台", template: "%s | 学园都市管理后台" }, robots: { index: false, follow: false } };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const actor = await getAdminActor();

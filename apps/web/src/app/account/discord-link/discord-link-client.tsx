@@ -165,7 +165,7 @@ export function DiscordLinkClient({ publicUid }: { publicUid: number | null }) {
 
   return (
     <AuthCard
-      title="绑定 WaveKB 与 Discord"
+      title="绑定学园都市与 Discord"
       description="确认后，悠悠的宝宝可以读取你的公开资料、称号、铭牌和积分，用于 Discord 内展示与普通身份组同步。"
     >
       <div className="grid gap-4">

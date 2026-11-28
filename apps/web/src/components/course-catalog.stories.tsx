@@ -1,23 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { AcademyBrand } from "./academy-brand";
-import { AcademyPageShell } from "./academy-page-shell";
+import { AcademyCatalogShell } from "./academy-catalog-shell";
+import { AcademyStoryFrame } from "./academy-story-frame";
 import { CourseCatalog } from "./course-catalog";
-import { MobileNavigation } from "./mobile-navigation";
-import { SiteNavigation } from "./site-navigation";
 
 const meta = {
   title: "Academy/Course catalog",
   component: CourseCatalog,
   parameters: { layout: "fullscreen", nextjs: { navigation: { pathname: "/courses" } } },
-  decorators: [(Story) => <>
-    <aside className="academy-site-rail"><AcademyBrand /><SiteNavigation /></aside>
-    <header className="academy-mobile-header"><AcademyBrand compact /><MobileNavigation /></header>
-    <main className="academy-site-content">
-      <AcademyPageShell eyebrow="ACADEMY COURSES" title="课程" description="课程封面、内容、价格和上架状态均来自导师当前发布的真实方案。">
-        <Story />
-      </AcademyPageShell>
-    </main>
-  </>],
+  decorators: [(Story) => <AcademyStoryFrame><AcademyCatalogShell section="courses"><Story /></AcademyCatalogShell></AcademyStoryFrame>],
   args: {
     catalog: [{
       mentor_id: "33333333-3333-4333-8333-333333333333", display_name: "林澈", headline: "波浪结构与交易复盘", bio: "", avatar_url: null,

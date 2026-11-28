@@ -116,9 +116,11 @@ it("publishes canonical metadata for generated knowledge pages", async () => {
 
 it("does not inherit the home canonical on stable public roots", async () => {
   const board = BOARD_SLUGS[0];
-  const routeModule = await optionalModule<{ publicPageMetadata: (key: "research" | "mentors" | "leaderboard" | "community", slug?: string) => { alternates?: unknown } }>("../lib/public-page-metadata");
+  const routeModule = await optionalModule<{ publicPageMetadata: (key: "research" | "mentors" | "leaderboard" | "community", slug?: string) => { alternates?: unknown; openGraph?: unknown; description?: string } }>("../lib/public-page-metadata");
 
   expect(routeModule?.publicPageMetadata("research").alternates).toMatchObject({ canonical: "/research" });
+  expect(routeModule?.publicPageMetadata("research").openGraph).toMatchObject({ siteName: "学园都市 / ACADEMY CITY" });
+  expect(routeModule?.publicPageMetadata("research").description).toContain("学园都市");
   expect(routeModule?.publicPageMetadata("mentors").alternates).toMatchObject({ canonical: "/mentors" });
   expect(routeModule?.publicPageMetadata("leaderboard").alternates).toMatchObject({ canonical: "/leaderboard" });
   expect(routeModule?.publicPageMetadata("community", board).alternates).toMatchObject({ canonical: `/community/${board}` });
@@ -135,7 +137,9 @@ it("serializes structured data without allowing an HTML script breakout", async 
 it("ships the offline fallback as a static, account-free document", async () => {
   const html = await readFile(join(process.cwd(), "public", "offline.html"), "utf8").catch(() => "");
 
-  expect(html).toContain("WaveKB");
+  const document = new DOMParser().parseFromString(html, "text/html");
+  expect(document.title).toBe("暂时离线 | 学园都市");
+  expect(document.querySelector("main strong")?.textContent).toBe("学园都市");
   expect(html).toContain("知识库");
   expect(html).not.toMatch(/账号|登录|用户|会员/);
 });

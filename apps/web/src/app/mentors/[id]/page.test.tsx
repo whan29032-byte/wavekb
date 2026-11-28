@@ -1,11 +1,11 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const boundary = vi.hoisted(() => ({ checkout: vi.fn(), detail: vi.fn(), payments: vi.fn(), access: vi.fn() }));
+const boundary = vi.hoisted(() => ({ checkout: vi.fn(), detail: vi.fn(), payments: vi.fn(), access: vi.fn(), actor: vi.fn() }));
 vi.mock("@/components/mentor-checkout", () => ({
   MentorCheckout: (props: { initialOfferId?: string }) => { boundary.checkout(props); return <div>checkout</div>; },
 }));
-vi.mock("@/lib/auth/dal", () => ({ getCurrentUser: async () => null }));
+vi.mock("@/lib/auth/dal", () => ({ getCurrentUser: boundary.actor }));
 vi.mock("@/lib/mentor/server-repository", () => ({
   getMentorDetail: boundary.detail,
   listMentorPaymentMethods: boundary.payments,
@@ -22,6 +22,19 @@ beforeEach(() => {
     { id: "inactive", name: "已下架", description: "", image_url: null, price_cents: 5200, currency: "USDT", duration_days: 30, weekly_questions: 3, active: false },
   ] });
   boundary.payments.mockResolvedValue([]); boundary.access.mockResolvedValue([]);
+  boundary.actor.mockReset().mockResolvedValue(null);
+});
+
+it("preserves published terms when a signed-in user's payment methods fail to load", async () => {
+  boundary.actor.mockResolvedValue({ id: "buyer" });
+  boundary.payments.mockRejectedValue(new Error("private database failure"));
+  render(await MentorDetailPage({ params: Promise.resolve({ id: "mentor" }) }));
+  expect(screen.getByRole("heading", { name: "有效课程" })).toBeDefined();
+  expect(screen.getByText(/30 天 · 每周 3 次/)).toBeDefined();
+  expect(boundary.checkout).toHaveBeenCalledWith(expect.objectContaining({
+    paymentMethods: [], paymentMethodsError: "暂时无法核实导师的收款方式，请稍后重试。",
+  }));
+  expect(screen.queryByText(/private database failure/)).toBeNull();
 });
 afterEach(cleanup);
 

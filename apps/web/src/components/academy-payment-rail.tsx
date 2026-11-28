@@ -1,4 +1,17 @@
+import Image from "next/image";
+import { MENTOR_USDT_NETWORKS } from "@wavekb/domain";
 import { walletRouteLabel, type WalletRoute, type WalletRouteId } from "@/lib/membership/wallet-types";
+
+export function AcademyNetworkBadges({ label = "支持的 USDT 网络" }: { label?: string }) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-3">
+      {MENTOR_USDT_NETWORKS.map((network) => <li key={network} className="flex min-h-11 items-center gap-2 rounded-control border border-academy-border bg-academy-canvas/75 px-3 py-2 font-medium text-academy-text">
+        <Image src={`/images/academy/usdt-${network.toLowerCase()}.svg`} alt="" width={27} height={27} />
+        <span>USDT {network}</span>
+      </li>)}
+    </ul>
+  );
+}
 
 export function AcademyPaymentRail({ routes, selectedRouteId, disabled = false, onChange }: {
   routes: WalletRoute[];

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const repository = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock("@/lib/mentor/server-repository", () => ({ listMentorCatalog: repository.list }));
+vi.mock("@/lib/auth/dal", () => ({ getCurrentUser: async () => null }));
 
 import CoursesPage from "./page";
 

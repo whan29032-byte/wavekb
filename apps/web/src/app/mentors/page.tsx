@@ -3,8 +3,8 @@ import Link from "next/link";
 import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { remainingMentorQuota } from "@wavekb/domain";
 import { Button } from "@wavekb/ui";
-import { AcademyPageShell } from "@/components/academy-page-shell";
-import { MentorAcademyCatalog, MentorSettlementRail } from "@/components/mentor-academy-catalog";
+import { AcademyCatalogShell } from "@/components/academy-catalog-shell";
+import { MentorAcademyCatalog } from "@/components/mentor-academy-catalog";
 import { MentorAvatar } from "@/components/mentor-avatar";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { getMentorCatalogDiscountPlans, getMyMentorSettings, listMentorCatalog, listMyMentorAccess } from "@/lib/mentor/server-repository";
@@ -23,12 +23,8 @@ export default async function MentorsPage() {
   const currentAccess = accessList.filter((item) => ["active", "completion_requested", "disputed"].includes(item.status));
 
   return (
-    <AcademyPageShell title="导师" description="选择导师，查看课程与一对一服务方案。"
-      actions={<>
-        <Button asChild variant="secondary"><Link href={actor ? "/tutoring" : "/login?next=%2Ftutoring"}>我的辅导 <ArrowUpRight aria-hidden size={16} /></Link></Button>
-        {settings?.profile ? <Button asChild variant="secondary"><Link href="/mentor/manage">管理导师服务</Link></Button> : null}
-      </>}
-      footerRail={<MentorSettlementRail />}
+    <AcademyCatalogShell section="mentors" signedIn={Boolean(actor)}
+      actions={settings?.profile ? <Button asChild variant="secondary"><Link href="/mentor/manage">管理导师服务</Link></Button> : undefined}
     >
       <div className="grid gap-8">
         <MentorAcademyCatalog catalog={catalog} plans={plans} hideHeading />
@@ -52,6 +48,6 @@ export default async function MentorsPage() {
           </section>
         ) : null}
       </div>
-    </AcademyPageShell>
+    </AcademyCatalogShell>
   );
 }

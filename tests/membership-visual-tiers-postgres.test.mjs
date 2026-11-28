@@ -238,3 +238,79 @@ test('canonical annual VIP and SVIP can be unpublished, republished, and purchas
     [ids.other,currentSvip.id,'bsc-usdt','ffffffff-ffff-4fff-8fff-fffffffffff2',JSON.stringify({...quote(currentSvip),route_revision:routeRevision})])).rows[0].receipt;
   assert.equal(wallet.amount_minor,18800); assert.equal(wallet.term_months,12); assert.equal(wallet.plan_key,'svip');
 }));
+
+test('wallet-only cutover blocks Stripe allocation and retains registered receipts and both wallet routes',()=>fixture(async db=>{
+  await migratePolicy(db);
+  await configurePurchases(db);
+  await db.exec("update membership_wallet_routes set recipient='TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7',enabled=true where id='tron-usdt'");
+  const prices=(await db.query(`select x.*,p.revision plan_revision from membership_prices x join membership_plans p on p.key=x.plan_key
+    where x.published and x.term_months=12`)).rows;
+  const vip=prices.find(row=>row.plan_key==='vip'),svip=prices.find(row=>row.plan_key==='svip');
+  const expiresAt='2099-11-27T12:00:00Z';
+  const url='https://checkout.stripe.com/c/pay/cs_registered';
+  const prepare=(actor,row,request,expected=quote(row))=>value(db,'prepare_membership_order($1,$2,$3,$4::jsonb)',[actor,row.id,request,JSON.stringify(expected)]);
+  const register=(actor,order,session,checkoutUrl=url)=>value(db,'register_membership_checkout_session($1,$2,$3,$4,$5,false)',[actor,order,session,checkoutUrl,expiresAt]);
+  await actor(db,null,'service_role');
+  const bound=await prepare(ids.buyer,vip,ids.request);
+  await register(ids.buyer,bound.id,'cs_registered');
+  const unbound=await prepare(ids.buyer,svip,ids.request2);
+  const partialRequest='eeeeeeee-1111-4111-8111-eeeeeeeeeee5';
+  const partial=await prepare(ids.owner,svip,partialRequest);
+  await db.exec('reset role');
+  await db.query("update public.membership_orders set checkout_url=$2 where id=$1",[partial.id,'https://checkout.stripe.com/c/pay/cs_partial']);
+  const held=(await db.query('select * from public.membership_orders order by id')).rows;
+  assert.equal(held.length,3);
+  assert.equal(await value(db,"(select billing_enabled from public.membership_commerce_settings where singleton)"),true);
+  await db.exec(await load('202611270005_membership_usdt_only.sql'));
+  assert.equal(await value(db,'wavekb_schema_version()'),'202611270005');
+
+  await actor(db,null,'service_role');
+  await assert.rejects(prepare(ids.other,vip,'eeeeeeee-1111-4111-8111-eeeeeeeeeee1'),/membership_billing_unavailable/);
+  await assert.rejects(prepare(ids.buyer,svip,ids.request2),/membership_billing_unavailable/);
+  await assert.rejects(prepare(ids.owner,svip,partialRequest),/membership_billing_unavailable/);
+  await assert.rejects(register(ids.buyer,unbound.id,'cs_fresh'),/membership_billing_unavailable/);
+  await assert.rejects(prepare(ids.other,vip,ids.request),/request_conflict/);
+  await assert.rejects(prepare(ids.buyer,vip,ids.request,{...quote(vip),amount_minor:5400}),/request_conflict/);
+  await assert.rejects(register(ids.buyer,bound.id,'cs_different'),/order_payment_route_invalid/);
+  const recovered=await prepare(ids.buyer,vip,ids.request);
+  assert.equal(recovered.provider_session_id,'cs_registered');
+  assert.equal(recovered.checkout_url,url);
+  assert.deepEqual(await register(ids.buyer,bound.id,'cs_registered'),recovered);
+
+  await actor(db,ids.buyer);
+  await assert.rejects(prepare(ids.buyer,vip,ids.request),/permission denied/);
+  const history=await value(db,'get_my_membership_commerce($1)',[ids.buyer]);
+  assert.deepEqual(history.orders.map(row=>row.id).sort(),[bound.id,unbound.id].sort());
+  await db.exec('reset role');
+  assert.deepEqual((await db.query('select * from public.membership_orders order by id')).rows,held);
+  const routes=(await db.query("select id,revision from membership_wallet_routes where id in ('tron-usdt','bsc-usdt') order by id")).rows;
+  await actor(db,null,'service_role');
+  for(const [index, route] of routes.entries()) {
+    const row=index===0?svip:vip;
+    const wallet=await value(db,'prepare_membership_wallet_order($1,$2,$3,$4,$5::jsonb)',[
+      index===0?ids.buyer:ids.other,row.id,route.id,`eeeeeeee-1111-4111-8111-eeeeeeeeeee${index+2}`,JSON.stringify({...quote(row),route_revision:route.revision}),
+    ]);
+    assert.equal(wallet.route_id,route.id);
+    assert.equal(wallet.amount_minor,row.amount_minor);
+    assert.equal(wallet.status,'pending');
+    assert.ok(BigInt(wallet.amount_units)>BigInt(wallet.base_amount_units));
+  }
+  const tron=routes.find(route=>route.id==='tron-usdt');
+  await assert.rejects(value(db,'prepare_membership_wallet_order($1,$2,$3,$4,$5::jsonb)',[
+    ids.buyer,vip.id,tron.id,'eeeeeeee-1111-4111-8111-eeeeeeeeeee4',JSON.stringify({...quote(vip),route_revision:tron.revision}),
+  ]),/membership_pending_order_exists/);
+  await assert.rejects(value(db,'prepare_membership_wallet_order($1,$2,$3,$4,$5::jsonb)',[
+    ids.owner,svip.id,tron.id,'eeeeeeee-1111-4111-8111-eeeeeeeeeee6',JSON.stringify({...quote(svip),route_revision:tron.revision}),
+  ]),/membership_pending_order_exists/);
+  await value(db,'apply_verified_membership_payment_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())',[
+    'evt_legacy_paid','checkout.session.completed',bound.id,ids.buyer,'cs_registered','pi_legacy_paid',5200,'USD','paid',false,
+  ]);
+  await actor(db,ids.buyer);
+  assert.equal((await value(db,'get_my_membership_commerce($1)',[ids.buyer])).orders.find(row=>row.id===bound.id).status,'paid');
+  await actor(db,null,'service_role');
+  await value(db,'apply_verified_membership_refund_event($1,$2,$3,$4,$5,$6,$7,$8,$9)',[
+    'evt_legacy_refund',bound.id,ids.buyer,'pi_legacy_paid','re_legacy',5200,'USD','succeeded',false,
+  ]);
+  await actor(db,ids.buyer);
+  assert.equal((await value(db,'get_my_membership_commerce($1)',[ids.buyer])).orders.find(row=>row.id===bound.id).status,'refunded');
+}));

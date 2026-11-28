@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import type { MentorCatalogItem } from "@wavekb/domain";
-import { AcademyBrand } from "./academy-brand";
-import { AcademyPageShell } from "./academy-page-shell";
-import { MentorAcademyCatalog, MentorSettlementRail } from "./mentor-academy-catalog";
-import { MobileNavigation } from "./mobile-navigation";
-import { SiteNavigation } from "./site-navigation";
+import { AcademyCatalogShell } from "./academy-catalog-shell";
+import { AcademyStoryFrame } from "./academy-story-frame";
+import { MentorAcademyCatalog } from "./mentor-academy-catalog";
 
 const mentor: MentorCatalogItem = {
   mentor_id: "33333333-3333-4333-8333-333333333333",
@@ -23,15 +21,7 @@ const meta = {
   title: "Academy/Mentor catalog",
   component: MentorAcademyCatalog,
   parameters: { layout: "fullscreen", nextjs: { navigation: { pathname: "/mentors" } } },
-  decorators: [(Story) => <>
-    <aside className="academy-site-rail"><AcademyBrand /><SiteNavigation /></aside>
-    <header className="academy-mobile-header"><AcademyBrand compact /><MobileNavigation /></header>
-    <main className="academy-site-content">
-      <AcademyPageShell title="导师" description="选择导师，查看课程与一对一服务方案。" footerRail={<MentorSettlementRail />}>
-        <Story />
-      </AcademyPageShell>
-    </main>
-  </>],
+  decorators: [(Story) => <AcademyStoryFrame><AcademyCatalogShell section="mentors"><Story /></AcademyCatalogShell></AcademyStoryFrame>],
   args: {
     hideHeading: true,
     plans: [{ key: "vip", mentor_discount_bps: 1000 }, { key: "svip", mentor_discount_bps: 2000 }],

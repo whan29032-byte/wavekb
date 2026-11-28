@@ -22,6 +22,19 @@ async function buy() {
 }
 function show(initial = walletPreviewMine(true)) { return render(<MembershipWallet actorId={membershipPreviewActor} initial={initial} initialPlans={membershipPreviewCatalog(true).plans} />); }
 describe("MembershipWallet authentic owner checkout and proof recovery", () => {
+  it("preselects the requested published tier without accepting transfer conditions", () => {
+    render(<MembershipWallet actorId={membershipPreviewActor} initial={walletPreviewMine(true)} initialPlans={membershipPreviewCatalog(true).plans} initialPlanKey="svip" />);
+    expect((screen.getByRole("radio", { name: /SVIP 会员方案插图/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole("button", { name: "生成钱包付款订单" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/升级到 SVIP 时，不按 VIP 剩余时长抵扣/)).toBeDefined();
+    expect(screen.getByText("我的钱包付款订单").closest("#membership-orders")).not.toBeNull();
+  });
+  it("reads actual SVIP as SVIP", () => {
+    const mine = walletPreviewMine(true);
+    show({ ...mine, effective: { ...mine.effective, has_vip: true, membership_tier: "svip" } });
+    expect(screen.getByText("有效 SVIP 会员")).toBeDefined();
+  });
   it("consumes annual VIP and SVIP preview quotes without a monthly option", () => {
     show();
     const choices = within(screen.getByRole("group", { name: "选择年度会员方案" })).getAllByRole("radio");

@@ -98,13 +98,13 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 812, height: 375 }
 }
 
 const commerceStories = [
-  { id: "membership-publicplans--published-payment-closed", heading: "会员方案", expected: "付款尚未开放。已发布的方案可供了解，不能在此完成购买。" },
-  { id: "membership-publicplans--service-unavailable", heading: "会员方案", expected: "未核实方案或价格时，不会提供购买入口。" },
+  { id: "membership-publicplans--published-payment-closed", heading: "订阅", expected: "钱包付款尚未开放。已发布的方案可供查看。" },
+  { id: "membership-publicplans--service-unavailable", heading: "订阅", expected: "会员购买服务尚未部署，暂不可使用。" },
   { id: "membership-purchases--payment-closed", heading: "会员购买与订单", expected: "付款尚未开放，可先查看方案和既有订单。" },
   { id: "membership-purchases--test-purchase-preview", heading: "会员购买与订单", expected: "测试模式：不授予正式权益" },
   { id: "membership-purchases--unknown-receipt", heading: "会员购买与订单", expected: "结果仍不确定，原请求已保留。" },
   { id: "membership-purchases--payment-failed", heading: "会员购买与订单", expected: "支付失败，未授权权益" },
-  { id: "membership-admincommerce--payment-closed", heading: "会员购买配置", expected: "公开价格与允许付款是独立设置。" },
+  { id: "membership-admincommerce--payment-closed", heading: "会员购买配置", expected: "不开放新的 Stripe 会员购买。" },
   { id: "membership-admincommerce--unknown-save-receipt", heading: "会员购买配置", expected: "保存结果尚未确认，已保留原请求。" },
 ];
 
@@ -118,7 +118,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(`/iframe.html?id=${story.id}&viewMode=story`);
       await expect(page.getByRole("heading", { level: 1, name: story.heading })).toBeVisible();
       await expect(page.getByText(story.expected, { exact: false }).first()).toBeVisible();
-      await expect(page.getByText(/虚拟组件预览/)).toBeVisible();
+      if (!story.id.startsWith("membership-publicplans")) await expect(page.getByText(/虚拟组件预览/)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       for (const button of await page.getByRole("button").all()) expect(await button.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
       for (const label of await page.locator("form label[for]").all()) { const target = await label.getAttribute("for"); await expect(page.locator(`[id="${target}"]`)).toHaveCount(1); }
@@ -126,8 +126,8 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(page.getByRole("heading", { name: "免费账户", exact: true })).toHaveCount(0);
         await expect(page.getByRole("region", { name: "免费账户可用服务" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: "注册免费账户" })).toHaveCount(0);
-        await expect(page.getByRole("link", { name: "登录后前往个人中心" })).toHaveAttribute("href", "/login?next=%2Fmember%2Fprofile");
-        await expect(page.getByRole("link", { name: "前往核对并购买" })).toHaveCount(0);
+        await expect(page.getByRole("link", { name: "我的订单" })).toHaveAttribute("href", "/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
+        await expect(page.getByRole("link", { name: /^立即订阅/ })).toHaveCount(0);
       }
       if (story.id.startsWith("membership-purchases")) {
         await expect(page.getByRole("link", { name: "继续阅读公开知识库" })).toHaveAttribute("href", "/knowledge");
@@ -135,14 +135,20 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(page.getByText("有效 VIP 会员", { exact: true })).toHaveCount(0);
       }
       if (story.id === "membership-purchases--unknown-receipt") {
-        await expect(page.getByRole("button", { name: "测试购买月度" })).toBeDisabled();
+        const annual = page.getByRole("button", { name: "测试购买年度" });
+        await expect(page.getByRole("button", { name: "测试购买月度" })).toHaveCount(0);
+        await expect(annual).toHaveCount(2);
+        for (const button of await annual.all()) await expect(button).toBeDisabled();
         await expect(page.getByRole("button", { name: "核对并继续原请求" })).toBeEnabled();
         await expect(page.getByText(/不要重新购买或重复付款/)).toBeVisible();
       }
       if (story.id === "membership-purchases--payment-closed") await expect(page.getByRole("button", { name: /购买月度|购买年度/ })).toHaveCount(0);
       if (story.id === "membership-admincommerce--unknown-save-receipt") {
-        await expect(page.getByRole("button", { name: "保存月度价格" })).toBeDisabled();
-        await expect(page.getByRole("button", { name: "保存数值权益" })).toBeDisabled();
+        for (const name of ["VIP 会员购买配置", "SVIP 会员购买配置"]) {
+          const plan = page.getByRole("region", { name, exact: true });
+          await expect(plan.getByRole("button", { name: "保存年度价格" })).toBeDisabled();
+          await expect(plan.getByRole("button", { name: "保存数值权益" })).toBeDisabled();
+        }
         await expect(page.getByRole("button", { name: "核对并重试原配置请求" })).toBeEnabled();
       }
       if (colorScheme === "light" && ["membership-publicplans--published-payment-closed", "membership-purchases--unknown-receipt", "membership-admincommerce--payment-closed"].includes(story.id)) await page.screenshot({ path: testInfo.outputPath(`${story.id}-390px.png`), fullPage: true });
@@ -153,8 +159,9 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`membership commerce price/reason keyboard errors at 390px ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 }); await page.emulateMedia({ colorScheme });
     await page.goto("/iframe.html?id=membership-admincommerce--payment-closed&viewMode=story");
-    const form = page.locator("form").filter({ has: page.getByRole("button", { name: "保存月度价格" }) });
-    const price = form.getByLabel("价格（USD）"); const reason = form.getByLabel("变更原因"); const button = form.getByRole("button", { name: "保存月度价格" });
+    const plan = page.getByRole("region", { name: "VIP 会员购买配置", exact: true });
+    const form = plan.locator("form").filter({ has: page.getByRole("button", { name: "保存年度价格" }) });
+    const price = form.getByLabel("价格（USD）"); const reason = form.getByLabel("变更原因"); const button = form.getByRole("button", { name: "保存年度价格" });
     await expect(price).toHaveValue("52.00"); await expect(price).toHaveAttribute("step", "0.01");
     await reason.fill("键盘价格回归"); await price.fill("52.001"); await button.focus(); await page.keyboard.press("Enter");
     await expect(price).toBeFocused(); expect(await price.evaluate((element: HTMLInputElement) => element.validity.stepMismatch)).toBe(true);
@@ -167,7 +174,8 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`membership commerce numeric entitlement browser limits at 390px ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 }); await page.emulateMedia({ colorScheme });
     await page.goto("/iframe.html?id=membership-admincommerce--payment-closed&viewMode=story");
-    const form = page.locator("form").filter({ has: page.getByRole("button", { name: "保存数值权益" }) });
+    const plan = page.getByRole("region", { name: "VIP 会员购买配置", exact: true });
+    const form = plan.locator("form").filter({ has: page.getByRole("button", { name: "保存数值权益" }) });
     const quota = form.getByLabel("每日平台 AI 次数"); const discount = form.getByLabel("导师价格优惠（%）"); const button = form.getByRole("button", { name: "保存数值权益" });
     await expect(quota).toHaveValue("50"); await expect(discount).toHaveValue("10.00"); await expect(discount).toHaveAttribute("max", "99");
     await form.getByLabel("变更原因").fill("数值权益回归核对"); await discount.fill("100"); await button.focus(); await page.keyboard.press("Enter");

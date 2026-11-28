@@ -1,14 +1,14 @@
 import { expect, test } from "@playwright/test";
 
 const states = [
-  { id: "membership-wallet--annual-checkout", expected: "选择方案与付款网络" },
+  { id: "membership-wallet--annual-checkout", expected: "选择年度会员方案" },
   { id: "membership-wallet--unconfigured", expected: "钱包收款尚未配置或未开放" },
   { id: "membership-wallet--pending", expected: "等待付款" },
   { id: "membership-wallet--checking", expected: "正在核验转账" },
   { id: "membership-wallet--waiting-confirmation", expected: "等待链上确认" },
   { id: "membership-wallet--review", expected: "需要人工核对" },
   { id: "membership-wallet--paid", expected: "付款已确认" },
-  { id: "membership-wallet--multiple-networks", expected: "选择方案与付款网络" },
+  { id: "membership-wallet--multiple-networks", expected: "支付网络" },
   { id: "membership-wallet--unknown-receipt", expected: "原请求已保留" },
   { id: "membership-walletadmin--missing-addresses", expected: "收款地址尚未配置" },
   { id: "membership-walletadmin--unknown-save-receipt", expected: "保存结果尚未确认" },

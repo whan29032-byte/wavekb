@@ -24,9 +24,12 @@ export default async function MentorDetailPage({ params, searchParams }: { param
   const mentor = await getMentorDetail(id);
   if (!mentor) notFound();
   const actor = await getCurrentUser();
-  const [accessList, paymentMethods] = await Promise.all([
+  const [accessList, payment] = await Promise.all([
     actor ? listMyMentorAccess() : Promise.resolve([]),
-    actor ? listMentorPaymentMethods(id).catch(() => []) : Promise.resolve([]),
+    actor ? listMentorPaymentMethods(id).then(
+      (methods) => ({ methods, error: undefined }),
+      () => ({ methods: [], error: "暂时无法核实导师的收款方式，请稍后重试。" }),
+    ) : Promise.resolve({ methods: [], error: undefined }),
   ]);
   const access = accessList.find((item) => item.mentor_id === id && ["active", "completion_requested", "disputed"].includes(item.status));
   const offers = mentor.offers.filter((offer) => offer.active !== false && offer.currency === "USDT");
@@ -58,7 +61,7 @@ export default async function MentorDetailPage({ params, searchParams }: { param
           </Card>
         ) : (
           <>
-            {!actor && offers.length ? (
+            {(!actor || !payment.methods.length) && offers.length ? (
               <section aria-labelledby="mentor-public-offers" className="grid gap-3">
                 <h2 id="mentor-public-offers" className="text-xl font-semibold">辅导方案</h2>
                 <ul className="grid gap-3 sm:grid-cols-2">
@@ -74,7 +77,9 @@ export default async function MentorDetailPage({ params, searchParams }: { param
                 </ul>
               </section>
             ) : null}
-            <MentorCheckout actorId={actor?.id ?? null} mentorName={mentor.display_name} offers={offers} paymentMethods={paymentMethods} returnPath={`/mentors/${id}`} initialOfferId={requestedOfferId} />
+            {payment.error ? <p role="alert" className="text-sm text-academy-muted">{payment.error}</p> : null}
+            <MentorCheckout actorId={actor?.id ?? null} mentorName={mentor.display_name} offers={offers}
+              paymentMethods={payment.methods} paymentMethodsError={payment.error} returnPath={`/mentors/${id}`} initialOfferId={requestedOfferId} />
           </>
         )}
       </div>

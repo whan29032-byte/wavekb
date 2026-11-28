@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
-import { formatMentorPrice, MENTOR_USDT_NETWORKS, type MentorCatalogItem } from "@wavekb/domain";
+import { formatMentorPrice, type MentorCatalogItem } from "@wavekb/domain";
 import type { CommercePlan, EffectiveMembershipEntitlements } from "@/lib/membership/commerce-types";
 import { MentorAvatar } from "./mentor-avatar";
+import { AcademyNetworkBadges } from "./academy-payment-rail";
 
 type CatalogDiscountPlan = Pick<CommercePlan, "key" | "mentor_discount_bps">;
 
@@ -20,13 +21,7 @@ export function MentorSettlementRail() {
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-academy-muted">
       <p>导师服务直接结算，到账后由导师确认</p>
-      <ul aria-label="导师收款网络" className="flex flex-wrap gap-2">
-        {MENTOR_USDT_NETWORKS.map((network) => (
-          <li key={network} className="rounded-control border border-academy-border bg-academy-surface px-3 py-2 font-medium text-academy-text">
-            USDT {network}
-          </li>
-        ))}
-      </ul>
+      <AcademyNetworkBadges label="导师收款网络" />
     </div>
   );
 }
@@ -48,7 +43,7 @@ export function MentorAcademyCatalog({ catalog, plans = [], effective, hideHeadi
               .reduce<number | null>((price, offer) => price === null ? offer.price_cents : Math.min(price, offer.price_cents), null);
             return (
               <li key={mentor.mentor_id} className="min-w-0">
-                <article className="grid h-full grid-rows-[auto_1fr_auto] gap-4 rounded-xl border border-academy-border bg-academy-surface p-5 text-academy-text transition-colors focus-within:border-academy-accent hover:border-academy-accent motion-reduce:transition-none">
+                <article className="academy-mentor-card grid h-full grid-rows-[auto_1fr_auto] gap-4 rounded-panel border border-academy-border bg-academy-surface p-5 text-academy-text transition-colors focus-within:border-academy-accent hover:border-academy-accent motion-reduce:transition-none">
                   <header className="grid justify-items-start gap-2">
                     {mentor.verification_label ? <span className="rounded-full border border-academy-border px-3 py-0.5 text-xs font-medium">{mentor.verification_label}</span> : null}
                     <h3 className="break-words text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{mentor.display_name}</h3>
@@ -61,7 +56,7 @@ export function MentorAcademyCatalog({ catalog, plans = [], effective, hideHeadi
                   <div className="grid gap-2">
                     {startingOffer !== null ? (
                       <>
-                        <p className="text-xl font-semibold tabular-nums">{formatMentorPrice(startingOffer)} 起</p>
+                        <p className="text-2xl font-semibold tabular-nums">{formatMentorPrice(startingOffer)} 起</p>
                         {discount ? <p className="text-sm text-academy-muted">{discount}，以结算报价为准</p> : null}
                       </>
                     ) : <p className="text-sm text-academy-muted">暂未上架 USDT 方案</p>}

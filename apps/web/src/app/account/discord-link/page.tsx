@@ -34,11 +34,11 @@ const statusCopy: Record<string, { title: string; description: string }> = {
   },
   conflict: {
     title: "该 Discord 已绑定其他账号",
-    description: "为保护账号安全，同一个 Discord 账号不能同时绑定多个 WaveKB 账号。",
+    description: "为保护账号安全，同一个 Discord 账号不能同时绑定多个学园都市账号。",
   },
   restricted: {
     title: "当前账号无法绑定",
-    description: "此 WaveKB 账号目前处于受限状态，绑定没有发生。",
+    description: "此学园都市账号目前处于受限状态，绑定没有发生。",
   },
   invalid: {
     title: "绑定链接无效",

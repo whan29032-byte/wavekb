@@ -17,6 +17,11 @@ const vipAnnualButton = () => screen.getAllByRole("button", { name: "测试购�
 async function buy() { await act(async () => { fireEvent.click(vipAnnualButton()); }); }
 
 describe("MembershipCommerce", () => {
+  it("reads actual SVIP as SVIP in the legacy order summary", () => {
+    const mine = membershipPreviewMine();
+    render(<MembershipCommerce actorId={membershipPreviewActor} initial={{ ...mine, effective: { ...mine.effective, has_vip: true, membership_tier: "svip" } }} readOnly />);
+    expect(screen.getByText("有效 SVIP 会员")).toBeDefined();
+  });
   it("keeps legacy Stripe fully read-only on the real membership page even when its old gate is open", async () => {
     const mine=membershipPreviewMine(true); mine.orders=[membershipPreviewOrder()]; render(<MembershipCommerce actorId={membershipPreviewActor} initial={mine} readOnly />);
     expect(screen.queryAllByRole("button",{name:"测试购买年度"})).toHaveLength(0); expect(screen.queryByRole("button",{name:"核对并继续此订单"})).toBeNull();

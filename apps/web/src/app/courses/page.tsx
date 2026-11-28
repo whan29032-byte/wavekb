@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button, Card } from "@wavekb/ui";
-import { AcademyPageShell } from "@/components/academy-page-shell";
+import { AcademyCatalogShell } from "@/components/academy-catalog-shell";
 import { CourseCatalog } from "@/components/course-catalog";
+import { getCurrentUser } from "@/lib/auth/dal";
 import { listMentorCatalog } from "@/lib/mentor/server-repository";
 
 export const metadata: Metadata = {
@@ -36,19 +37,14 @@ function CourseCatalogContent({ catalog, failed }: { catalog: Awaited<ReturnType
 }
 
 export default async function CoursesPage() {
-  const result = await listMentorCatalog().then(
-    (catalog) => ({ catalog, failed: false }),
-    () => ({ catalog: [], failed: true }),
-  );
+  const [result, user] = await Promise.all([
+    listMentorCatalog().then((catalog) => ({ catalog, failed: false }), () => ({ catalog: [], failed: true })),
+    getCurrentUser(),
+  ]);
   const { catalog, failed } = result;
   return (
-    <AcademyPageShell
-      eyebrow="ACADEMY COURSES"
-      title="课程"
-      description="课程封面、内容、价格和上架状态均来自导师当前发布的真实方案。"
-      footerRail={<p>进入导师详情页查看报价和收款方式，付款后提交凭证供导师确认。</p>}
-    >
+    <AcademyCatalogShell section="courses" signedIn={Boolean(user)}>
       <CourseCatalogContent catalog={catalog} failed={failed} />
-    </AcademyPageShell>
+    </AcademyCatalogShell>
   );
 }

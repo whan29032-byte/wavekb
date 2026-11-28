@@ -368,7 +368,7 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
   display: flex;
   min-height: 4rem;
   align-items: center;
-  gap: .75rem;
+  gap: .5rem;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--background) 92%, transparent);
   padding: .4rem 1rem;
@@ -478,10 +478,11 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
 .academy-page-shell__landscape {
   position: absolute;
   z-index: -2;
-  inset: 0;
+  inset: 0 0 auto;
+  height: min(100%, 100dvh);
   background-color: var(--academy-canvas);
-  background-image: linear-gradient(90deg, rgb(3 23 42 / 92%) 0%, rgb(3 23 42 / 58%) 44%, rgb(3 23 42 / 12%) 76%), url("/images/academy/academy-city-landscape.png");
-  background-position: center;
+  background-image: linear-gradient(180deg, transparent 76%, var(--academy-canvas)), linear-gradient(90deg, rgb(3 23 42 / 57%) 0%, rgb(3 23 42 / 20%) 48%, transparent 78%), url("/images/academy/academy-city-landscape.png");
+  background-position: right center;
   background-size: cover;
 }
 
@@ -497,7 +498,7 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
 
 .academy-page-shell__header {
   display: flex;
-  max-width: 52rem;
+  max-width: 86rem;
   flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
@@ -507,9 +508,9 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
 }
 
 .academy-page-shell__heading { display: grid; gap: .65rem; }
-.academy-page-shell__heading h1 { font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 720; line-height: 1.1; letter-spacing: -.035em; }
+.academy-page-shell__heading h1 { font-size: clamp(2rem, 5vw, 2.75rem); font-weight: 720; line-height: 1.1; letter-spacing: -.035em; }
 .academy-page-shell__eyebrow { color: var(--academy-accent); font-size: .72rem; font-weight: 760; letter-spacing: .13em; text-transform: uppercase; }
-.academy-page-shell__description { max-width: 64ch; color: var(--academy-muted); line-height: 1.75; }
+.academy-page-shell__description { display: grid; max-width: 64ch; color: var(--academy-muted); line-height: 1.65; }
 .academy-page-shell__actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .academy-page-shell__content { min-width: 0; }
 
@@ -529,6 +530,42 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
 
 .academy-page-shell__footer { margin-top: auto; }
 
+.academy-section-link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: .45rem;
+  color: var(--academy-accent);
+  font-weight: 600;
+}
+
+.academy-section-link:hover { text-decoration: underline; text-underline-offset: .25em; }
+.academy-section-link:focus-visible { outline: 2px solid var(--academy-accent); outline-offset: .25rem; }
+
+.academy-plan-grid { display: grid; max-width: 42.25rem; gap: .75rem; }
+.academy-plan-choice { min-width: 0; cursor: pointer; }
+.academy-plan-choice:has(:disabled) { cursor: not-allowed; opacity: .7; }
+
+.academy-plan-card {
+  position: relative;
+  display: grid;
+  min-height: 26rem;
+  overflow: hidden;
+  border: 1px solid var(--academy-muted);
+  border-radius: var(--radius-panel);
+  background: var(--academy-surface);
+  color: var(--academy-text);
+  box-shadow: var(--shadow-card);
+}
+
+.academy-plan-card--svip { border: 2px solid var(--academy-accent); box-shadow: var(--shadow-card); }
+.academy-plan-card:has(:checked) { box-shadow: 0 0 0 2px var(--academy-accent); }
+.academy-plan-choice:focus-within .academy-plan-card { outline: 2px solid var(--academy-accent); outline-offset: .25rem; }
+.academy-plan-card__shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(3 23 42 / 70%), rgb(3 23 42 / 17%) 36%, transparent 62%, rgb(3 23 42 / 93%) 83%, var(--academy-canvas)); }
+.academy-plan-card__body { position: relative; display: grid; align-content: space-between; gap: 4rem; padding: 1.25rem; }
+.academy-plan-card__action { background: linear-gradient(180deg, white, var(--academy-text)); }
+.academy-plan-card__action:hover { background: white; }
+
 .academy-tool-card > a {
   display: grid;
   min-height: 11rem;
@@ -538,6 +575,7 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
 }
 
 .academy-course-catalog {
+  position: relative;
   display: grid;
   max-width: 48rem;
   gap: 1rem;
@@ -626,6 +664,7 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
 
 @media (min-width: 640px) {
   .academy-page-shell__main { padding: 3rem 2rem; }
+  .academy-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .academy-course-panel__content { padding: 2rem; }
 }
 
@@ -648,15 +687,32 @@ a, button, input, textarea { -webkit-tap-highlight-color: transparent; }
   .academy-mobile-header { display: none; }
   .academy-site-content, .academy-site-footer { margin-left: 18rem; }
   .academy-page-shell { min-height: 100dvh; }
-  .academy-page-shell__main { padding: 3rem clamp(2rem, 4vw, 4.5rem); }
+  .academy-page-shell__main { padding: 2.25rem clamp(2rem, 4vw, 4.5rem); }
+  .academy-page-shell__main { gap: 1.5rem; }
+  .academy-page-shell__footer { font-size: 1rem; }
+  .academy-plan-card { min-height: 28rem; }
+  .academy-plan-card__action { min-height: 3rem; font-size: 1.125rem; }
+  .academy-mentor-card { min-height: 27rem; }
+  .academy-course-switcher { position: absolute; top: -3.75rem; right: 0; }
   .academy-course-panel { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
   .academy-course-panel__cover, .academy-course-panel__image { min-height: 23rem; }
+}
+
+@media (min-width: 1730px) {
+  .academy-site-rail { width: 22rem; padding-left: 6.5rem; }
+  .academy-site-rail .academy-brand img { width: 14rem; }
+  .academy-site-navigation { gap: .25rem; }
+  .academy-site-navigation__link { font-size: 1.05rem; }
+  .academy-site-content, .academy-site-footer { margin-left: 22rem; }
+  .academy-page-shell__main { padding-inline: 3.875rem; }
+  .academy-course-catalog { max-width: 59.25rem; }
+  .academy-course-panel__cover, .academy-course-panel__image { min-height: 27rem; }
 }
 
 @media (max-width: 639px) {
   .academy-brand--compact img { width: 8.25rem; }
   .academy-page-shell__landscape {
-    background-image: linear-gradient(rgb(3 23 42 / 80%), rgb(3 23 42 / 90%)), url("/images/academy/academy-city-landscape.png");
+    background-image: linear-gradient(rgb(3 23 42 / 70%), var(--academy-canvas)), url("/images/academy/academy-city-landscape.png");
     background-position: 64% center;
   }
   .academy-course-switcher { justify-content: space-between; }

@@ -40,6 +40,12 @@ describe("membership commerce admin forms", () => {
     fireEvent.change(screen.getByLabelText("付款模式"), { target: { value: "live" } }); submit("保存付款设置");
     expect(save).toHaveBeenCalledWith({ billingEnabled: false, paymentMode: "live", revision: 3, reason: "已确认配置调整" });
   });
+  it("identifies the old Stripe flag as historical rather than a new purchase switch", () => {
+    render(<MembershipCommerceSettingsForm settings={{ billing_enabled: true, payment_mode: "test", revision: 3 }} pending={false} save={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "历史 Stripe 设置" })).toBeDefined();
+    expect(screen.getByRole("checkbox", { name: "旧版 Stripe 付款标记（不开放新购买）" })).toBeDefined();
+    expect(screen.getByText(/新会员购买仅使用独立的钱包付款配置/)).toBeDefined();
+  });
 });
 
 describe("AdminMembershipCommerce", () => {

@@ -30,7 +30,7 @@ function friendlyError(error: unknown): string {
   return "暂时无法确认付款声明结果，请查询原订单后再操作。";
 }
 
-type CheckoutProps = { actorId: string | null; mentorName: string; offers: MentorOffer[]; paymentMethods: MentorPaymentMethod[]; returnPath: string; initialOfferId?: string };
+type CheckoutProps = { actorId: string | null; mentorName: string; offers: MentorOffer[]; paymentMethods: MentorPaymentMethod[]; paymentMethodsError?: string; returnPath: string; initialOfferId?: string };
 type PaymentAttempt = { ownerId: string; mentorId: string; startedAt: string; orderId?: string; requestId?: string; offerId?: string; paymentMethodId?: string; buyerNote?: string; expectedQuote?: MentorOfferQuote; recipientRetired?: boolean; transferPinRaw?: string };
 type TransferPin = { id: string; ownerId: string; mentorId: string; offerId: string; paymentMethodId: string; expectedQuote: MentorOfferQuote };
 type StoredTransfer = { raw: string; pin: TransferPin | null };
@@ -84,7 +84,7 @@ export function MentorCheckout(props: CheckoutProps) {
   return <MentorCheckoutForm key={`${props.actorId}:${props.returnPath}:${props.initialOfferId || ""}`} {...props} />;
 }
 
-function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, returnPath, initialOfferId }: CheckoutProps) {
+function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, paymentMethodsError, returnPath, initialOfferId }: CheckoutProps) {
   const router = useRouter();
   const activeOffers = useMemo(() => offers.filter((offer) => offer.active !== false && offer.currency === "USDT"), [offers]);
   const availableMethods = useMemo(() => paymentMethods.filter(isActiveMentorUsdtMethod), [paymentMethods]);
@@ -415,6 +415,7 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
     <MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} />
   </div>;
   if (pendingClaims.length || claims.pendingOrders.length || claims.error || uncertain) return <div className="grid gap-4"><MentorOfferComparison offers={activeOffers} selectedOfferId={chosenOfferId} onSelect={setOfferId} blockedReason={claims.error ? "付款状态暂时无法核实，请先重新查询。" : uncertain ? "上次付款请求的结果尚未核实，请先核对原请求。" : "你已有待核对付款，请继续处理原订单。"} />{uncertain ? <section className="grid gap-3 rounded-xl border bg-surface p-5"><p role="alert" className="text-sm text-destructive">{error}</p>{attempt?.requestId && attempt.offerId && attempt.paymentMethodId ? <><p className="text-sm text-muted-foreground">付款声明采用同一请求编号核对；网络恢复后重试不会创建重复订单或要求再次转账。</p><Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={status === "submitting" || Boolean(claims.error)} onClick={() => void submitAttempt(attempt)}>{status === "submitting" ? "正在核对原请求" : "核对并重试原付款声明"}</Button></> : <p className="text-sm text-muted-foreground">如有原订单，请在下方补交声明；没有记录的旧提交请联系导师核实，不要再次转账。</p>}</section> : null}<MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} /></div>;
+  if (paymentMethodsError) return <MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} />;
   if (transferProblem || (transfer && !pin) || pinUnavailable || pinQuoteChanged) return <section className="grid gap-3 rounded-xl border bg-surface p-5">
     <p role="alert" className="text-sm text-destructive">
       {transferProblem || error || (pinQuoteChanged ? "上次查看的金额或方案条款已变更。若已转账，请联系导师核对，勿重复转账。"

@@ -73,7 +73,7 @@ export function getKnowledgeBookCatalog(data: KnowledgeData = knowledgeData()): 
     topics: book.topics,
     verifiedUnitCount: null,
     readingViewCount: book.pdf_pages,
-    sourceArtifactLabel: book.source_kind === "original_pdf" ? `第${book.edition}版原书 PDF` : "WaveKB 蒸馏 PDF",
+    sourceArtifactLabel: book.source_kind === "original_pdf" ? `第${book.edition}版原书 PDF` : "学园都市蒸馏 PDF",
   }));
 
   const priority = { core: 0, supplement: 1, extension: 2 };

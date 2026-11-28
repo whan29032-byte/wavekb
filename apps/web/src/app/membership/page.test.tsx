@@ -8,27 +8,18 @@ vi.mock("@/lib/auth/dal", () => ({ requireActiveMember: mocks.actor }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: mocks.rpc }) }));
 vi.mock("@/lib/member/server-repository", () => ({ getMyProfile: mocks.profile }));
 vi.mock("@/components/membership-commerce", () => ({ MembershipCommerce: (props: unknown) => { mocks.commerce(props); return <div>购买组件</div>; } }));
-vi.mock("@/components/membership-wallet", () => ({ MembershipWallet: (props: unknown) => { mocks.wallet(props); return <div>钱包支付组件</div>; } }));
+vi.mock("@/components/membership-wallet", () => ({ MembershipWallet: (props: unknown) => { mocks.wallet(props); return <div id="membership-orders">钱包支付组件</div>; } }));
 vi.mock("@/components/membership-center", () => ({ MembershipCenter: () => <div>授权记录组件</div> }));
 beforeEach(() => { vi.resetAllMocks(); mocks.actor.mockResolvedValue({ id: "owner" }); mocks.profile.mockResolvedValue(null); mocks.mentors.mockResolvedValue([]); mocks.rpc.mockResolvedValue({ data: null, error: new Error("schema cache") }); });
 afterEach(cleanup);
 
-it("places real mentor links after the subscription payment controls and before history", async () => {
+it("keeps the member subscription limited to checkout and history, without a mentor directory read", async () => {
   mocks.mentors.mockResolvedValue([{ mentor_id: "actual", display_name: "实际导师", specialties: [], offers: [] }]);
   render(await Page());
-  const mentor = screen.getByRole("link", { name: /实际导师/ });
-  expect(mentor.getAttribute("href")).toBe("/mentors/actual");
-  expect(screen.getByText("钱包支付组件").compareDocumentPosition(mentor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(mentor.compareDocumentPosition(screen.getByText("购买组件")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-});
-
-it("keeps wallet and membership history usable when reading mentors fails", async () => {
-  mocks.mentors.mockRejectedValue(new Error("private upstream error"));
-  render(await Page());
+  expect(screen.queryByRole("heading", { name: "导师目录" })).toBeNull();
+  expect(mocks.mentors).not.toHaveBeenCalled();
   expect(screen.getByText("钱包支付组件")).toBeDefined();
   expect(screen.getByText("授权记录组件")).toBeDefined();
-  expect(screen.getByText(/暂时无法读取导师目录/)).toBeDefined();
-  expect(screen.queryByText(/private upstream error/)).toBeNull();
 });
 
 it("keeps the VIP route private and returns only to the current owner's verified center", async () => {
@@ -40,14 +31,30 @@ it("keeps the VIP route private and returns only to the current owner's verified
   expect(mocks.wallet).toHaveBeenCalledWith(expect.objectContaining({actorId:"owner",initial:null}));
 });
 
-it("uses the Academy subscription shell and discloses that upgrades are not prorated", async () => {
+it("uses the Academy subscription shell and places the legacy history after checkout", async () => {
   mocks.profile.mockResolvedValue(null);
   render(await Page());
   expect(screen.getByRole("heading", { level: 1, name: "订阅" })).toBeDefined();
-  expect(screen.getByText(/升级到 SVIP 时，不按 VIP 剩余时长抵扣/)).toBeDefined();
   expect(screen.getByText("钱包支付组件").closest(".academy-page-shell")).not.toBeNull();
   expect(screen.getByText("钱包支付组件").compareDocumentPosition(screen.getByText("购买组件")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByText("购买组件").compareDocumentPosition(screen.getByText("授权记录组件")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("preserves a valid tier through authentication and links to real order history", async () => {
+  render(await Page({ searchParams: Promise.resolve({ plan: "svip" }) }));
+  expect(mocks.actor).toHaveBeenCalledWith("/membership?plan=svip#membership-checkout");
+  expect(mocks.wallet).toHaveBeenCalledWith(expect.objectContaining({ initialPlanKey: "svip" }));
+  const target = screen.getByRole("link", { name: "我的订单" }).getAttribute("href")!;
+  expect(document.querySelector(target)?.textContent).toContain("钱包支付组件");
+});
+
+it("ignores unrecognized and duplicate plan requests", async () => {
+  for (const plan of ["other", ["vip", "svip"]]) {
+    render(await Page({ searchParams: Promise.resolve({ plan }) }));
+    expect(mocks.actor).toHaveBeenLastCalledWith("/membership");
+    expect(mocks.wallet).not.toHaveBeenLastCalledWith(expect.objectContaining({ initialPlanKey: plan }));
+    cleanup();
+  }
 });
 
 it.each(["unavailable", "foreign"])("uses the private profile fallback if identity is %s", async (condition) => {
