@@ -56,15 +56,22 @@ function PendingOrderRecovery({ order, refresh, onResolved }: { order: BuyerPend
   async function recover(cancel: boolean) {
     if (lock.current || cancel && !unpaid) return;
     lock.current = true; setPending(true); setError("");
+    const attemptKey = `wavekb:mentor-payment-attempt:${order.buyer_id}:${order.mentor_id}`;
+    let savedCancellationAttempt: string | null = null;
+    if (cancel && !onResolved) {
+      try {
+        const stored = localStorage.getItem(attemptKey);
+        const marker = JSON.parse(stored ?? "null");
+        if (marker?.orderId === order.id && marker.ownerId === order.buyer_id && marker.mentorId === order.mentor_id) savedCancellationAttempt = stored;
+      } catch { /* Cancellation can proceed without local confirmation. */ }
+    }
     try {
       const client = createClient();
       if (cancel) await cancelUnsubmittedMentorOrder(client, order.id, true);
       else await resumeManualMentorPayment(client, order.id, note);
-      if (cancel) {
-        const key = `wavekb:mentor-payment-attempt:${order.buyer_id}:${order.mentor_id}`;
+      if (savedCancellationAttempt !== null) {
         try {
-          const marker = JSON.parse(localStorage.getItem(key) || "null");
-          if (marker?.orderId === order.id) localStorage.removeItem(key);
+          if (localStorage.getItem(attemptKey) === savedCancellationAttempt) localStorage.removeItem(attemptKey);
         } catch { /* A failed local cleanup never reverses the confirmed cancellation. */ }
       }
       onResolved?.(order.id);

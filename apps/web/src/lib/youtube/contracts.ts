@@ -87,7 +87,7 @@ export function youtubeErrorMessage(code: string) {
     youtube_unavailable: "YouTube 服务暂时不可用，请稍后刷新状态或重试。",
     youtube_disconnect_confirmation_required: "解绑前需要确认移除该连接生成的帖子，手工帖子不会被删除。",
     youtube_revocation_pending: "站内已解除，Google 授权撤销处理中；可在 Google 安全页检查。当前不会继续同步或重新绑定。",
-    youtube_manual_revocation_required: "站内同步已停止。Google 授权的自动撤销期限已结束，请在 Google 安全页手动移除 WaveKB 的授权。",
+    youtube_manual_revocation_required: "站内同步已停止。Google 授权的自动撤销期限已结束，请在 Google 安全页手动移除学园都市的授权。",
     youtube_quota_exceeded: "YouTube 配额暂时不足，请稍后刷新同步状态。",
     quota_exceeded: "YouTube 配额暂时不足，后台已安排退避重试；已有连接不会因临时限流被解除。",
     provider_unavailable: "YouTube 网络或服务暂时不可用，后台会退避重试；不会把临时网络错误当作视频删除或授权撤销。",

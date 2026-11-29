@@ -5,7 +5,7 @@ const shortcuts = [
   { label: "知识库", href: "/knowledge" },
   { label: "社区", href: "/community/idea_sharing" },
   { label: "工具", href: "/tools" },
-  { label: "订阅", href: "/membership/plans" },
+  { label: "订阅", href: "/courses" },
   { label: "我的会员", href: "/membership" },
 ] as const;
 

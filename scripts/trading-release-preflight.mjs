@@ -11,7 +11,9 @@ const MIGRATIONS = [
   "202611270004_public_strategy_publish.sql",
   "202611270005_strategy_marker_comments.sql",
 ];
-const SCHEMA_VERSION = MIGRATIONS.at(-1).split("_", 1)[0];
+// The exact trading subset still has its own review gate. Runtime compares
+// the whole deployment marker, including the later Academy transaction.
+const SCHEMA_VERSION = "202611290007";
 const PROVIDERS = ["binance", "okx", "bybit", "bitget", "exness"];
 const FLAG_BY_PROVIDER = {
   binance: "TRADING_PROVIDER_BINANCE_ENABLED",

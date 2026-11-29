@@ -37,6 +37,7 @@ describe("Discord account link page", () => {
     render(await DiscordLinkPage({ searchParams: Promise.resolve({}) }));
 
     const button = await screen.findByRole("button", { name: "确认绑定 Discord" });
+    expect(screen.getByRole("heading", { name: "绑定学园都市与 Discord" })).toBeDefined();
     const form = button.closest("form");
     expect(auth.requireActiveMember).toHaveBeenCalledWith("/account/discord-link");
     expect(screen.getByText(/UID 583104/)).toBeDefined();

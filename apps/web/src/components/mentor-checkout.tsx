@@ -1,26 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle, Copy, LockKey, WarningCircle } from "@phosphor-icons/react";
-import { formatMentorPrice, type MentorOffer, type MentorPaymentMethod } from "@wavekb/domain";
+import { formatMentorPrice, isActiveMentorUsdtMethod, type MentorOffer, type MentorPaymentMethod } from "@wavekb/domain";
 import { Button, Field, FieldMessage, Input, Label } from "@wavekb/ui";
 import { createClient } from "@/lib/supabase/client";
 import { getMyMentorOfferQuote, isDefiniteMentorCheckoutFailure, submitManualMentorPayment, type MentorOfferQuote, type MembershipMentorQuote } from "@/lib/mentor/client-repository";
+import { isPurchasableMentorOffer } from "@/lib/mentor/offer-eligibility";
 import { MentorPaymentSummary, useBuyerMentorClaims } from "@/components/mentor-payment-status";
 
-function paymentConfigurationIssue(method: MentorPaymentMethod | null) {
-  if (!method || method.active === false || !method.account_value.trim()) return true;
-  // An explicit platform UID is not a chain destination. Retain legacy network
-  // text for transparency, but never use or copy it as the payment route.
-  if (method.kind === "binance") return !/^\d+$/.test(method.account_value.trim());
-  // An identifier/address in the network field creates two possible destinations.
-  // Flag the original configuration; never move or infer a destination from it.
-  if (/[A-Za-z0-9]{24,}/.test(method.network)) return true;
-  if (method.kind !== "crypto") return false;
-  return !method.network.trim() || /^(USDT|USDC|BTC|ETH)$/i.test(method.network.trim()) || /^\d+$/.test(method.account_value.trim());
-}
+const retiredRecipientMessage = "导师的收款地址已变更或停用。若已转账，请联系导师核对原转账，勿重复转账。";
+const changedPinMessage = "付款核对标记已经变化，请刷新后核对。若已转账，请联系导师核对原转账，勿重复转账。";
 
 function friendlyError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? "");
@@ -28,7 +20,7 @@ function friendlyError(error: unknown): string {
   if (/offer_unavailable|mentor_unavailable/i.test(message)) return "这项辅导方案目前不可购买，请返回导师页刷新。";
   if (/offer_changed/i.test(message)) return "方案已更新，请联系导师核对已转账金额，勿重复转账。";
   if (/mentor_discount_free_checkout_unsupported/i.test(message)) return "当前优惠会产生零金额，暂不支持免费结算，请联系平台核实方案。";
-  if (/payment_method_unavailable/i.test(message)) return "该收款方式已经停用，请刷新后选择其他方式。";
+  if (/payment_method_unavailable/i.test(message)) return retiredRecipientMessage;
   if (/checkout_pending_exists/i.test(message)) return "已有待处理订单，请继续核对原订单，不需要重新转账。";
   if (/account_ineligible/i.test(message)) return "请完成邮箱验证和站内 UID 激活后再提交。";
   if (/mentor_access_active/i.test(message)) return "你已拥有有效辅导权益，请在“我的辅导”继续现有会话。";
@@ -39,8 +31,44 @@ function friendlyError(error: unknown): string {
   return "暂时无法确认付款声明结果，请查询原订单后再操作。";
 }
 
-type CheckoutProps = { actorId: string | null; mentorName: string; offers: MentorOffer[]; paymentMethods: MentorPaymentMethod[]; returnPath: string };
-type PaymentAttempt = { ownerId: string; mentorId: string; startedAt: string; orderId?: string; requestId?: string; offerId?: string; paymentMethodId?: string; buyerNote?: string; expectedQuote?: MentorOfferQuote };
+type CheckoutProps = { actorId: string | null; mentorName: string; offers: MentorOffer[]; paymentMethods: MentorPaymentMethod[]; paymentMethodsError?: string; returnPath: string; initialOfferId?: string; courseId?: string };
+type PaymentAttempt = { ownerId: string; mentorId: string; courseId?: string; startedAt: string; orderId?: string; requestId?: string; offerId?: string; paymentMethodId?: string; buyerNote?: string; expectedQuote?: MentorOfferQuote; recipientRetired?: boolean; transferPinRaw?: string };
+type TransferPin = { id: string; ownerId: string; mentorId: string; courseId?: string; offerId: string; paymentMethodId: string; expectedQuote: MentorOfferQuote };
+type StoredTransfer = { raw: string; pin: TransferPin | null };
+
+function samePaymentAttempt(current: PaymentAttempt | null, expected?: PaymentAttempt) {
+  if (!current || !expected || current.ownerId !== expected.ownerId || current.mentorId !== expected.mentorId || current.courseId !== expected.courseId) return false;
+  if (expected.requestId) return current.requestId === expected.requestId;
+  return !current.requestId && Boolean(expected.orderId) && current.orderId === expected.orderId && current.startedAt === expected.startedAt;
+}
+
+function storedPaymentAttemptMatches(stored: string | null, expected?: PaymentAttempt) {
+  return Boolean(stored && expected && samePaymentAttempt(JSON.parse(stored) as PaymentAttempt | null, expected));
+}
+
+function expectedQuote(quote: MentorOfferQuote): MentorOfferQuote {
+  return { price_cents: quote.price_cents, currency: quote.currency, duration_days: quote.duration_days, weekly_questions: quote.weekly_questions };
+}
+
+function readTransferPin(raw: string, ownerId: string | null, mentorId: string): TransferPin | null {
+  try {
+    const value = JSON.parse(raw) as Partial<TransferPin> | null;
+    const quote = value?.expectedQuote;
+    if (!value || typeof value.id !== "string" || !value.id || value.ownerId !== ownerId || value.mentorId !== mentorId || !value.offerId || typeof value.offerId !== "string"
+      || !value.paymentMethodId || typeof value.paymentMethodId !== "string" || !quote || quote.currency !== "USDT"
+      || !Number.isSafeInteger(quote.price_cents) || quote.price_cents <= 0
+      || !Number.isInteger(quote.duration_days) || quote.duration_days < 1 || quote.duration_days > 366
+      || !Number.isInteger(quote.weekly_questions) || quote.weekly_questions < 1 || quote.weekly_questions > 100) return null;
+    return value as TransferPin;
+  } catch {
+    return null;
+  }
+}
+
+function transferPinMatches(key: string, raw: string) {
+  try { return localStorage.getItem(key) === raw; }
+  catch { return false; }
+}
 
 // Browsing current offers must not depend on an earlier payment being resolved.
 // This view deliberately contains no payment destination, quote or write action.
@@ -54,36 +82,60 @@ export function MentorOfferComparison({ offers, selectedOfferId, onSelect, block
 }
 
 export function MentorCheckout(props: CheckoutProps) {
-  return <MentorCheckoutForm key={`${props.actorId}:${props.returnPath}`} {...props} />;
+  return <MentorCheckoutForm key={`${props.actorId}:${props.returnPath}:${props.initialOfferId || ""}:${props.courseId || ""}`} {...props} />;
 }
 
-function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, returnPath }: CheckoutProps) {
+function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, paymentMethodsError, returnPath, initialOfferId, courseId }: CheckoutProps) {
   const router = useRouter();
-  const activeOffers = useMemo(() => offers.filter((offer) => offer.active !== false), [offers]);
-  const [offerId, setOfferId] = useState(activeOffers[0]?.id || "");
-  const [methodId, setMethodId] = useState(paymentMethods.find((method) => method.active !== false)?.id || "");
+  const activeOffers = useMemo(() => offers.filter(isPurchasableMentorOffer), [offers]);
+  const availableMethods = useMemo(() => paymentMethods.filter(isActiveMentorUsdtMethod), [paymentMethods]);
+  const [chosenOfferId, setOfferId] = useState(activeOffers.find((offer) => offer.id === initialOfferId)?.id ?? activeOffers[0]?.id ?? "");
+  const [chosenMethodId, setMethodId] = useState(availableMethods[0]?.id || "");
   const [buyerNote, setBuyerNote] = useState("");
   const [status, setStatus] = useState<"idle" | "submitting" | "submitted">("idle");
   const [error, setError] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
-  const selectedMethod = paymentMethods.find((method) => method.id === methodId) ?? null;
-  const selectedOffer = activeOffers.find((offer) => offer.id === offerId);
   const mentorId = returnPath.split("/").filter(Boolean).at(-1) || "";
   const claims = useBuyerMentorClaims(actorId, mentorId);
   const refreshClaims = claims.refresh;
   const attemptKey = `wavekb:mentor-payment-attempt:${actorId}:${mentorId}`;
+  const transferKey = `wavekb:mentor-transfer-pin:${actorId}:${mentorId}`;
   const [attempt, setAttempt] = useState<PaymentAttempt | null>(null);
+  const [transfer, setTransfer] = useState<StoredTransfer | null | undefined>(undefined);
+  const [transferProblem, setTransferProblem] = useState("");
   const [localChecked, setLocalChecked] = useState(false);
   const submissionLock = useRef(false);
   const submittedAfterRevision = useRef<number | null>(null);
   const [uncertain, setUncertain] = useState(false);
-  const configurationIssue = paymentConfigurationIssue(selectedMethod);
   const pendingClaims = claims.claims.filter((claim) => claim.status === "submitted");
   const [quoteResult, setQuoteResult] = useState<{ offerId: string; quote?: MembershipMentorQuote; error?: string } | null>(null);
   const [identityBlocked, setIdentityBlocked] = useState(false);
   const [quoteRevision, setQuoteRevision] = useState(0);
+  const pin = transfer?.pin;
+  const offerId = pin?.offerId ?? chosenOfferId;
+  const methodId = pin?.paymentMethodId ?? chosenMethodId;
+  const selectedMethod = availableMethods.find((method) => method.id === methodId) ?? null;
+  const selectedOffer = activeOffers.find((offer) => offer.id === offerId);
   const quote = !identityBlocked && quoteResult?.offerId === offerId ? quoteResult.quote : undefined;
   const quoteError = quoteResult?.offerId === offerId ? quoteResult.error : undefined;
+  const pinUnavailable = pin && (!selectedMethod || !selectedOffer || pin.courseId !== courseId);
+  const pinQuoteChanged = pin && quote && JSON.stringify(expectedQuote(pin.expectedQuote)) !== JSON.stringify(expectedQuote(quote));
+  const verifiedTransfer = pin && quote && !pinUnavailable && !pinQuoteChanged && !transferProblem ? pin : null;
+
+  const clearKnownTransfer = useCallback((raw: string | undefined) => {
+    if (raw && localStorage.getItem(transferKey) === raw) {
+      localStorage.removeItem(transferKey);
+      setTransfer((current) => current?.raw === raw ? null : current);
+    }
+  }, [transferKey]);
+
+  const clearOwnedAttempt = useCallback((expected?: PaymentAttempt | null, releaseTransfer = false) => {
+    if (!expected || !storedPaymentAttemptMatches(localStorage.getItem(attemptKey), expected)) return false;
+    if (releaseTransfer) clearKnownTransfer(expected.transferPinRaw);
+    localStorage.removeItem(attemptKey);
+    setAttempt((current) => samePaymentAttempt(current, expected) ? null : current);
+    return true;
+  }, [attemptKey, clearKnownTransfer]);
 
   useEffect(() => {
     if (!actorId || !offerId) return;
@@ -108,6 +160,24 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
   }, [actorId]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const raw = localStorage.getItem(transferKey);
+        const restored = raw === null ? null : readTransferPin(raw, actorId, mentorId);
+        setTransfer(raw === null ? null : { raw, pin: restored });
+      } catch {
+        setTransferProblem("无法读取付款核对标记，请联系导师核实原转账，勿重复付款。");
+        setTransfer(null);
+      }
+    }, 0);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === transferKey || event.key === null) setTransferProblem(changedPinMessage);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => { window.clearTimeout(timer); window.removeEventListener("storage", onStorage); };
+  }, [actorId, mentorId, transferKey]);
+
+  useEffect(() => {
     const restoreCheckpoint = () => {
       try {
         const stored = localStorage.getItem(attemptKey);
@@ -117,7 +187,7 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
           if (value.requestId && (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.requestId) || typeof value.offerId !== "string" || typeof value.paymentMethodId !== "string" || typeof value.buyerNote !== "string" || !value.expectedQuote)) throw new Error("invalid payment request");
           setAttempt(value);
           setUncertain(true);
-          setError("已恢复上次待核实的付款提交；请先查询状态，不要重复转账或提交。");
+          setError(value.recipientRetired ? retiredRecipientMessage : "已恢复上次待核实的付款提交；请先查询状态，不要重复转账或提交。");
         }
       } catch {
         setUncertain(true);
@@ -139,13 +209,11 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
     if (!attempt?.orderId || claims.loading || claims.error || !claims.claims.some((claim) => claim.order_id === attempt.orderId)) return;
     const timer = window.setTimeout(() => {
       try {
-        localStorage.removeItem(attemptKey);
-        setAttempt(null);
-        setUncertain(false);
+        if (clearOwnedAttempt(attempt, true)) setUncertain(false);
       } catch { /* Keep the checkpoint if local cleanup cannot be confirmed. */ }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [attempt, attemptKey, claims.loading, claims.error, claims.claims]);
+  }, [attempt, claims.loading, claims.error, claims.claims, clearOwnedAttempt]);
 
   useEffect(() => {
     if (status !== "submitted" || submittedAfterRevision.current === null || claims.loading || claims.error || claims.revision <= submittedAfterRevision.current || pendingClaims.length || claims.pendingOrders.length) return;
@@ -161,11 +229,43 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
     previousPending.current = pendingClaims.map((claim) => claim.id);
   }, [claims.claims, claims.loading, claims.error, router, pendingClaims]);
 
+  function revealTransfer() {
+    if (!actorId || !mentorId || !selectedOffer || !selectedMethod || !quote || transfer !== null || transferProblem) return;
+    try {
+      if (localStorage.getItem(transferKey) !== null || localStorage.getItem(attemptKey) !== null) {
+        setTransferProblem(changedPinMessage);
+        return;
+      }
+      const opened: TransferPin = { id: crypto.randomUUID(), ownerId: actorId, mentorId, courseId, offerId, paymentMethodId: selectedMethod.id, expectedQuote: expectedQuote(quote) };
+      const raw = JSON.stringify(opened);
+      localStorage.setItem(transferKey, raw);
+      if (localStorage.getItem(transferKey) !== raw) {
+        setTransferProblem(changedPinMessage);
+        return;
+      }
+      setTransfer({ raw, pin: opened });
+      setError("");
+    } catch {
+      setError("无法保存付款核对标记。请恢复浏览器存储后，再查看导师收款地址。");
+    }
+  }
+
   async function copyAccount() {
-    if (!selectedMethod || configurationIssue || !quote) return;
+    if (!selectedMethod || !verifiedTransfer || !transfer) return;
     try {
       const auth = await createClient().auth.getUser();
       if (auth.error || auth.data.user?.id !== actorId) { setIdentityBlocked(true); throw new Error("authentication_required"); }
+    } catch {
+      setCopyStatus("无法核实登录状态，请重新登录后查看收款信息。");
+      return;
+    }
+    try {
+      if (!transferPinMatches(transferKey, transfer.raw) || localStorage.getItem(attemptKey) !== null) throw new Error(changedPinMessage);
+    } catch {
+      setTransferProblem(changedPinMessage);
+      return;
+    }
+    try {
       await navigator.clipboard.writeText(selectedMethod.account_value);
       setCopyStatus("收款信息已复制。");
     } catch {
@@ -180,10 +280,15 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
     setError("");
     let requestStarted = false;
     let existingCheckpoint = false;
+    let checkpoint: PaymentAttempt | undefined;
     try {
       const client = createClient();
       const auth = await client.auth.getUser();
       if (!auth.data.user || auth.data.user.id !== actorId) throw new Error("authentication_required");
+      if (!retry && (!verifiedTransfer || !transfer || !transferPinMatches(transferKey, transfer.raw))) {
+        setTransferProblem(changedPinMessage);
+        throw new Error(changedPinMessage);
+      }
       const stored = localStorage.getItem(attemptKey);
       if (stored && !retry) {
         existingCheckpoint = true;
@@ -191,27 +296,63 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
         if (existing.ownerId === actorId && existing.mentorId === mentorId) setAttempt(existing);
         throw new Error("已有待核实的付款提交，可能来自另一标签页。请先核对原订单。");
       }
-      if (retry && (!stored || JSON.parse(stored).requestId !== retry.requestId)) throw new Error("付款核对标记已经变化，请刷新后核对原订单。");
-      if (!retry && !selectedOffer) throw new Error("offer_unavailable");
-      if (!retry && !quote) throw new Error("offer_quote_unavailable");
-      const checkpoint: PaymentAttempt = retry ?? { ownerId: actorId, mentorId, startedAt: new Date().toISOString(), requestId: crypto.randomUUID(), offerId, paymentMethodId: methodId, buyerNote, expectedQuote: { price_cents: quote!.price_cents, currency: quote!.currency, duration_days: quote!.duration_days, weekly_questions: quote!.weekly_questions } };
+      if (retry && !storedPaymentAttemptMatches(stored, retry)) throw new Error("付款核对标记已经变化，请刷新后核对原订单。");
+      if (retry) checkpoint = retry;
+      else if (verifiedTransfer && transfer) {
+        checkpoint = { ownerId: actorId, mentorId, courseId: verifiedTransfer.courseId, buyerNote, startedAt: new Date().toISOString(), requestId: crypto.randomUUID(),
+          offerId: verifiedTransfer.offerId, paymentMethodId: verifiedTransfer.paymentMethodId,
+          expectedQuote: verifiedTransfer.expectedQuote, transferPinRaw: transfer.raw };
+      } else throw new Error(changedPinMessage);
       try { localStorage.setItem(attemptKey, JSON.stringify(checkpoint)); } catch { throw new Error("无法保存付款核对标记，尚未发起订单请求。请修复浏览器存储后再核对。"); }
       setAttempt(checkpoint);
       requestStarted = true;
-      const receipt = await submitManualMentorPayment(client, { offerId: checkpoint.offerId!, paymentMethodId: checkpoint.paymentMethodId!, buyerNote: checkpoint.buyerNote!, requestId: checkpoint.requestId!, expectedQuote: checkpoint.expectedQuote! });
-      setAttempt({ ...checkpoint, orderId: receipt.orderId });
-      submittedAfterRevision.current = claims.revision;
-      setUncertain(false);
-      setStatus("submitted");
-      try { localStorage.removeItem(attemptKey); setAttempt(null); } catch { /* A known claim is still protected by the server read. */ }
+      const receipt = await submitManualMentorPayment(client, { offerId: checkpoint.offerId!, paymentMethodId: checkpoint.paymentMethodId!, buyerNote: checkpoint.buyerNote!, requestId: checkpoint.requestId!, expectedQuote: checkpoint.expectedQuote!,
+        course: checkpoint.courseId ? { id: checkpoint.courseId, mentorId: checkpoint.mentorId } : undefined });
+      const confirmedAttempt = { ...checkpoint, orderId: receipt.orderId };
+      try {
+        if (clearOwnedAttempt(confirmedAttempt, true)) {
+          submittedAfterRevision.current = claims.revision;
+          setUncertain(false);
+          setStatus("submitted");
+        } else {
+          setTransferProblem(changedPinMessage);
+          setStatus("idle");
+        }
+      } catch {
+        // Keep the owner and its receipt available for authoritative claim recovery.
+        setAttempt((current) => samePaymentAttempt(current, confirmedAttempt) ? confirmedAttempt : current);
+        setStatus("idle");
+      }
       await claims.refresh();
     } catch (submitError) {
+      if (requestStarted && checkpoint && submitError instanceof Error && submitError.message === "payment_method_unavailable") {
+        const retired = { ...checkpoint, recipientRetired: true };
+        try {
+          if (!storedPaymentAttemptMatches(localStorage.getItem(attemptKey), checkpoint)) {
+            setTransferProblem(changedPinMessage);
+            setStatus("idle");
+            await claims.refresh();
+            return;
+          }
+          localStorage.setItem(attemptKey, JSON.stringify(retired));
+        } catch { /* Keep the active tab blocked if storage is unavailable. */ }
+        setAttempt((current) => samePaymentAttempt(current, retired) ? retired : current);
+        setError(retiredRecipientMessage);
+        setUncertain(true);
+        setStatus("idle");
+        await claims.refresh();
+        return;
+      }
       const unknown = existingCheckpoint || Boolean(retry) && !requestStarted || requestStarted && !isDefiniteMentorCheckoutFailure(submitError);
       setError(`${friendlyError(submitError)}${unknown ? " 请核对原请求，不要重复转账；重试只核对同一次付款。" : " 尚未创建新的付款声明，可核对后重新提交。"}`);
       setUncertain(unknown);
       if (!unknown) {
-        try { localStorage.removeItem(attemptKey); } catch { /* No server write occurred; the marker can be retried after storage recovers. */ }
-        setAttempt(null);
+        try {
+          if (!clearOwnedAttempt(checkpoint) && requestStarted) setTransferProblem(changedPinMessage);
+        } catch { /* The owned marker can be rechecked after storage recovers. */ }
+      }
+      if (submitError instanceof Error && submitError.message === "academy_course_offer_unavailable") {
+        setTransferProblem("该导师已不可选，请返回课程重新选择。若已转账，请联系导师核对原付款，勿重复转账。");
       }
       setStatus("idle");
       await claims.refresh();
@@ -222,34 +363,116 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, retur
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!offerId || !methodId || !quote || configurationIssue || !localChecked || claims.loading || claims.error || pendingClaims.length || claims.pendingOrders.length || uncertain || attempt) return;
+    if (!verifiedTransfer || !localChecked || claims.loading || claims.error || pendingClaims.length || claims.pendingOrders.length || uncertain || attempt) return;
     await submitAttempt();
   }
 
   function orderResolved(orderId: string) {
     if (attempt?.orderId !== orderId) return;
-    try { localStorage.removeItem(attemptKey); setAttempt(null); setUncertain(false); } catch { /* Preserve the checkpoint until cleanup succeeds. */ }
+    try { if (clearOwnedAttempt(attempt, true)) setUncertain(false); } catch { /* Preserve the checkpoint until cleanup succeeds. */ }
   }
 
-  if (!actorId) return <section className="grid gap-4 rounded-xl border bg-surface p-5"><div><h2 className="text-xl font-semibold">登录后查看付款信息</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">登录用于把订单、付款声明和后续辅导权益绑定到同一账户。</p></div><Button asChild className="min-h-11 w-fit"><Link href={`/login?next=${encodeURIComponent(returnPath)}`}>登录账户</Link></Button></section>;
-  if (claims.loading || !localChecked) return <p role="status" className="text-sm text-muted-foreground">正在查询付款声明状态…</p>;
-  if (pendingClaims.length || claims.pendingOrders.length || claims.error || uncertain) return <div className="grid gap-4"><MentorOfferComparison offers={activeOffers} selectedOfferId={offerId} onSelect={setOfferId} blockedReason={claims.error ? "付款状态暂时无法核实，请先重新查询。" : uncertain ? "上次付款请求的结果尚未核实，请先核对原请求。" : "你已有待核对付款，请继续处理原订单。"} />{uncertain ? <section className="grid gap-3 rounded-xl border bg-surface p-5"><p role="alert" className="text-sm text-destructive">{error}</p>{attempt?.requestId && attempt.offerId && attempt.paymentMethodId ? <><p className="text-sm text-muted-foreground">付款声明采用同一请求编号核对；网络恢复后重试不会创建重复订单或要求再次转账。</p><Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={status === "submitting" || Boolean(claims.error)} onClick={() => void submitAttempt(attempt)}>{status === "submitting" ? "正在核对原请求" : "核对并重试原付款声明"}</Button></> : <p className="text-sm text-muted-foreground">如有原订单，请在下方补交声明；没有记录的旧提交请联系导师核实，不要再次转账。</p>}</section> : null}<MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} /></div>;
+  function restartUnpaidAttempt() {
+    if (submissionLock.current || !window.confirm("确认你未转账？已转账请联系导师核对，勿重复转账。")) return;
+    try {
+      const storedAttempt = localStorage.getItem(attemptKey);
+      const matchesAttempt = attempt?.recipientRetired ? storedPaymentAttemptMatches(storedAttempt, attempt) : storedAttempt === null;
+      if (!matchesAttempt || localStorage.getItem(transferKey) !== (transfer?.raw ?? null)) {
+        setTransferProblem(changedPinMessage);
+        return;
+      }
+      if (storedAttempt !== null && !clearOwnedAttempt(attempt)) {
+        setTransferProblem(changedPinMessage);
+        return;
+      }
+      if (transfer) localStorage.removeItem(transferKey);
+      if (attempt?.recipientRetired) {
+        // The server rejected the currently rendered method. Fetch the latest
+        // catalog before an unpaid buyer can reveal another destination.
+        window.location.reload();
+        return;
+      }
+      setTransfer(null);
+      setAttempt(null);
+      setUncertain(false);
+      setError("");
+      setCopyStatus("");
+      if (!selectedMethod) setMethodId(availableMethods[0]?.id ?? "");
+      if (!selectedOffer) setOfferId(activeOffers.find((offer) => offer.id === initialOfferId)?.id ?? activeOffers[0]?.id ?? "");
+    } catch {
+      setError("无法清除付款核对标记，请联系导师核实原付款。");
+    }
+  }
+
+  if (!actorId) {
+    const selectedQuery = new URLSearchParams();
+    if (initialOfferId && activeOffers.some((offer) => offer.id === initialOfferId)) selectedQuery.set("offer", initialOfferId);
+    if (courseId) selectedQuery.set("course", courseId);
+    const loginReturnPath = selectedQuery.size ? `${returnPath}?${selectedQuery}` : returnPath;
+    return <section className="grid gap-4 rounded-xl border bg-surface p-5"><div><h2 className="text-xl font-semibold">登录后查看付款信息</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">登录用于把订单、付款声明和后续辅导权益绑定到同一账户。</p></div><Button asChild className="min-h-11 w-fit"><Link href={`/login?next=${encodeURIComponent(loginReturnPath)}`}>登录账户</Link></Button></section>;
+  }
+  if (claims.loading || !localChecked || transfer === undefined) return <p role="status" className="text-sm text-muted-foreground">正在查询付款声明状态…</p>;
+  if (attempt?.recipientRetired) return <div className="grid gap-4">
+    <section className="grid gap-3 rounded-xl border bg-surface p-5">
+      <p role="alert" className="text-sm text-destructive">{transferProblem || error || retiredRecipientMessage}</p>
+      <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={Boolean(transferProblem || claims.error || pendingClaims.length || claims.pendingOrders.length)}
+        onClick={restartUnpaidAttempt}>确认未转账，重新查看地址</Button>
+    </section>
+    <MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} />
+  </div>;
+  if (pendingClaims.length || claims.pendingOrders.length || claims.error || uncertain) return <div className="grid gap-4"><MentorOfferComparison offers={activeOffers} selectedOfferId={chosenOfferId} onSelect={setOfferId} blockedReason={claims.error ? "付款状态暂时无法核实，请先重新查询。" : uncertain ? "上次付款请求的结果尚未核实，请先核对原请求。" : "你已有待核对付款，请继续处理原订单。"} />{uncertain ? <section className="grid gap-3 rounded-xl border bg-surface p-5"><p role="alert" className="text-sm text-destructive">{error}</p>{attempt?.requestId && attempt.offerId && attempt.paymentMethodId ? <><p className="text-sm text-muted-foreground">付款声明采用同一请求编号核对；网络恢复后重试不会创建重复订单或要求再次转账。</p><Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={status === "submitting" || Boolean(claims.error)} onClick={() => void submitAttempt(attempt)}>{status === "submitting" ? "正在核对原请求" : "核对并重试原付款声明"}</Button></> : <p className="text-sm text-muted-foreground">如有原订单，请在下方补交声明；没有记录的旧提交请联系导师核实，不要再次转账。</p>}</section> : null}<MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} /></div>;
+  if (paymentMethodsError) return <MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} />;
+  if (transferProblem || (transfer && !pin) || pinUnavailable || pinQuoteChanged) return <section className="grid gap-3 rounded-xl border bg-surface p-5">
+    <p role="alert" className="text-sm text-destructive">
+      {transferProblem || error || (pinQuoteChanged ? "上次查看的金额或方案条款已变更。若已转账，请联系导师核对，勿重复转账。"
+        : pinUnavailable && !selectedMethod ? retiredRecipientMessage
+        : "无法核实上次查看的方案或收款信息。若已转账，请联系导师核对，勿重复转账。")}
+    </p>
+    {!transferProblem ? <Button type="button" variant="secondary" className="min-h-11 w-fit"
+      onClick={restartUnpaidAttempt}>确认未转账，重新选择方案或网络</Button> : null}
+  </section>;
   if (!activeOffers.length) return <section className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">这位导师暂未开放可购买方案。</section>;
-  if (!paymentMethods.length) return <section className="rounded-xl border border-dashed p-6"><h2 className="font-semibold">尚未配置收款方式</h2><p className="mt-1 text-sm text-muted-foreground">导师需要先添加有效收款信息，当前不会创建订单。</p></section>;
+  if (!availableMethods.length) return <section className="rounded-xl border border-dashed p-6"><h2 className="font-semibold">尚未配置 USDT 收款地址</h2><p className="mt-1 text-sm text-muted-foreground">导师开放 TRC20 或 BEP20 收款后即可提交付款声明。</p></section>;
   if (status === "submitted") return <section className="grid gap-4 rounded-xl border border-primary/30 bg-primary/8 p-6"><CheckCircle aria-hidden size={30} weight="duotone" className="text-primary" /><div><h2 className="text-xl font-semibold">付款声明已提交</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">声明不代表已到账。导师核实收款后才发放权益并创建专属会话，确认前请勿重复转账。</p></div><Button asChild variant="secondary" className="min-h-11 w-fit"><Link href="/tutoring">查看我的辅导</Link></Button></section>;
 
   return (
     <form className="grid gap-6 rounded-xl border bg-surface p-5 md:p-6" onSubmit={submit}>
       <header className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><LockKey aria-hidden size={20} weight="duotone" /></span><div><h2 className="text-xl font-semibold">选择辅导方案</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">付款由你直接转给{mentorName}。平台只记录声明，导师确认后才发放权益。</p></div></header>
-      <fieldset className="grid gap-3"><legend className="text-sm font-semibold">服务方案</legend>{activeOffers.map((offer) => <label key={offer.id} className={`grid cursor-pointer gap-2 rounded-xl border p-4 ${offerId === offer.id ? "border-primary ring-2 ring-primary/15" : "hover:border-primary/45"}`}><span className="flex items-start gap-3"><input type="radio" name="mentor-offer" value={offer.id} checked={offerId === offer.id} onChange={() => setOfferId(offer.id)} className="mt-1 accent-primary" /><span className="min-w-0 flex-1"><strong className="block">{offer.name}</strong><span className="mt-1 block text-sm leading-6 text-muted-foreground">{offer.description || `有效期 ${offer.duration_days} 天，每周可提问 ${offer.weekly_questions} 次。`}</span></span><strong className="shrink-0 tabular-nums">原价 {formatMentorPrice(offer.price_cents, offer.currency)}</strong></span><span className="ml-7 text-xs text-muted-foreground">有效期 {offer.duration_days} 天，每周 {offer.weekly_questions} 次</span></label>)}</fieldset>
-      <fieldset className="grid gap-3"><legend className="text-sm font-semibold">导师收款方式</legend>{paymentMethods.filter((method) => method.active !== false).map((method) => <label key={method.id} className={`grid cursor-pointer gap-2 rounded-xl border p-4 ${methodId === method.id ? "border-primary ring-2 ring-primary/15" : "hover:border-primary/45"}`}><span className="flex items-center gap-3"><input type="radio" name="mentor-payment-method" value={method.id} checked={methodId === method.id} onChange={() => { setMethodId(method.id); setCopyStatus(""); }} className="accent-primary" /><strong>{method.label}</strong></span>{methodId === method.id ? <span className="ml-6 grid gap-2"><span className="text-xs text-muted-foreground">{method.kind === "crypto" ? "链上收款地址" : method.kind === "binance" ? "币安 UID" : "收款账号"}</span><span className="break-all rounded-lg bg-muted p-3 font-mono text-sm">{method.account_value}</span><span className="text-xs text-muted-foreground">网络字段（导师原始配置）：{method.network || "未填写"}</span>{method.kind === "binance" ? <span className="text-xs text-muted-foreground">此数字是币安 UID，不是 PayID 或链上地址。请在币安平台内核对收款人及转账方式；网络字段仅展示原始配置，不作为支付路由。</span> : null}{method.account_name ? <span className="text-xs text-muted-foreground">收款人：{method.account_name}</span> : null}{method.instructions ? <span className="text-xs leading-5 text-muted-foreground">{method.instructions}</span> : null}{configurationIssue ? <span role="alert" className="text-sm text-destructive">收款配置需要导师核实：地址或网络不明确。请勿转账，平台不会猜测或修正收款信息。</span> : <Button type="button" variant="secondary" size="small" className="min-h-11 w-fit" disabled={!quote} onClick={copyAccount}><Copy aria-hidden size={16} />复制收款信息</Button>}{copyStatus ? <span role="status" className="text-xs text-muted-foreground">{copyStatus}</span> : null}</span> : null}</label>)}</fieldset>
+      <fieldset className="grid gap-3" disabled={Boolean(pin) || status === "submitting"}><legend className="text-sm font-semibold">服务方案</legend>{activeOffers.map((offer) => <label key={offer.id} className={`grid cursor-pointer gap-2 rounded-xl border p-4 ${offerId === offer.id ? "border-primary ring-2 ring-primary/15" : "hover:border-primary/45"}`}><span className="flex items-start gap-3"><input type="radio" name="mentor-offer" value={offer.id} checked={offerId === offer.id} onChange={() => { if (offer.id !== offerId) setQuoteResult(null); setOfferId(offer.id); }} className="mt-1 accent-primary" /><span className="min-w-0 flex-1"><strong className="block">{offer.name}</strong><span className="mt-1 block text-sm leading-6 text-muted-foreground">{offer.description || `有效期 ${offer.duration_days} 天，每周可提问 ${offer.weekly_questions} 次。`}</span></span><strong className="shrink-0 tabular-nums">原价 {formatMentorPrice(offer.price_cents, offer.currency)}</strong></span><span className="ml-7 text-xs text-muted-foreground">有效期 {offer.duration_days} 天，每周 {offer.weekly_questions} 次</span></label>)}</fieldset>
+      <fieldset className="grid gap-3">
+        <legend className="text-sm font-semibold">导师 USDT 收款网络</legend>
+        <div className="flex flex-wrap gap-3">
+          {availableMethods.map((method) => (
+            <label key={method.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border px-4 py-2 text-sm hover:border-primary focus-within:ring-2 focus-within:ring-ring has-[:checked]:border-primary">
+              <input type="radio" name="mentor-payment-method" value={method.id} checked={methodId === method.id}
+                disabled={Boolean(pin) || status === "submitting"}
+                onChange={() => { setMethodId(method.id); setCopyStatus(""); }} className="accent-primary" />
+              <strong>USDT {method.network}</strong>
+            </label>
+          ))}
+        </div>
+        {selectedMethod && verifiedTransfer ? <div className="grid gap-2">
+          <p className="text-sm text-muted-foreground">{selectedMethod.network === "TRC20" ? "TRON" : "BNB Smart Chain"} 收款地址</p>
+          <p className="break-all rounded-lg bg-muted p-3 font-mono text-sm">{selectedMethod.account_value}</p>
+          <p className="text-xs text-muted-foreground">请使用当前浏览器提交付款声明，便于核对本次地址和金额。</p>
+          <Button type="button" variant="secondary" size="small" className="min-h-11 w-fit" onClick={copyAccount}><Copy aria-hidden size={16} />复制收款地址</Button>
+          {copyStatus ? <p role="status" className="text-xs text-muted-foreground">{copyStatus}</p> : null}
+        </div> : null}
+      </fieldset>
       <Field><Label htmlFor="mentor-payment-note">付款备注或转账编号（可选）</Label><Input className="min-h-11" id="mentor-payment-note" value={buyerNote} onChange={(event) => setBuyerNote(event.target.value)} maxLength={1000} placeholder="填写便于导师核对的转账信息" /></Field>
       <section aria-label="服务端付款报价" className="rounded-lg border p-3 text-sm">
-        {quote ? <><p>本次应付：<strong>{formatMentorPrice(quote.price_cents, quote.currency)}</strong></p>{quote.discount_bps > 0 ? <p className="mt-1 text-muted-foreground">原价 {formatMentorPrice(quote.base_price_cents, quote.currency)} · 有效 VIP 优惠 {quote.discount_bps / 100}%（{(10000 - quote.discount_bps) / 1000} 折）</p> : null}<p className="mt-1 text-xs text-muted-foreground">以服务器核实的当前权益报价转账；成功创建订单后金额冻结，不随之后的会员变更重算。</p></> : <p role={quoteError ? "alert" : "status"}>{quoteError || "正在核实服务器报价，请勿按原价先行转账。"}</p>}
+        {quote ? <><p>本次应付：<strong>{formatMentorPrice(quote.price_cents, quote.currency)}</strong></p>{quote.discount_bps > 0 ? <p className="mt-1 text-muted-foreground">原价 {formatMentorPrice(quote.base_price_cents, quote.currency)} · 有效会员优惠 {quote.discount_bps / 100}%（{(10000 - quote.discount_bps) / 1000} 折）</p> : null}<p className="mt-1 text-xs text-muted-foreground">以服务器核实的当前权益报价转账；成功创建订单后金额冻结，不随之后的会员变更重算。</p></> : <p role={quoteError ? "alert" : "status"}>{quoteError || "正在核实服务器报价，请勿按原价先行转账。"}</p>}
       </section>
       <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground"><WarningCircle aria-hidden size={17} className="mt-0.5 shrink-0 text-primary" /><span>请先完成转账，再点击“我已付款”。点击后只会提交待核对声明，不代表平台已经确认到账。</span></div>
       {error ? <FieldMessage role="alert" className="rounded-lg border border-destructive/35 bg-destructive/10 p-3">{error}</FieldMessage> : null}
-      <Button type="submit" size="large" disabled={status === "submitting" || !quote || !offerId || !methodId || configurationIssue}>{status === "submitting" ? "正在提交付款声明" : "我已付款，通知导师"}</Button>
+      {pin ? (
+        <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={status === "submitting"}
+          onClick={restartUnpaidAttempt}>确认未转账，重新选择方案或网络</Button>
+      ) : (
+        <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={!quote || !selectedOffer || !selectedMethod}
+          onClick={revealTransfer}>查看收款地址</Button>
+      )}
+      <Button type="submit" size="large" disabled={status === "submitting" || !verifiedTransfer}>{status === "submitting" ? "正在提交付款声明" : "我已付款，通知导师"}</Button>
     </form>
   );
 }

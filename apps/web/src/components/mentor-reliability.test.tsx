@@ -17,12 +17,13 @@ vi.mock("@/lib/auth/dal", () => ({ requireActiveMember: async () => ({ id: "stud
 vi.mock("@/lib/env", () => ({ publicSupabaseConfig: () => ({ configured: true }) }));
 vi.mock("@/lib/mentor/server-repository", () => ({
   getMyMentorSettings: async () => null,
+  getMentorCatalogDiscountPlans: async () => [{ key: "vip", mentor_discount_bps: 1000 }, { key: "svip", mentor_discount_bps: 2000 }],
   listMyMentorAccess: async () => [],
   listMentorCatalog: async () => [{ mentor_id: "mentor", display_name: "导师", specialties: [], credentials: [], languages: [], offers: [{ ...offer, price_cents: 50000 }, { ...offer, id: "cheapest", price_cents: 10000 }, { ...offer, id: "disabled", price_cents: 100, active: false }] }],
 }));
 
-const offer: MentorOffer = { id: "offer", name: "30 天辅导", description: "", price_cents: 10000, currency: "USDT", duration_days: 30, weekly_questions: 3, active: true };
-const method: MentorPaymentMethod = { id: "method", mentor_id: "mentor", kind: "binance", label: "币安 UID", account_name: "导师", account_value: "123456789", network: "USDT", instructions: "", active: true };
+const offer: MentorOffer = { id: "offer", name: "30 天辅导", description: "", image_url: null, price_cents: 10000, currency: "USDT", duration_days: 30, weekly_questions: 3, active: true };
+const method: MentorPaymentMethod = { id: "method", mentor_id: "mentor", kind: "crypto", label: "USDT TRC20", account_name: "", account_value: "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7", network: "TRC20", instructions: "", active: true };
 const claim = { id: "claim", order_id: "order", buyer_id: "student", mentor_id: "mentor", payment_method_id: "method", status: "submitted", submitted_at: "2026-09-01T00:00:00Z", reviewed_at: null };
 const pendingOrder = { id: "order", buyer_id: "student", mentor_id: "mentor", offer_id: "offer", payment_method_id: "method", payment_provider: "manual", status: "pending", created_at: "2026-09-01T00:00:00Z" };
 const thread: Thread = { thread_id: "thread", mentor_id: "mentor", mentor_name: "导师", mentor_avatar_url: null, student_id: "student", status: "active", weekly_question_limit: 3, questions_used: 0, starts_at: "2026-01-01T00:00:00Z", ends_at: "2099-01-01T00:00:00Z" };
@@ -74,14 +75,225 @@ function checkout(paymentMethod = method) {
   return render(<MentorCheckout actorId="student" mentorName="导师" offers={[offer]} paymentMethods={[paymentMethod]} returnPath="/mentors/mentor" />);
 }
 
+async function readyToPay() {
+  const enabled = await waitFor(() => {
+    const controls = screen.getAllByRole<HTMLButtonElement>("button", { name: /^(查看收款地址|我已付款，通知导师)$/ });
+    const action = controls.find((button) => !button.disabled);
+    expect(action).toBeDefined();
+    return action!;
+  });
+  if (enabled.textContent === "查看收款地址") fireEvent.click(enabled);
+  const submit = await screen.findByRole<HTMLButtonElement>("button", { name: "我已付款，通知导师" });
+  await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
+  return submit;
+}
+
 describe("mentor payment reliability", () => {
+  const attemptKey = "wavekb:mentor-payment-attempt:student:mentor";
+  const transferKey = "wavekb:mentor-transfer-pin:student:mentor";
+
+  function writeOtherTabAttempt() {
+    const prior = JSON.parse(localStorage.getItem(transferKey)!);
+    const pin = JSON.stringify({ ...prior, id: "replacement-pin", paymentMethodId: "replacement-method" });
+    const checkpoint = JSON.stringify({ ...JSON.parse(pin), startedAt: "2026-09-05", buyerNote: "",
+      requestId: "f02956bc-fce9-4da4-a91b-764280d44a33", transferPinRaw: pin });
+    localStorage.setItem(transferKey, pin);
+    localStorage.setItem(attemptKey, checkpoint);
+    return checkpoint;
+  }
+
+  it("preserves the other tab's request if the pin changes while authentication is pending", async () => {
+    checkout();
+    const submit = await readyToPay();
+    const authenticated = { data: { user: { id: "student" } }, error: null };
+    let finishAuth!: (result: typeof authenticated) => void;
+    const getUser = vi.fn().mockImplementationOnce(() => new Promise((resolve) => { finishAuth = resolve; })).mockResolvedValue(authenticated);
+    boundary.client.auth = { getUser };
+    fireEvent.click(submit);
+    expect(getUser).toHaveBeenCalledOnce();
+    const otherTab = writeOtherTabAttempt();
+    await act(async () => { finishAuth(authenticated); });
+    expect(await screen.findByText(/付款核对标记已经变化/)).toBeDefined();
+    expect(localStorage.getItem(attemptKey)).toBe(otherTab);
+    expect(writes).toEqual([]);
+  });
+
+  it.each([
+    { result: "a receipt", response: { data: { order_id: "order", claim_id: "claim" }, error: null } },
+    { result: "a definite rejection", response: { data: null, error: { code: "P0001", message: "offer_changed" } } },
+    { result: "a retired-method rejection", response: { data: null, error: { code: "P0001", message: "payment_method_unavailable" } } },
+  ])("preserves the other tab's request when the earlier submission gets $result", async ({ response }) => {
+    let finishSubmit!: (value: typeof response) => void;
+    const rpc = vi.fn(() => new Promise((resolve) => { finishSubmit = resolve; }));
+    boundary.client.rpc = rpc;
+    checkout();
+    fireEvent.click(await readyToPay());
+    await waitFor(() => expect(rpc).toHaveBeenCalledOnce());
+    expect(localStorage.getItem(attemptKey)).toContain('"paymentMethodId":"method"');
+    const otherTab = writeOtherTabAttempt();
+    await act(async () => { finishSubmit(response); });
+    expect(localStorage.getItem(attemptKey)).toBe(otherTab);
+    expect(rpc).toHaveBeenCalledOnce();
+  });
+
+  it("preserves the other tab's request when an earlier cancellation resolves for the same order", async () => {
+    orders = [pendingOrder];
+    const legacy = { ownerId: "student", mentorId: "mentor", startedAt: "2026-09-05", orderId: "order" };
+    localStorage.setItem(attemptKey, JSON.stringify(legacy));
+    let finishCancellation!: (value: { data: string; error: null }) => void;
+    const rpc = vi.fn(() => new Promise((resolve) => { finishCancellation = resolve; }));
+    boundary.client.rpc = rpc;
+    checkout();
+    const cancel = await screen.findByRole("button", { name: "取消未付款原订单" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "我确认此订单从未转账，需要取消" }));
+    fireEvent.click(cancel);
+    expect(rpc).toHaveBeenCalledOnce();
+    const replacement = JSON.stringify({ ...legacy, requestId: "f02956bc-fce9-4da4-a91b-764280d44a33" });
+    localStorage.setItem(attemptKey, replacement);
+    orders = [];
+    await act(async () => { finishCancellation({ data: "order", error: null }); });
+    expect(localStorage.getItem(attemptKey)).toBe(replacement);
+  });
+
+  it("never exposes or submits a replacement destination after reload before the first declaration", async () => {
+    const view = checkout();
+    const firstAddress = method.account_value;
+    await readyToPay();
+    await screen.findByText(firstAddress);
+    expect(localStorage.getItem("wavekb:mentor-transfer-pin:student:mentor")).toContain('"paymentMethodId":"method"');
+    view.unmount();
+    const replacement = { ...method, id: "replacement", network: "BEP20", label: "USDT BEP20", account_value: "0x1234567890abcdef1234567890abcdef12345678" };
+    checkout(replacement);
+    expect(await screen.findByText(/若已转账，请联系导师核对/)).toBeDefined();
+    expect(screen.queryByText(replacement.account_value)).toBeNull();
+    expect(screen.queryByRole("button", { name: "我已付款，通知导师" })).toBeNull();
+    expect(writes).toEqual([]);
+
+    const restart = screen.getByRole("button", { name: "确认未转账，重新选择方案或网络" });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(restart);
+    expect(screen.queryByText(replacement.account_value)).toBeNull();
+    confirm.mockReturnValue(true);
+    fireEvent.click(restart);
+    expect(screen.queryByText(replacement.account_value)).toBeNull();
+    await readyToPay();
+    expect(screen.getByText(replacement.account_value)).toBeDefined();
+    expect(writes).toEqual([]);
+    confirm.mockRestore();
+  });
+
+  it("restores the exposed offer, network and verified terms even when the new default is different", async () => {
+    const secondOffer = { ...offer, id: "second", name: "其他课程" };
+    const bsc = { ...method, id: "bsc", network: "BEP20", label: "USDT BEP20", account_value: "0x1234567890abcdef1234567890abcdef12345678" };
+    const open = () => render(<MentorCheckout actorId="student" mentorName="导师" offers={[offer, secondOffer]} paymentMethods={[method, bsc]} returnPath="/mentors/mentor" />);
+    const initial = open();
+    await screen.findByRole("radio", { name: /其他课程/ });
+    fireEvent.click(screen.getByRole("radio", { name: /其他课程/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "USDT BEP20" }));
+    expect(screen.queryByText(bsc.account_value)).toBeNull();
+    await readyToPay();
+    expect(screen.getByRole("radio", { name: "USDT TRC20" }).matches(":disabled")).toBe(true);
+    expect(screen.getByRole("radio", { name: /30 天辅导/ }).matches(":disabled")).toBe(true);
+    initial.unmount();
+    const rpc = vi.fn().mockResolvedValue({ data: { order_id: "order", claim_id: "claim" }, error: null });
+    boundary.client.rpc = rpc;
+    open();
+    await screen.findByText(bsc.account_value);
+    expect(screen.queryByText(method.account_value)).toBeNull();
+    fireEvent.click(await readyToPay());
+    await waitFor(() => expect(rpc).toHaveBeenCalledExactlyOnceWith("submit_manual_mentor_payment", expect.objectContaining({
+      p_offer_id: "second", p_payment_method_id: "bsc",
+      p_expected_quote: { price_cents: 10000, currency: "USDT", duration_days: 30, weekly_questions: 3 },
+    })));
+  });
+
+  it("hides a pinned destination if the verified amount changes across reloads", async () => {
+    const initial = checkout();
+    await readyToPay();
+    initial.unmount();
+    quoteBoundary.read.mockResolvedValue({ price_cents: 9000, base_price_cents: 10000, discount_bps: 1000, currency: "USDT", duration_days: 30, weekly_questions: 3 });
+    checkout();
+    expect(await screen.findByText(/上次查看的金额或方案条款已变更/)).toBeDefined();
+    expect(screen.queryByText(method.account_value)).toBeNull();
+    expect(screen.queryByRole("button", { name: "我已付款，通知导师" })).toBeNull();
+    expect(writes).toEqual([]);
+  });
+
+  it("does not expose an address when durable storage cannot commit the transfer pin", async () => {
+    checkout();
+    const reveal = await screen.findByRole("button", { name: "查看收款地址" });
+    await waitFor(() => expect((reveal as HTMLButtonElement).disabled).toBe(false));
+    const store = vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("QuotaExceededError"); });
+    fireEvent.click(reveal);
+    expect(await screen.findByText(/无法保存付款核对标记/)).toBeDefined();
+    expect(screen.queryByText(method.account_value)).toBeNull();
+    expect((screen.getByRole("button", { name: "我已付款，通知导师" }) as HTMLButtonElement).disabled).toBe(true);
+    store.mockRestore();
+    await readyToPay();
+    expect(screen.getByText(method.account_value)).toBeDefined();
+  });
+
+  it("stops a first declaration when its previously displayed pin disappears", async () => {
+    checkout();
+    const submit = await readyToPay();
+    localStorage.removeItem("wavekb:mentor-transfer-pin:student:mentor");
+    fireEvent.click(submit);
+    expect(await screen.findByText(/付款核对标记已经变化/)).toBeDefined();
+    expect(screen.queryByText(method.account_value)).toBeNull();
+    expect(writes).toEqual([]);
+  });
+
+  it("blocks a new destination if the prior transfer record cannot be validated", async () => {
+    localStorage.setItem("wavekb:mentor-transfer-pin:student:mentor", JSON.stringify({ ownerId: "other", offerId: "offer" }));
+    checkout();
+    expect(await screen.findByText(/无法核实上次查看的方案或收款信息/)).toBeDefined();
+    expect(screen.queryByText(method.account_value)).toBeNull();
+    expect(screen.queryByRole("button", { name: "查看收款地址" })).toBeNull();
+    expect(writes).toEqual([]);
+  });
+
+  it("excludes legacy transfers from new checkout", async () => {
+    checkout({ ...method, kind: "binance", label: "币安 UID", account_value: "123456789", network: "USDT" });
+    expect(await screen.findByText("尚未配置 USDT 收款地址")).toBeDefined();
+    expect(screen.queryByText("123456789")).toBeNull();
+    expect(writes).toEqual([]);
+  });
+
+  it("blocks another transfer and tells a buyer to contact the mentor when the address changes after payment", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: "P0001", message: "payment_method_unavailable" } });
+    boundary.client.rpc = rpc;
+    const view = checkout();
+    fireEvent.click(await readyToPay());
+    expect((await screen.findByText(/若已转账，请联系导师核对/)).textContent).toContain("勿重复转账");
+    expect(screen.queryByRole("button", { name: "我已付款，通知导师" })).toBeNull();
+    expect(screen.queryByText("TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7")).toBeNull();
+    view.unmount();
+    checkout({ ...method, id: "replacement", network: "BEP20", label: "USDT BEP20", account_value: "0x1234567890abcdef1234567890abcdef12345678" });
+    expect(await screen.findByText(/若已转账，请联系导师核对/)).toBeDefined();
+    expect(screen.queryByRole("radio", { name: "USDT BEP20" })).toBeNull();
+    expect(rpc).toHaveBeenCalledOnce();
+  });
+
+  it("preserves the selected course in the signed-out login link without a write", () => {
+    render(<MentorCheckout actorId={null} mentorName="导师" offers={[offer]} paymentMethods={[]} returnPath="/mentors/mentor" initialOfferId={offer.id} />);
+    expect(screen.getByRole("link", { name: "登录账户" }).getAttribute("href")).toBe("/login?next=%2Fmentors%2Fmentor%3Foffer%3Doffer");
+    expect(writes).toEqual([]);
+  });
+
+  it("preselects only the requested active offer without submitting or creating an order", async () => {
+    const requested = { ...offer, id: "requested", name: "指定课程" };
+    render(<MentorCheckout actorId="student" mentorName="导师" offers={[offer, requested]} paymentMethods={[method]} returnPath="/mentors/mentor" initialOfferId="requested" />);
+    expect((await screen.findByRole("radio", { name: /指定课程/ }) as HTMLInputElement).checked).toBe(true);
+    expect(writes).toEqual([]);
+  });
+
   it("shows and freezes the authenticated discounted quote, not the offer base amount", async () => {
     quoteBoundary.read.mockResolvedValue({ price_cents: 9000, base_price_cents: 10000, discount_bps: 1000, currency: "USDT", duration_days: 30, weekly_questions: 3 });
     const rpc = vi.fn().mockResolvedValue({ data: { order_id: "order", claim_id: "claim" }, error: null });
     boundary.client.rpc = rpc;
     checkout();
-    expect(await screen.findByText(/有效 VIP 优惠 10%/)).toBeDefined();
-    const button = await screen.findByRole("button", { name: "我已付款，通知导师" });
+    expect(await screen.findByText(/有效会员优惠 10%/)).toBeDefined();
+    const button = await readyToPay();
     await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(button);
     await waitFor(() => expect(rpc).toHaveBeenCalled());
@@ -99,7 +311,7 @@ describe("mentor payment reliability", () => {
     let listener: ((event: string, session: { user: { id: string } } | null) => void) | undefined;
     boundary.client.auth = { getUser: async () => ({ data: { user: { id: authenticatedBuyer } }, error: null }), onAuthStateChange: (callback: typeof listener) => { listener = callback; return { data: { subscription: { unsubscribe: vi.fn() } } }; } };
     checkout();
-    const button = await screen.findByRole("button", { name: "我已付款，通知导师" });
+    const button = await readyToPay();
     await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
     await act(async () => { authenticatedBuyer = "other"; listener?.("SIGNED_IN", { user: { id: "other" } }); });
     expect((button as HTMLButtonElement).disabled).toBe(true); fireEvent.click(button); expect(writes).toEqual([]);
@@ -185,54 +397,35 @@ describe("mentor payment reliability", () => {
     expect(writes).toEqual([]);
   });
 
-  it("identifies a binance method as the unchanged Binance UID regardless of its label", async () => {
-    checkout({ ...method, label: "导师收款方式" });
-    await screen.findByText("币安 UID");
-    expect(screen.getByText(/网络字段.*USDT/)).toBeDefined();
-    expect(screen.getByText("123456789")).toBeDefined();
-    expect(screen.getByText(/不是 PayID/)).toBeDefined();
-  });
-
-  it("does not infer Binance UID from digits when the method kind is unknown", async () => {
-    checkout({ ...method, kind: "other", label: "导师收款方式" });
-    await screen.findByText("收款账号");
-    expect(screen.queryByText("币安 UID")).toBeNull();
-    expect(screen.getByText("123456789")).toBeDefined();
-  });
-
-  it("blocks malformed chain configuration instead of offering a guessed transfer destination", async () => {
-    checkout({ ...method, kind: "crypto", network: "USDT", account_value: "123456789" });
-    await screen.findByText(/收款配置需要导师核实/);
-    expect((screen.getByRole("button", { name: "我已付款，通知导师" }) as HTMLButtonElement).disabled).toBe(true);
+  it.each([
+    { network: "BEP20", account_value: "0x0000000000000000000000000000000000000000" },
+    { network: "BEP20", account_value: "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7" },
+    { network: "TRC20", account_value: "123456789" },
+    { network: "ERC20", account_value: "0x1234567890abcdef1234567890abcdef12345678" },
+  ])("never renders a malformed or unsupported new destination: $network / $account_value", async (invalid) => {
+    checkout({ ...method, ...invalid, label: `USDT ${invalid.network}` });
+    await screen.findByText("尚未配置 USDT 收款地址");
+    expect(screen.queryByText(invalid.account_value)).toBeNull();
     expect(screen.queryByRole("button", { name: /复制收款/ })).toBeNull();
     expect(writes).toEqual([]);
   });
 
-  it.each(["other", "crypto"])("still blocks ambiguous network routing for %s rather than inferring Binance from digits", async (kind) => {
-    checkout({ ...method, kind: kind as MentorPaymentMethod["kind"], label: "平台收款", network: "TRC: T111111111111111111111111111111111" });
-    await screen.findByText(/收款配置需要导师核实/);
-    expect((screen.getByRole("button", { name: "我已付款，通知导师" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: /复制收款/ })).toBeNull();
-    expect(writes).toEqual([]);
-  });
-
-  it("allows only the explicitly typed numeric Binance UID despite unrelated legacy network text", async () => {
+  it("shows the selected mentor network and only copies that mentor destination", async () => {
     const copy = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copy } });
-    checkout({ ...method, network: "TRC: T111111111111111111111111111111111" });
-    const button = await screen.findByRole("button", { name: /复制收款/ });
-    fireEvent.click(button);
-    await waitFor(() => expect(copy).toHaveBeenCalledWith("123456789"));
-    expect((screen.getByRole("button", { name: "我已付款，通知导师" }) as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByText(/不作为支付路由/)).toBeDefined();
+    const address = "0x1234567890abcdef1234567890abcdef12345678";
+    const otherMethod = { ...method, id: "bsc", label: "USDT BEP20", network: "BEP20", account_value: address };
+    render(<MentorCheckout actorId="student" mentorName="导师" offers={[offer]} paymentMethods={[method, otherMethod]} returnPath="/mentors/mentor" />);
+    await screen.findByRole("radio", { name: "USDT BEP20" });
+    expect(screen.queryByText(method.account_value)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "USDT BEP20" }));
+    await readyToPay();
+    expect(screen.getByText(address)).toBeDefined();
+    expect(screen.queryByText(method.account_value)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "复制收款地址" }));
+    await waitFor(() => expect(copy).toHaveBeenCalledWith(address));
+    expect(screen.getByText(/付款由你直接转给导师/)).toBeDefined();
     expect(writes).toEqual([]);
-  });
-
-  it("does not enable a nonnumeric account merely because the method says Binance", async () => {
-    checkout({ ...method, account_value: "T111111111111111111111111111111111" });
-    await screen.findByText(/收款配置需要导师核实/);
-    expect(screen.queryByRole("button", { name: /复制收款/ })).toBeNull();
-    expect((screen.getByRole("button", { name: "我已付款，通知导师" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("does not read or display a different buyer's claims after a session change", async () => {
@@ -266,23 +459,25 @@ describe("mentor payment reliability", () => {
     expect(screen.queryByText("500 USDT 起")).toBeNull();
   });
 
-  it("presents service guarantees as one compact list", async () => {
+  it("shows the direct-settlement networks and membership discounts from the server", async () => {
     render(await MentorsPage());
-    const guarantees = screen.getByRole("list", { name: "辅导服务保障" });
-    expect(within(guarantees).getAllByRole("listitem")).toHaveLength(3);
-    expect(screen.queryByRole("complementary", { name: "辅导服务说明" })).toBeNull();
+    const networks = screen.getByRole("list", { name: "导师收款网络" });
+    expect(within(networks).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["USDT TRC20", "USDT BEP20"]);
+    expect(screen.getByText("导师服务直接结算，到账后由导师确认")).toBeDefined();
+    expect(screen.getByText(/VIP 9 折 · SVIP 8 折/)).toBeDefined();
   });
 
-  it("presents the mentor directory as full-width profile rows", async () => {
+  it("links each directory card to the actual mentor detail", async () => {
     render(await MentorsPage());
     const directory = screen.getByRole("region", { name: "导师目录" });
     const profiles = within(directory).getByRole("list", { name: "导师列表" });
     expect(within(profiles).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(profiles).getByRole("link", { name: /查看方案/ }).getAttribute("href")).toBe("/mentors/mentor");
   });
 
   it("never submits twice on repeated clicks and restores the submitted result on status reads", async () => {
     checkout();
-    const button = await screen.findByRole("button", { name: "我已付款，通知导师" });
+    const button = await readyToPay();
     fireEvent.click(button); fireEvent.click(button);
     await screen.findByRole("region", { name: "付款待核对摘要" });
     expect(writes).toEqual(["submit_manual_mentor_payment"]);
@@ -290,13 +485,13 @@ describe("mentor payment reliability", () => {
 
   it("restores checkout in the same mount after the submitted claim is rejected", async () => {
     checkout();
-    fireEvent.click(await screen.findByRole("button", { name: "我已付款，通知导师" }));
+    fireEvent.click(await readyToPay());
     await screen.findByRole("region", { name: "付款待核对摘要" });
 
     claims = [{ ...claim, status: "rejected" }];
     fireEvent.click(screen.getByRole("button", { name: "刷新付款状态" }));
 
-    const restoredCheckout = await screen.findByRole("button", { name: "我已付款，通知导师" });
+    const restoredCheckout = await readyToPay();
     expect(screen.queryByText("已通知导师核对付款")).toBeNull();
 
     fireEvent.click(restoredCheckout);
@@ -320,7 +515,7 @@ describe("mentor payment reliability", () => {
       return { data: null, error: new Error("fetch failed") };
     };
     checkout();
-    fireEvent.click(await screen.findByRole("button", { name: "我已付款，通知导师" }));
+    fireEvent.click(await readyToPay());
     await screen.findByRole("button", { name: "刷新付款状态" });
     fireEvent.click(screen.getByRole("button", { name: "刷新付款状态" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "我已付款，通知导师" })).toBeNull());
@@ -330,7 +525,7 @@ describe("mentor payment reliability", () => {
   it("retains a stable uncertain request and blocks a new payment after remount", async () => {
     boundary.client.rpc = async (name: string) => { writes.push(name); return { data: null, error: new Error("fetch failed") }; };
     const view = checkout();
-    fireEvent.click(await screen.findByRole("button", { name: "我已付款，通知导师" }));
+    fireEvent.click(await readyToPay());
     await screen.findByRole("button", { name: "刷新付款状态" });
     view.unmount(); checkout();
     await screen.findByRole("button", { name: "刷新付款状态" });
@@ -343,7 +538,7 @@ describe("mentor payment reliability", () => {
   it("retains ambiguity after a lost create-order response even when no claim can be found", async () => {
     boundary.client.rpc = async (name: string) => { writes.push(name); return { data: null, error: new Error("fetch failed") }; };
     const view = checkout();
-    fireEvent.click(await screen.findByRole("button", { name: "我已付款，通知导师" }));
+    fireEvent.click(await readyToPay());
     await screen.findByRole("button", { name: "刷新付款状态" });
     view.unmount(); checkout();
     await screen.findByRole("button", { name: "刷新付款状态" });
@@ -362,7 +557,7 @@ describe("mentor payment reliability", () => {
 
   it("does not start an order if the local ambiguity marker cannot be persisted", async () => {
     checkout();
-    const button = await screen.findByRole("button", { name: "我已付款，通知导师" });
+    const button = await readyToPay();
     vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("QuotaExceededError"); });
     fireEvent.click(button);
     await screen.findByText(/无法保存付款核对标记/);
@@ -371,7 +566,7 @@ describe("mentor payment reliability", () => {
 
   it("rechecks a marker written by another tab before starting a new order", async () => {
     checkout();
-    const button = await screen.findByRole("button", { name: "我已付款，通知导师" });
+    const button = await readyToPay();
     localStorage.setItem("wavekb:mentor-payment-attempt:student:mentor", JSON.stringify({ ownerId: "student", mentorId: "mentor", startedAt: "2026-09-05", orderId: "other-tab-order" }));
     fireEvent.click(button);
     await screen.findByRole("button", { name: "刷新付款状态" });
@@ -394,7 +589,7 @@ describe("mentor payment reliability", () => {
   it.each(["buyer", "mentor"])("does not carry uncertainty to a different %s", async (scope) => {
     boundary.client.rpc = async () => ({ data: null, error: new Error("fetch failed") });
     const view = checkout();
-    fireEvent.click(await screen.findByRole("button", { name: "我已付款，通知导师" }));
+    fireEvent.click(await readyToPay());
     await screen.findByRole("button", { name: "刷新付款状态" });
     view.unmount(); authenticatedBuyer = scope === "buyer" ? "other" : "student";
     render(<MentorCheckout actorId={authenticatedBuyer} mentorName="导师" offers={[offer]} paymentMethods={[{ ...method, mentor_id: scope === "mentor" ? "other-mentor" : "mentor" }]} returnPath={scope === "mentor" ? "/mentors/other-mentor" : "/mentors/mentor"} />);
@@ -415,7 +610,7 @@ describe("mentor payment reliability", () => {
     const rpc = vi.fn().mockResolvedValueOnce({ data: null, error: { message: "fetch failed" } }).mockImplementation(async () => { claims = [claim]; return { data: { order_id: "order", claim_id: "claim" }, error: null }; });
     boundary.client.rpc = rpc;
     checkout();
-    fireEvent.click(await screen.findByRole("button", { name: "我已付款，通知导师" }));
+    fireEvent.click(await readyToPay());
     await screen.findByRole("button", { name: "核对并重试原付款声明" });
     const marker = JSON.parse(localStorage.getItem("wavekb:mentor-payment-attempt:student:mentor") || "null");
     expect(marker.requestId).toMatch(/^[0-9a-f-]{36}$/i);
@@ -428,7 +623,7 @@ describe("mentor payment reliability", () => {
 
   it("re-enables submission after a storage failure before any network write", async () => {
     checkout();
-    const button = await screen.findByRole("button", { name: "我已付款，通知导师" });
+    const button = await readyToPay();
     const store = vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("QuotaExceededError"); });
     fireEvent.click(button);
     await screen.findByText(/无法保存付款核对标记/);
@@ -442,14 +637,14 @@ describe("mentor payment reliability", () => {
 
   it("does not preserve uncertainty when the session failed before submitting", async () => {
     checkout();
-    const button = await screen.findByRole("button", { name: "我已付款，通知导师" });
+    const button = await readyToPay();
     boundary.client.auth = { getUser: async () => ({ data: { user: null }, error: null }) };
     fireEvent.click(button);
     await screen.findByRole("button", { name: "重试查询状态" });
     expect(writes).toEqual([]);
     boundary.client.auth = { getUser: async () => ({ data: { user: { id: "student" } }, error: null }) };
     fireEvent.click(screen.getByRole("button", { name: "重试查询状态" }));
-    fireEvent.click(await screen.findByRole("button", { name: "我已付款，通知导师" }));
+    fireEvent.click(await readyToPay());
     await screen.findByText("待导师核对");
     expect(writes).toEqual(["submit_manual_mentor_payment"]);
   });
@@ -457,7 +652,7 @@ describe("mentor payment reliability", () => {
   it("a definite quote rejection shows useful guidance without a dead-end marker", async () => {
     boundary.client.rpc = async () => ({ data: null, error: { code: "P0001", message: "offer_changed" } });
     checkout();
-    fireEvent.click(await screen.findByRole("button", { name: "我已付款，通知导师" }));
+    fireEvent.click(await readyToPay());
     await screen.findByText(/方案已更新，请联系导师核对已转账金额/);
     expect((screen.getByRole("button", { name: "我已付款，通知导师" }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByRole("button", { name: "核对并重试原付款声明" })).toBeNull();

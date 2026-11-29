@@ -10,6 +10,7 @@ import type {
   MentorThread,
 } from "@wavekb/domain";
 import { publicSupabaseConfig } from "@/lib/env";
+import { parseMembershipCatalog } from "@/lib/membership/commerce-types";
 import { createClient } from "@/lib/supabase/server";
 
 function isUuid(value: string): boolean {
@@ -30,6 +31,22 @@ export async function getMentorDetail(mentorId: string): Promise<MentorCatalogIt
   const result = await client.rpc("get_mentor_detail", { p_mentor_id: mentorId });
   if (result.error) throw result.error;
   return ((result.data ?? [])[0] as MentorCatalogItem | undefined) ?? null;
+}
+
+export async function isAcademyCourseOfferAvailable(courseId: string, mentorId: string, offerId: string): Promise<boolean> {
+  if (![courseId, mentorId, offerId].every(isUuid) || !publicSupabaseConfig().configured) return false;
+  const result = await (await createClient()).rpc("academy_course_offer_available", {
+    p_course_id: courseId, p_mentor_id: mentorId, p_offer_id: offerId,
+  });
+  if (result.error) throw result.error;
+  return result.data === true;
+}
+
+export async function getMentorCatalogDiscountPlans() {
+  if (!publicSupabaseConfig().configured) return [];
+  const result = await (await createClient()).rpc("list_membership_catalog");
+  if (result.error) throw result.error;
+  return parseMembershipCatalog(result.data).plans;
 }
 
 export async function listMyMentorAccess(): Promise<MentorAccess[]> {

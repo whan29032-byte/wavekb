@@ -95,7 +95,7 @@ export function AccountNavigation() {
 
   if (!user) {
     return (
-      <Link href="/login" className="flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-3 py-2 text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground">
+      <Link href="/login" className="flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--radius-control)] px-2 py-2 text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground sm:gap-2 sm:px-3">
         <UserCircle aria-hidden size={18} weight="duotone" />登录
       </Link>
     );

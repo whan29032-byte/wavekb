@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_APPEARANCE, normalizeAppearance, readableAccent, textOnColor, customAccentPalette, contrastRatio } from "./appearance";
 
 describe("appearance settings", () => {
+  it.each([undefined, null, {}, { mode: "sepia" }])("defaults to dark without a valid saved mode (%j)", (value) => {
+    expect(normalizeAppearance(value).mode).toBe("dark");
+  });
+  it.each(["light", "dark", "system"] as const)("preserves stored %s independently of the selected palette", (mode) => {
+    expect(normalizeAppearance({ theme: "sakura", mode }).mode).toBe(mode);
+  });
+  it("does not accept inherited object properties as palette names", () => {
+    expect(normalizeAppearance({ theme: "constructor", mode: "light" })).toMatchObject({ theme: "wave", mode: "light" });
+  });
   it("preserves valid legacy settings", () => expect(normalizeAppearance({ theme: "sakura", mode: "dark", customColor: "#ABCDEF" })).toEqual({ theme: "sakura", mode: "dark", customColor: "#abcdef" }));
   it("rejects malformed stored values", () => expect(normalizeAppearance({ theme: "hack", mode: "blue", customColor: "red" })).toEqual(DEFAULT_APPEARANCE));
   it("preserves the explicit reduce-motion choice without interpreting strings as booleans", () => {

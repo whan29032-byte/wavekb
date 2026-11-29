@@ -30,8 +30,8 @@ const hosts = {
 
 function release(overrides = {}) {
   return {
-    expectedSchemaVersion: "202611270005",
-    schemaVersion: "202611270005",
+    expectedSchemaVersion: "202611290007",
+    schemaVersion: "202611290007",
     releaseSha: sha,
     rollbackTarget: rollback,
     sameCodeRollback: false,
@@ -47,7 +47,7 @@ test("accepts a current reversible release and emits only safe operational field
   const result = validateTradingRelease(release({ secrets: { api_key: "must-not-leak" } }));
   assert.deepEqual(result.enabledProviders, ["binance", "okx", "bybit", "bitget", "exness"]);
   assert.equal(result.workbenchEnabled, true);
-  assert.equal(result.schemaVersion, "202611270005");
+  assert.equal(result.schemaVersion, "202611290007");
   assert.equal(result.publicStrategiesEnabled, false);
   assert.equal(result.rollbackTarget, rollback);
   assert.equal(result.sameCodeRollback, false);

@@ -410,8 +410,30 @@ var OFFLINE_URL = "/offline.html";
 // avoids an extra network request before this worker can control a first visit.
 var OFFLINE_DOCUMENT = `<!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#3f6f9f"><title>暂时离线 | WaveKB</title><style>:root{color-scheme:light dark}body{margin:0;background:#f7f8fa;color:#18212c;font:16px/1.7 system-ui,sans-serif}main{max-width:38rem;margin:18vh auto;padding:1.5rem}a{color:#3f6f9f;text-underline-offset:.25em}@media(prefers-color-scheme:dark){body{background:#111923;color:#f0f4f8}}</style></head>
-<body><main><strong>WaveKB</strong><h1>当前网络不可用</h1><p>恢复连接后，可继续阅读波浪理论知识库。</p><a href="/knowledge">重新打开知识库</a></main></body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#03172a">
+<title>暂时离线 | 学园都市</title>
+<style>
+:root{color-scheme:dark;background:#03172a;color:#f4f9ff}
+body{margin:0;font:16px/1.7 system-ui,sans-serif}
+main{box-sizing:border-box;max-width:38rem;margin:clamp(3rem,18vh,10rem) auto;padding:1.5rem}
+.brand,a{color:#68dcf5}
+h1{font-size:1.75rem;line-height:1.3}
+p{color:#bed0df}
+a{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:.25em}
+a:focus-visible{outline:2px solid #68dcf5;outline-offset:4px;border-radius:.25rem}
+</style>
+</head>
+<body>
+<main>
+<div class="brand"><strong>学园都市</strong> / <span lang="en">ACADEMY CITY</span></div>
+<h1>当前网络不可用</h1>
+<p>恢复连接后，可继续阅读波浪理论知识库。</p>
+<a href="/knowledge">重新打开知识库</a>
+</main>
+</body>
 </html>
 `;
 

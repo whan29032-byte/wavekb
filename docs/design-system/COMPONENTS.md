@@ -1,4 +1,4 @@
-# WaveKB 组件契约
+# 学园都市组件契约
 
 共享组件位于 `packages/ui/src`；站点专属组合组件位于 `apps/web/src/components`。新增 UI 先复用这里已有的组件和 Token，不要平行造一套。
 
@@ -53,6 +53,16 @@
 | `PostComments` | 评论头像、图片、回复、软删除；图片最多 4 张、单张 5MB |
 | `EmptyBoard` | 说明原因、给出下一步动作；未连接 Supabase 时明确提示配置 |
 | `DirectoryGroup` | 外链卡片，显示来源平台、名称、摘要和外部箭头 |
+
+## Academy 商业组合
+
+| 组件 | 契约 |
+| --- | --- |
+| `AcademyPageShell` / `AcademyCatalogShell` | 页级唯一标题、背景和 USDT 网络栏；右侧景观留空，在 320px 仍有效重排 |
+| `MembershipPlanCard` | VIP/SVIP 共享插画、年度 USDT 金额和权益；公开页是可访问的登录续接链接，钱包是原生单选卡；服务关闭时不给出购买操作 |
+| `AcademyNetworkBadges` | 显示 USDT TRC20 / BEP20；徽章是说明，不是网络选择控件 |
+| `CourseCatalog` | 可键盘切换已发布方案；无封面使用批准缺省图；进入导师既有详情，不新开站外收款 |
+| `MentorAcademyCatalog` | 读取真实头像、认证、起步价和可用优惠；目录空或失败时明确说明；付款仍由导师确认 |
 
 ## 状态覆盖
 

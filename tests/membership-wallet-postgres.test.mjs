@@ -377,6 +377,7 @@ test('actual transitional SQL receipts cross all four legacy Edge, web parser an
     await submit(db,order);await new Promise(resolve=>setTimeout(resolve,1100));
     const stats=await worker.runMembershipWalletVerificationCycle({database:await sqlWorkerDatabase(db),workerId:'sql-contract-worker',env:{MEMBERSHIP_WALLET_ENABLED:'true',MEMBERSHIP_WALLET_ETHEREUM_RPC_URL:'https://rpc.example.com',MEMBERSHIP_WALLET_BASE_RPC_URL:'https://rpc.example.com',MEMBERSHIP_WALLET_RPC_ALLOWED_HOSTS:'rpc.example.com'},fetch:canonicalNodeFetch(order,tx(order.chain),address)});
     assert.equal(stats.applied,1,`${route}: ${JSON.stringify(stats)}`);assert.equal(stats.claimed,1);assert.equal(stats.review,0);assert.equal(stats.leaseLost,0);
+    await db.exec('reset role');await db.exec(await load('202611290001_membership_visual_tiers.sql'));
     const my=web.parseMyMembershipWallet(await mine(db));assert.equal(my.orders[0].status,'paid');assert.equal(my.effective.has_vip,true);assert.equal(my.purchase_grants.length,1);assert.equal(my.verifications[0].status,'settled');
   });
 });
@@ -501,6 +502,7 @@ test('bounded admin and owner histories deterministically correlate only the sam
     select o.id,v.id,o.chain,v.tx_hash,row_number() over(order by o.id),
       jsonb_build_object('amount_units',o.amount_units::text,'paid_at',o.created_at),'review'
     from membership_wallet_orders o join membership_wallet_verifications v on v.order_id=o.id;`);
+  await db.exec(await load('202611290001_membership_visual_tiers.sql'));
   const admin=await store(db),my=await mine(db);
   for(const state of [admin,my]) {
     assert.equal(state.orders.length,50);assert.equal(state.verifications.length,50);

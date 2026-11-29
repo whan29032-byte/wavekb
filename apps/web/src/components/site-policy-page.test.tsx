@@ -9,7 +9,9 @@ describe("public policy pages", () => {
   it("renders without login, uses the approved brand and contact, and links to revocation", () => {
     render(<PrivacyPage />);
     expect(screen.getByRole("heading", { level: 1, name: "隐私政策" })).toBeDefined();
-    expect(screen.getByText(/WaveKB 网站（https:\/\/wavekb.com/)).toBeDefined();
+    expect(screen.getByText(/学园都市网站（https:\/\/wavekb.com/)).toBeDefined();
+    expect(screen.getByRole("link", { name: "返回学园都市" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "联系学园都市" })).toBeDefined();
     expect(screen.getAllByRole("link", { name: "whan29032@gmail.com" })[0].getAttribute("href")).toBe("mailto:whan29032@gmail.com");
     expect(screen.getByRole("link", { name: "Google 隐私政策" }).getAttribute("href")).toBe("https://policies.google.com/privacy");
     expect(screen.getByRole("link", { name: "Google 第三方连接／安全设置" }).getAttribute("href")).toBe("https://myaccount.google.com/permissions");

@@ -13,18 +13,24 @@ vi.mock("@/lib/membership/checkout-recovery", async (original) => ({ ...await or
 const checkpoint = { ownerId: membershipPreviewActor, requestId: membershipPreviewRequest, expectedQuote: membershipQuote(membershipPreviewPlan, membershipPreviewPlan.prices[0]) };
 beforeEach(() => { vi.resetAllMocks(); installBrowserStorage(); mocks.auth.mockReturnValue({ data: { subscription: { unsubscribe: mocks.unsubscribe } } }); mocks.user.mockResolvedValue({ data: { user: { id: membershipPreviewActor } }, error: null }); mocks.mine.mockResolvedValue(membershipPreviewMine(true)); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.replaceState(null, "", "/"); });
-async function buy() { await act(async () => { fireEvent.click(screen.getByRole("button", { name: "测试购买月度" })); }); }
+const vipAnnualButton = () => screen.getAllByRole("button", { name: "测试购买年度" })[0] as HTMLButtonElement;
+async function buy() { await act(async () => { fireEvent.click(vipAnnualButton()); }); }
 
 describe("MembershipCommerce", () => {
+  it("reads actual SVIP as SVIP in the legacy order summary", () => {
+    const mine = membershipPreviewMine();
+    render(<MembershipCommerce actorId={membershipPreviewActor} initial={{ ...mine, effective: { ...mine.effective, has_vip: true, membership_tier: "svip" } }} readOnly />);
+    expect(screen.getByText("有效 SVIP 会员")).toBeDefined();
+  });
   it("keeps legacy Stripe fully read-only on the real membership page even when its old gate is open", async () => {
     const mine=membershipPreviewMine(true); mine.orders=[membershipPreviewOrder()]; render(<MembershipCommerce actorId={membershipPreviewActor} initial={mine} readOnly />);
-    expect(screen.queryByRole("button",{name:"测试购买月度"})).toBeNull(); expect(screen.queryByRole("button",{name:"核对并继续此订单"})).toBeNull();
+    expect(screen.queryAllByRole("button",{name:"测试购买年度"})).toHaveLength(0); expect(screen.queryByRole("button",{name:"核对并继续此订单"})).toBeNull();
     expect(screen.getByRole("heading",{name:"既有会员权益与历史订单"})).toBeDefined(); expect(mocks.invoke).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button",{name:"核对购买与订单"})); await screen.findByText("已核对既有会员权益与历史订单。"); expect(mocks.invoke).not.toHaveBeenCalled();
   });
   it("keeps disabled billing closed without inventing effective VIP", () => {
     render(<MembershipCommerce actorId={membershipPreviewActor} initial={membershipPreviewMine()} />);
-    expect(screen.queryByRole("button", { name: "测试购买月度" })).toBeNull(); expect(screen.getByText("暂无有效 VIP 权益")).toBeDefined(); expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole("button", { name: "测试购买年度" })).toHaveLength(0); expect(screen.getByText("暂无有效 VIP 权益")).toBeDefined(); expect(mocks.invoke).not.toHaveBeenCalled();
     expect(screen.getByRole("link", { name: "继续阅读公开知识库" }).getAttribute("href")).toBe("/knowledge");
   });
   it("freezes the actual quote, verifies the order readback, then follows the trusted checkout", async () => {
@@ -62,7 +68,7 @@ describe("MembershipCommerce", () => {
   });
   it("retains a corrupt checkpoint and blocks new purchase instead of discarding it", () => {
     window.localStorage.setItem(membershipAttemptKey(membershipPreviewActor), "{"); render(<MembershipCommerce actorId={membershipPreviewActor} initial={membershipPreviewMine(true)} />);
-    expect((screen.getByRole("button", { name: "测试购买月度" }) as HTMLButtonElement).disabled).toBe(true); expect(window.localStorage.getItem(membershipAttemptKey(membershipPreviewActor))).toBe("{"); expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(vipAnnualButton().disabled).toBe(true); expect(window.localStorage.getItem(membershipAttemptKey(membershipPreviewActor))).toBe("{"); expect(mocks.invoke).not.toHaveBeenCalled();
   });
   it("clears old actor data and prevents late checkout navigation on cross-tab logout", async () => {
     let finish!: (value: unknown) => void; mocks.invoke.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
@@ -98,7 +104,7 @@ describe("MembershipCommerce", () => {
     writeMembershipAttempt(checkpoint); const mine = { ...membershipPreviewMine(true), orders: [{ ...membershipPreviewOrder(), status: "failed" as const }] }; mocks.mine.mockResolvedValue(mine);
     render(<MembershipCommerce actorId={membershipPreviewActor} initial={mine} />); fireEvent.click(screen.getByRole("button", { name: "核对购买与订单" }));
     await waitFor(() => expect(readMembershipAttempt(membershipPreviewActor)).toBeNull()); expect(screen.getByText(/支付失败，未授权权益/)).toBeDefined(); expect(screen.getByText("暂无有效 VIP 权益")).toBeDefined();
-    expect((screen.getByRole("button", { name: "测试购买月度" }) as HTMLButtonElement).disabled).toBe(false); expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(vipAnnualButton().disabled).toBe(false); expect(mocks.invoke).not.toHaveBeenCalled();
   });
   it("revalidates a pending checkout through the server and honors the payment kill switch", async () => {
     writeMembershipAttempt(checkpoint); const mine = { ...membershipPreviewMine(true), orders: [membershipPreviewOrder()] }; mocks.mine.mockResolvedValue(mine);
@@ -117,7 +123,7 @@ describe("MembershipCommerce", () => {
     mocks.invoke.mockImplementationOnce(async () => { mine = membershipPreviewMine(true); mine.catalog.plans[0].prices[0].amount_minor = 5300; return { data: null, error: { context: new Response(JSON.stringify({ error: "membership_quote_changed" }), { status: 409 }) } }; });
     render(<MembershipCommerce actorId={membershipPreviewActor} initial={mine} />); await buy(); await screen.findByText(/服务器明确拒绝了旧报价/);
     const originalId = mocks.invoke.mock.calls[0][1].body.requestId; expect(readMembershipAttempt(membershipPreviewActor)).toBeNull(); expect(mocks.invoke).toHaveBeenCalledOnce(); expect(mocks.navigate).not.toHaveBeenCalled();
-    expect(screen.getByText(/US\$53\.00/)).toBeDefined(); expect((screen.getByRole("button", { name: "测试购买月度" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText(/US\$53\.00/)).toBeDefined(); expect(vipAnnualButton().disabled).toBe(false);
     mocks.invoke.mockResolvedValue({ data: null, error: new Error("unknown") }); await buy(); await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     expect(mocks.invoke.mock.calls[1][1].body.requestId).not.toBe(originalId); expect(mocks.invoke.mock.calls[1][1].body.expectedQuote.amount_minor).toBe(5300);
   });

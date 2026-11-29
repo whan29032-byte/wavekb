@@ -7,7 +7,7 @@ import { publicMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = publicMetadata({
   title: "图书",
-  description: "阅读 WaveKB 的核心主书与扩展研究资料。",
+  description: "阅读学园都市的核心主书与扩展研究资料。",
   path: "/knowledge/books",
 });
 

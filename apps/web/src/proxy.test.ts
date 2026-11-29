@@ -11,7 +11,9 @@ it("rejects an unknown public board before streaming commits a successful respon
   expect(response.status).toBe(404);
   expect(response.headers.get("x-middleware-rewrite")).toBeNull();
   expect(response.headers.get("content-type")).toContain("text/html");
-  expect(await response.text()).toContain("找不到这个社区板块");
+  const page = new DOMParser().parseFromString(await response.text(), "text/html");
+  expect(page.title).toBe("板块不存在 | 学园都市");
+  expect(page.querySelector("h1")?.textContent).toBe("找不到这个社区板块");
   expect(boundary.session).not.toHaveBeenCalled();
 });
 

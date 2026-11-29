@@ -24,7 +24,7 @@ test("guests use the original registration flow without separate free membership
   await page.getByRole("link", { name: "登录", exact: true }).click();
   await page.getByRole("link", { name: "创建账号", exact: true }).click();
   await expect(page).toHaveURL(/\/register$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("加入 WaveKB");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("加入学园都市");
   await expect(page.getByRole("link", { name: "已有账号，返回登录" })).toHaveAttribute("href", "/login");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });
@@ -58,9 +58,10 @@ test("home shows the approved quote and community cards and keeps established na
   if (isMobile) await mobileMenu.click();
   const navigation = page.getByRole("navigation", { name: isMobile ? "移动主导航" : "主导航", exact: true });
   await expect(navigation).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "工具", exact: true })).toHaveAttribute("href", "/tools");
-  await expect(navigation.getByRole("link", { name: "导师", exact: true })).toHaveAttribute("href", "/mentors");
-  await expect(navigation.getByRole("link", { name: "积分商城" })).toHaveAttribute("href", "/rewards");
+  await expect(navigation.getByRole("link")).toHaveText(["知识库", "社区", "工具", "订阅"]);
+  for (const [label, href] of [["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"], ["订阅", "/courses"]] as const) {
+    await expect(navigation.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
+  }
   await expect(page.getByRole("heading", { name: "X 波浪理论研究者" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Discord 波浪理论社区" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -176,7 +177,7 @@ test("public member profiles are anonymous-readable and protect social actions",
   await expect(follow).toHaveAttribute("href", "/login?next=%2Fmember%2F33333");
   await follow.click();
   await expect(page).toHaveURL(/\/login\?next=%2Fmember%2F33333/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("登录 WaveKB");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("登录学园都市");
 });
 
 test("account creation and recovery routes are available", async ({ page }) => {
@@ -185,7 +186,7 @@ test("account creation and recovery routes are available", async ({ page }) => {
   await expect(page.getByRole("link", { name: "忘记密码" })).toBeVisible();
   await page.getByRole("link", { name: "创建账号" }).click();
   await expect(page).toHaveURL(/\/register$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("加入 WaveKB");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("加入学园都市");
   await expect(page.getByLabel("昵称")).toBeVisible();
   await page.goto("/recover");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("重置密码");
@@ -210,7 +211,7 @@ for (const route of [
   test(`anonymous access to ${route} remains private`, async ({ page }) => {
     await page.goto(route);
     await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(route)}$`));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("登录 WaveKB");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("登录学园都市");
   });
 }
 
@@ -233,9 +234,13 @@ test("AI API rejects anonymous requests before contacting the gateway", async ({
 });
 
 test("mentor catalog is public and degrades safely without preview credentials", async ({ page }) => {
-  await page.goto("/mentors");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/和导师一起拆解|导师专区尚未连接 Supabase/);
-  await expect(page.getByText("导师确认收款后发放权益").or(page.getByText("配置预览环境后即可读取导师目录"))).toBeVisible();
+  const response = await page.goto("/mentors");
+  expect(response?.status()).toBe(200);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("导师");
+  const directory = main.getByRole("region", { name: "导师目录" });
+  await expect(directory.getByRole("list", { name: "导师列表" }).or(directory.getByText(/暂时无法读取导师目录|暂无已上架的导师/))).toBeVisible();
+  await expect(main.getByText("导师服务直接结算，到账后由导师确认", { exact: true })).toBeVisible();
 });
 
 test("knowledge search opens a fully migrated article", async ({ page }) => {
@@ -275,7 +280,7 @@ test("extension shelf publishes the two supplied distillations with PDF MIME typ
     await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   }
   await page.locator('a[href="/knowledge/books/elliott-wave-natural-law"]').click();
-  const naturalPdf = page.getByRole("link", { name: "查看 WaveKB 蒸馏 PDF" });
+  const naturalPdf = page.getByRole("link", { name: "查看 学园都市蒸馏 PDF" });
   await expect(naturalPdf).toHaveAttribute("href", "/assets/books/elliott-wave-natural-law-distilled.pdf");
   await expect(naturalPdf).toHaveAttribute("target", "_blank");
   const naturalResponse = await page.request.get("/assets/books/elliott-wave-natural-law-distilled.pdf");
@@ -286,7 +291,7 @@ test("extension shelf publishes the two supplied distillations with PDF MIME typ
   expect(chanResponse.headers()["content-type"]).toMatch(/^application\/pdf/);
   await page.goto("/knowledge/books/chan-theory-complete");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("缠中说禅 CHM 整本文集蒸馏");
-  await expect(page.getByRole("link", { name: "查看 WaveKB 蒸馏 PDF" })).toHaveAttribute("href", "/assets/books/chan-theory-complete-distilled.pdf");
+  await expect(page.getByRole("link", { name: "查看 学园都市蒸馏 PDF" })).toHaveAttribute("href", "/assets/books/chan-theory-complete-distilled.pdf");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.goto("/knowledge");
   await page.getByLabel("搜索知识标题和正文").fill("缠中说禅");

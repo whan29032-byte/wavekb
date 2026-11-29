@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams?: Promi
   const returnPath = typeof query?.next === "string" ? query.next : undefined;
   return (
     <AuthCard
-      title="登录 WaveKB"
+      title="登录学园都市"
       description="邮箱和公开 UID 都可以登录。会话由服务端安全写入 Cookie。"
       footer={<span><Link className="font-semibold text-primary hover:underline" href={authContinuationPath("/register", returnPath)}>创建账号</Link><span className="px-2" aria-hidden="true">·</span><Link className="font-semibold text-primary hover:underline" href="/recover">忘记密码</Link></span>}
     >

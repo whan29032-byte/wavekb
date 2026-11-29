@@ -7,6 +7,10 @@ on:
         description: "Type DEPLOY_WAVEKB_BACKEND to apply the exact database migration and release the gateway"
         required: true
         type: string
+      academy_backup_verified:
+        description: "Verify a recent recoverable Supabase restore point before the Academy cutover"
+        type: boolean
+        default: false
       private_research:
         description: "Preserve configuration, or enable/disable the reviewed private research artifact (never enables the model)"
         required: true
@@ -90,7 +94,7 @@ jobs:
   migrate-and-deploy:
     needs: verify-release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: production
     steps:
       - name: Require main and explicit production confirmation
@@ -180,6 +184,22 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:8787/health > /dev/null
           REMOTE
 
+      - name: Verify recovery-only mentor Edge before touching production schema
+        env:
+          ACADEMY_BACKUP_VERIFIED: ${{ inputs.academy_backup_verified }}
+        run: |
+          set -Eeuo pipefail
+          test "$ACADEMY_BACKUP_VERIFIED" = true
+          # Wait longer than the hosted worker time limit (400s) after observing
+          # the recovery-only version, so old in-flight POST creators can drain.
+          # https://supabase.com/docs/guides/functions/limits
+          for attempt in 1 2 3 4 5 6 7 8; do
+            curl --fail --silent --show-error --max-time 15 -X OPTIONS -D - -o /dev/null \
+              'https://odmtxwlnlvwldrjttyqu.supabase.co/functions/v1/mentor-checkout' \
+              | tr -d '\r' | grep -Fxi 'x-wavekb-mentor-checkout: recovery-only-v1' > /dev/null
+            if [[ "$attempt" -lt 8 ]]; then sleep 60; fi
+          done
+
       - name: Pause AI worker before wallet schema cutover
         id: pause_wallet_worker
         env:
@@ -222,7 +242,7 @@ jobs:
           # Validate the marker before any DDL, then repair this marker-neutral
           # baseline even when the latest version has already been recorded.
           case "$schema_before" in
-            202609090002|202609100001|202610080001|202610080002|202610080003|202610080004|202610100001|202610100002|202610100003|202610100004|202610100005|20261010223739|20261011001354|20261011152711|202610190001|202610220001|202610220002|202611240001|202611240002|202611250001|202611250002|202611260001|202611270001|202611270002|202611270003|202611270004|202611270005) ;;
+            202609090002|202609100001|202610080001|202610080002|202610080003|202610080004|202610100001|202610100002|202610100003|202610100004|202610100005|20261010223739|20261011001354|20261011152711|202610190001|202610220001|202610220002|202611240001|202611240002|202611250001|202611250002|202611260001|202611270001|202611270002|202611270003|202611270004|202611270005|202611290007) ;;
             *)
               echo "Unexpected production schema marker; refusing migration."
               exit 1
@@ -347,7 +367,7 @@ jobs:
             202611270004)
               echo "Transactional strategy publishing applied; adding strategy marker comment safeguards."
               ;;
-            202611270005)
+            202611270005|202611290007)
               echo "Production migrations already applied; continuing idempotently."
               ;;
             *)
@@ -406,8 +426,13 @@ jobs:
           if [[ "$schema_before" < 202611270005 ]]; then
             psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 --single-transaction -f supabase/migrations/202611270005_strategy_marker_comments.sql
           fi
+          if [[ "$schema_before" < 202611290007 ]]; then
+            psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/academy-commerce-cutover.sql
+          fi
           schema_after=$(psql "$SUPABASE_DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c 'select public.wavekb_schema_version();' | tr -d '[:space:]')
           test "$schema_after" = "$expected_schema"
+          academy_permission_ready=$(psql "$SUPABASE_DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c "select has_function_privilege('anon','public.list_academy_courses()','EXECUTE') and has_function_privilege('authenticated','public.submit_academy_course_payment(uuid,uuid,uuid,uuid,text,uuid,jsonb)','EXECUTE') and not has_function_privilege('anon','public.submit_academy_course_payment(uuid,uuid,uuid,uuid,text,uuid,jsonb)','EXECUTE');" | tr -d '[:space:]')
+          test "$academy_permission_ready" = t
           wallet_bsc_route=$(psql "$SUPABASE_DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c "select count(*) from public.membership_wallet_routes where id='bsc-usdt' and chain='bsc' and asset='USDT' and contract='0x55d398326f99059ff775485246999027b3197955' and decimals=18;" | tr -d '[:space:]')
           test "$wallet_bsc_route" = 1
           wallet_legacy_enabled=$(psql "$SUPABASE_DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c "select count(*) from public.membership_wallet_routes where id in ('ethereum-usdt','ethereum-usdc','base-usdc') and enabled;" | tr -d '[:space:]')

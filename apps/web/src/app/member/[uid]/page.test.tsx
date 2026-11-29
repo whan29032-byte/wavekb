@@ -28,7 +28,7 @@ it("offers the five existing site destinations from the owner's personal center"
     ["知识库", "/knowledge"],
     ["社区", "/community/idea_sharing"],
     ["工具", "/tools"],
-    ["订阅", "/membership/plans"],
+    ["订阅", "/courses"],
     ["我的会员", "/membership"],
   ]);
 });

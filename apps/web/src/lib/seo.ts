@@ -12,7 +12,7 @@ export function publicMetadata({ title, description, path, type = "website" }: {
     title,
     description,
     alternates: { canonical: path },
-    openGraph: { title, description, url: path, siteName: "WaveKB", locale: "zh_CN", type },
+    openGraph: { title, description, url: path, siteName: "学园都市 / ACADEMY CITY", locale: "zh_CN", type },
     twitter: { card: "summary_large_image", title, description },
   };
 }

@@ -25,6 +25,6 @@ it("keeps personal navigation available when the account menu opens the edit pag
   render(await Page());
 
   const shortcuts = within(screen.getByRole("navigation", { name: "个人中心快捷入口" }));
-  expect(shortcuts.getByRole("link", { name: "订阅" }).getAttribute("href")).toBe("/membership/plans");
+  expect(shortcuts.getByRole("link", { name: "订阅" }).getAttribute("href")).toBe("/courses");
   expect(shortcuts.getByRole("link", { name: "我的会员" }).getAttribute("href")).toBe("/membership");
 });

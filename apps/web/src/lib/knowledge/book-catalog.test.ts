@@ -38,6 +38,6 @@ describe("knowledge book catalog", () => {
     expect(core?.title).toContain("第10版补充与版本对照");
     expect(core?.description).toContain("81个");
     expect(core?.description).toContain("36个");
-    expect(extension?.sourceArtifactLabel).toBe("WaveKB 蒸馏 PDF");
+    expect(extension?.sourceArtifactLabel).toBe("学园都市蒸馏 PDF");
   });
 });

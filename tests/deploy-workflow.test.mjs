@@ -577,13 +577,14 @@ ${selection}`;
     ["202611240001", 17], ["202611240002", 18], ["202611250001", 19],
     // A legacy Discord draft marker keeps the existing replay of final Discord and wallet DDL.
     ["202611250002", 19], ["202611260001", 21], ["202611270001", 22], ["202611270002", 23],
-    ["202611270003", 24], ["202611270004", 25], ["202611270005", 26],
+    ["202611270003", 24], ["202611270004", 25], ["202611270005", 26], ["202611290007", 26],
   ]) {
     const result = spawnSync("bash", ["-s"], { input: program, env: { PATH: process.env.PATH, WAVEKB_TEST_SCHEMA: marker }, encoding: "utf8" });
     assert.equal(result.status, 0, `${marker}: ${result.stderr}`);
     const selected = result.stdout.split(/\r?\n/).filter((line) => line.startsWith("supabase/migrations/"));
     const expected = migrations.slice(offset);
     assert.deepEqual(selected, expected.map((name) => `supabase/migrations/${name}`), marker);
+    assert.equal(result.stdout.split("scripts/academy-commerce-cutover.sql").length - 1, marker === "202611290007" ? 0 : 1, marker);
   }
   for (const marker of ["", "202609090001", "202610100006", "202611280001", "invalid"]) {
     const result = spawnSync("bash", ["-s"], { input: program, env: { PATH: process.env.PATH, WAVEKB_TEST_SCHEMA: marker }, encoding: "utf8" });

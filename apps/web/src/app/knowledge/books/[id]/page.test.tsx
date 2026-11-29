@@ -53,7 +53,7 @@ describe("knowledge book reading pages", () => {
 
     expect(screen.getByRole("heading", { name: "阅读方式" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "本书导航" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "查看 WaveKB 蒸馏 PDF" }).getAttribute("href")).toContain("-distilled.pdf");
+    expect(screen.getByRole("link", { name: "查看 学园都市蒸馏 PDF" }).getAttribute("href")).toContain("-distilled.pdf");
     expect(screen.getByText("生成页面导航")).toBeTruthy();
     expect(screen.getByRole("link", { name: /生成 · 第 1 页/ }).getAttribute("href")).toBe("#page-1");
     expect(screen.getByRole("heading", { name: "使用边界" })).toBeTruthy();

@@ -321,6 +321,7 @@ export type MentorOffer = {
   mentor_id?: string;
   name: string;
   description: string;
+  image_url?: string | null;
   price_cents: number;
   currency: string;
   duration_days: number;
@@ -375,6 +376,33 @@ export type MentorPaymentMethod = {
   created_at?: string;
   updated_at?: string;
 };
+
+export const MENTOR_USDT_NETWORKS = ["TRC20", "BEP20"] as const;
+export type MentorUsdtNetwork = typeof MENTOR_USDT_NETWORKS[number];
+export type MentorUsdtPaymentMethod = MentorPaymentMethod & {
+  kind: "crypto";
+  network: MentorUsdtNetwork;
+};
+
+export type MentorUsdtAddressInput = {
+  mentorId: string;
+  network: MentorUsdtNetwork;
+  address: string | null;
+  expectedMethodId: string | null;
+};
+
+export function normalizeMentorUsdtAddress(network: MentorUsdtNetwork, address: string): string | null {
+  const value = address.trim();
+  if (network === "TRC20") return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(value) ? value : null;
+  if (network === "BEP20" && /^0x[0-9a-f]{40}$/i.test(value) && !/^0x0{40}$/i.test(value)) return value.toLowerCase();
+  return null;
+}
+
+export function isActiveMentorUsdtMethod(method: MentorPaymentMethod): method is MentorUsdtPaymentMethod {
+  if (method.active === false || method.kind !== "crypto" || (method.network !== "TRC20" && method.network !== "BEP20")) return false;
+  return method.label === `USDT ${method.network}`
+    && normalizeMentorUsdtAddress(method.network, method.account_value) === method.account_value;
+}
 
 export type MentorThread = {
   thread_id: string;

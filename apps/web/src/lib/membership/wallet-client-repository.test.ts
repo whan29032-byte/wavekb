@@ -41,7 +41,7 @@ describe("wallet repository authenticates and binds every receipt", () => {
     const value = setup({ order }); await expect(value.repo.create(createInput)).resolves.toEqual(order);
     expect(value.invoke).toHaveBeenCalledWith("membership-wallet-checkout", { body: { actorId: actor, ...createInput } }); expect(value.rpc).not.toHaveBeenCalled();
     expect(Object.keys(value.invoke.mock.calls[0][1].body).sort()).toEqual(["actorId", "expectedQuote", "priceId", "requestId", "routeId"]);
-    for (const patch of [{ buyer_id: other }, { request_id: other }, { route_revision: 2 }, { price_revision: 2 }]) {
+    for (const patch of [{ buyer_id: other }, { request_id: other }, { route_revision: 2 }, { price_revision: 3 }]) {
       value.invoke.mockResolvedValueOnce({ data: { order: { ...order, ...patch } }, error: null }); await expect(value.repo.create(createInput)).rejects.toThrow("membership_wallet_response_invalid");
     }
   });

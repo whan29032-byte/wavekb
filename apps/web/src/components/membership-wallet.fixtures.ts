@@ -7,7 +7,7 @@ export function walletPreviewRoutes(configured = false): WalletRoute[] {
   return (Object.entries(walletRouteDefinitions) as [WalletRouteId, (typeof walletRouteDefinitions)[WalletRouteId]][]).map(([id, definition]) => ({ id, ...definition, recipient: configured ? definition.chain === "tron" ? `T${"1".repeat(33)}` : `0x${"1".repeat(40)}` : null, enabled: configured, revision: 1 }));
 }
 export function walletPreviewMine(configured = false): MyMembershipWallet {
-  return { catalog: { settings: { enabled: configured, revision: 1 }, routes: walletPreviewRoutes(configured), purchase_available: configured }, orders: [], verifications: [], purchase_grants: [], effective: { user_id: membershipPreviewActor, eligible: true, has_vip: false, ai_daily_limit: 0, mentor_discount_bps: 0 } };
+  return { catalog: { settings: { enabled: configured, revision: 1 }, routes: walletPreviewRoutes(configured), purchase_available: configured }, orders: [], verifications: [], purchase_grants: [], effective: { user_id: membershipPreviewActor, eligible: true, has_vip: false, membership_tier: "none", ai_daily_limit: 0, mentor_discount_bps: 0 } };
 }
 export function walletPreviewOrder(status: WalletOrder["status"] = "pending"): WalletOrder {
   const route = walletPreviewRoutes(true).find((item) => item.id === "bsc-usdt")!;

@@ -1,0 +1,14 @@
+/* A route alone must not suppress public navigation on guest/sign-in/denied pages.
+   The marker is rendered only after the existing server-side admin check succeeds. */
+.academy-site-header:has(~ .academy-site-content > [data-academy-admin-shell="authorized"]),
+.skip-link:has(~ .academy-site-content > [data-academy-admin-shell="authorized"]) {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .academy-admin-shell__workspace > aside {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #academy-admin-content { scroll-margin-top: 4rem; }
+}

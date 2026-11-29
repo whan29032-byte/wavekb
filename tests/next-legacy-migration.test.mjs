@@ -158,7 +158,8 @@ test("unified nameplates and semantic theme tokens cover migrated Next surfaces"
   assert.match(css, /identity-shine/);
   assert.match(css, /\.identity-avatar-frame\)\[data-nameplate=/);
   assert.match(layout, /APPEARANCE_BOOTSTRAP/);
-  assert.match(await read("apps/web/src/lib/appearance-bootstrap.ts"), /wavekb:appearance:v1/);
+  assert.match(await read("apps/web/src/lib/appearance-bootstrap.ts"), /APPEARANCE_STORAGE_KEY/);
+  assert.match(await read("apps/web/src/lib/appearance.ts"), /wavekb:appearance:v1/);
 });
 
 test("the production member page uses the compact cross-cover profile hero", async () => {
@@ -213,17 +214,19 @@ test("user points are managed with users rather than the reward catalog page", a
   assert.match(rewards, /用户积分调整已经归入/);
 });
 
-test("site-wide rewards and leaderboard remain discoverable while workbench stays profile-scoped", async () => {
-  const [header, navigation, account, actions] = await Promise.all([
+test("the tools directory preserves rewards and leaderboard while the top menu stays focused", async () => {
+  const [header, navigation, account, actions, tools] = await Promise.all([
     read("apps/web/src/components/site-header.tsx"),
-    read("apps/web/src/components/site-navigation.tsx"),
+    read("apps/web/src/components/academy-navigation.ts"),
     read("apps/web/src/components/account-navigation.tsx"),
     read("apps/web/src/components/member-profile-actions.tsx"),
+    read("apps/web/src/app/tools/page.tsx"),
   ]);
   assert.match(header, /<SiteNavigation \/>/);
   assert.doesNotMatch(header, /href="\/workbench"/);
-  assert.match(navigation, /href: "\/rewards"[\s\S]*?label: "积分商城"/);
-  assert.match(navigation, /href: "\/leaderboard"[\s\S]*?label: "收益榜"/);
+  assert.match(tools, /href: "\/rewards"[\s\S]*?title: "积分商城"/);
+  assert.match(tools, /href: "\/leaderboard"[\s\S]*?title: "交易收益榜"/);
+  assert.match(tools, /href: "\/workbench"[\s\S]*?title: "交易工作台"/);
   assert.doesNotMatch(navigation, /href: "\/workbench"/);
   assert.doesNotMatch(account, /href="\/(?:rewards|workbench)"/);
   const ownActions = actions.slice(actions.indexOf("if (actorId === profileId)"), actions.indexOf("async function toggleFollow"));

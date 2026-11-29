@@ -29,13 +29,20 @@ async function fixture(run,{customPlan=false}={}) {
   } finally { await db.close(); }
 }
 async function store(db) { return value(db,"admin_membership_commerce_store(auth.uid())"); }
+async function visualTiers(db) {
+  await db.exec("reset role");
+  await db.exec(await load("202610100005_membership_wallet_payments.sql"));
+  await db.exec(await load("202611290001_membership_visual_tiers.sql"));
+  await actor(db,ids.admin);
+}
 async function setup(db,{mode="live",billing=true,published=true,enabled=true}={}) {
   let state=await store(db);
-  await value(db,"admin_save_membership_plan('vip','VIP 会员','测试配置',$1::jsonb,$2,$3,'测试启用方案',$4,auth.uid())",[JSON.stringify({research_notes:"测试权益"}),enabled,state.plans[0].revision,randomUUID()]);
-  const p=state.plans[0].prices.find((p)=>p.term_months===1);
+  const current=state.plans.find((plan)=>plan.key==="vip");
+  await value(db,"admin_save_membership_plan('vip','VIP 会员','测试配置',$1::jsonb,$2,$3,'测试启用方案',$4,auth.uid())",[JSON.stringify({research_notes:"测试权益"}),enabled,current.revision,randomUUID()]);
+  const p=current.prices.find((price)=>price.term_months===1);
   await value(db,"admin_save_membership_price($1,'vip',1,5200,'USD',$2,$3,'测试发布价格',$4,auth.uid())",[p.id,published,p.revision,randomUUID()]);
   await value(db,"admin_save_membership_commerce_settings($1,$2,1,'测试配置付款',$3,auth.uid())",[billing,mode,randomUUID()]);
-  state=await store(db); const plan=state.plans[0],price=plan.prices.find((p)=>p.term_months===1);
+  state=await store(db); const plan=state.plans.find((item)=>item.key==="vip"),price=plan.prices.find((item)=>item.term_months===1);
   return {plan,price,quote:{price_id:price.id,plan_key:plan.key,price_revision:price.revision,plan_revision:plan.revision,amount_minor:price.amount_minor,currency:price.currency,term_months:price.term_months}};
 }
 async function prepare(db,config,{user=ids.member,request=randomUUID(),quote=config.quote}={}) {
@@ -207,13 +214,15 @@ test("one-time renewal periods are separate and a refund neither shifts nor revo
   assert.equal(after.purchase_grants.find(g=>g.id===g2.id).status,"scheduled"); assert.equal((await effective(db)).has_vip,false);
 }));
 test("real SQL catalog/admin/pending/paid/refund receipts pass the production parser including Unicode limits",()=>fixture(async(db)=>{
+  await visualTiers(db);
   const parsers=await commerceTypes(); let state=await store(db); parsers.parseMembershipCommerceAdminStore(state);
   await actor(db,null,'anon'); parsers.parseMembershipCatalog(await value(db,'list_membership_catalog()'));
   await actor(db,ids.admin);
-  await value(db,"admin_save_membership_plan('vip',$1,$2,$3::jsonb,true,$4,'测试Unicode方案',$5,auth.uid())",['\u00a0'+'😀'.repeat(60)+'\t','中'.repeat(1000),JSON.stringify({ai_daily_analysis:'\t'+'😀'.repeat(240)+'\u00a0'}),state.plans[0].revision,randomUUID()]);
-  state=await store(db); const price=state.plans[0].prices.find(p=>p.term_months===1);
+  const vip=state.plans.find(plan=>plan.key==='vip');
+  await value(db,"admin_save_membership_plan('vip',$1,$2,$3::jsonb,true,$4,'测试Unicode方案',$5,auth.uid())",['\u00a0'+'😀'.repeat(60)+'\t','中'.repeat(1000),JSON.stringify({ai_daily_analysis:'\t'+'😀'.repeat(240)+'\u00a0'}),vip.revision,randomUUID()]);
+  state=await store(db); const plan=state.plans.find(item=>item.key==='vip'),price=plan.prices.find(p=>p.term_months===12&&p.published);
   await value(db,"admin_save_membership_commerce_settings(true,'live',1,'测试开启隔离付款',$1,auth.uid())",[randomUUID()]);
-  const config={price,quote:parsers.membershipQuote(state.plans[0],price)};
+  const config={price,quote:parsers.membershipQuote(plan,price)};
   const order=await prepare(db,config); parsers.parseMembershipOrder(order); const bound=await bind(db,order); parsers.parseMembershipOrder(bound);
   parsers.parseMyMembershipCommerce(await mine(db)); await pay(db,bound); parsers.parseMyMembershipCommerce(await mine(db));
   await refund(db,bound); parsers.parseMyMembershipCommerce(await mine(db));
@@ -340,6 +349,7 @@ test("production verified async-failure handler uses exact SQL terminal contract
   const m=await mine(db); assert.equal(m.orders.find(o=>o.id===session.client_reference_id).status,'failed'); assert.equal(m.purchase_grants.length,0);
 }));
 test("verified callbacks recover unregistered sessions without reconstructing URLs or creating a new charge",()=>fixture(async(db)=>{
+  await visualTiers(db);
   const c=await setup(db),edge=await edgeDatabaseFixture(db,c); edge.failRegistration();
   assert.equal((await edge.checkout(edge.checkoutRequest())).status,503);
   assert.equal((await mine(db)).orders[0].provider_session_id,null);
@@ -372,6 +382,7 @@ test("unregistered route recovery rejects invalid buyer/mode/quote, unpaid compl
   const recovered=(await mine(db)).orders.find(o=>o.id===pending.id);assert.equal(recovered.provider_session_id,proof.provider_session_id);assert.equal(recovered.checkout_url,null);
 }));
 test("verified expired and failed callbacks safely seal unregistered routes and unblock the pending slot",()=>fixture(async(db)=>{
+  await visualTiers(db);
   const c=await setup(db),expired=await edgeDatabaseFixture(db,c); expired.failRegistration();await expired.checkout(expired.checkoutRequest());
   const s=expired.session();s.status='expired';s.payment_status='unpaid';s.payment_intent=null;
   assert.deepEqual(await (await expired.webhook(expired.webhookRequest({...s},'checkout.session.expired','evt_missing_expired'))).json(),{received:true,duplicate:false,applied:true});
