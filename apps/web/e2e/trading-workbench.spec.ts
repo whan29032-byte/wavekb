@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { verifyWorkbenchAccountManagement } from "./workbench-acceptance-steps";
 
 const identifier = process.env.E2E_POSTING_IDENTIFIER;
 const password = process.env.E2E_POSTING_PASSWORD;
@@ -54,22 +55,7 @@ test.describe("authenticated automatic trade review acceptance", () => {
     await expect(filters.getByRole("combobox", { name: "统计范围", exact: true })).toHaveValue("30d");
     await expect(filters.getByRole("combobox", { name: "交易账户", exact: true })).toHaveValue("");
 
-    await page.getByText("管理交易账户", { exact: true }).click();
-    const connectionProvider = page.locator("#exchange-provider");
-    await expect(connectionProvider).toBeVisible();
-    await expect(connectionProvider.locator("option")).toHaveCount(5);
-    for (const value of ["binance", "okx", "bybit", "bitget", "exness"]) {
-      await connectionProvider.selectOption(value);
-      await expect(connectionProvider).toHaveValue(value);
-    }
-
-    const secondary = page.getByRole("navigation", { name: "工作台次级入口" });
-    await expect(secondary.getByRole("link", { name: "私人记录" })).toHaveAttribute("href", "/workbench/entries/new?kind=journal");
-    await expect(secondary.getByRole("link", { name: "研究草稿" })).toHaveAttribute("href", "/workbench/entries/new?kind=draft");
-    await expect(secondary.getByRole("link", { name: "历史分析工具" })).toHaveAttribute("href", "/workbench/analysis/new?step=0");
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await verifyWorkbenchAccountManagement(page);
   });
 
   test("the realtime leaderboard remains public and renders only safe aggregate fields", async ({ page }) => {
