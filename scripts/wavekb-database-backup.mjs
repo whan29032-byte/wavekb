@@ -1,4 +1,4 @@
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createReadStream, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -122,13 +122,15 @@ async function digest(path) {
   return hash.digest("hex");
 }
 
-async function withIsolatedDatabase(image, sourceMajor, use) {
+async function withIsolatedDatabase(image, sourceMajor, use, synthetic = false) {
   if (!IMAGE.test(image)) throw new Error("an exact reviewed Supabase Postgres image digest is required");
   const entrypoint = JSON.parse(dockerCommand(["image", "inspect", "--format", "{{json .Config.Entrypoint}}", image]));
   if (entrypoint?.length !== 1 || !["docker-entrypoint.sh", "/usr/local/bin/docker-entrypoint.sh"].includes(entrypoint[0])) throw new Error("restore image uses an unknown entrypoint");
   const imageCommand = JSON.parse(dockerCommand(["image", "inspect", "--format", "{{json .Config.Cmd}}", image]));
   if (!Array.isArray(imageCommand) || imageCommand[0] !== "postgres") throw new Error("restore image uses an unknown PostgreSQL startup command");
-  const container = dockerCommand(["create", "--pull=never", "--rm", "--network=none", "--log-driver=none", "--memory=1536m", "--memory-swap=1536m", "--cpus=1", "--pids-limit=256",
+  // Only a synthetic, credential-free fixture may expose database startup logs.
+  const observability = synthetic ? ["--log-driver=local"] : ["--rm", "--log-driver=none"];
+  const container = dockerCommand(["create", "--pull=never", "--network=none", ...observability, "--memory=1536m", "--memory-swap=1536m", "--cpus=1", "--pids-limit=256",
     "--tmpfs", "/var/lib/postgresql/data:rw,nosuid,nodev,mode=0700,size=1073741824", "--env", "PGDATA=/var/lib/postgresql/data",
     "--env", "POSTGRES_USER=supabase_admin", "--env", "POSTGRES_DB=postgres",
     "--env", "POSTGRES_HOST_AUTH_METHOD=trust", "--entrypoint=timeout", image,
@@ -140,26 +142,33 @@ async function withIsolatedDatabase(image, sourceMajor, use) {
     let ready = false;
     for (let tries = 0; tries < 45; tries++) {
       // The entrypoint's temporary initdb server only listens on a Unix socket.
-      try { dockerCommand(exec("pg_isready", "-h", "127.0.0.1", "-U", "supabase_admin", "-d", "postgres")); ready = true; break; } catch { await wait(2_000); }
+      try { dockerCommand(exec("pg_isready", "-h", "127.0.0.1", "-U", "supabase_admin", "-d", "postgres")); ready = true; break; }
+      catch {
+        try { if (dockerCommand(["inspect", "--format={{.State.Running}}", container]) !== "true") break; } catch { break; }
+        await wait(2_000);
+      }
     }
     if (!ready) throw new Error("isolated restore database did not start");
     const targetMajor = Number(dockerCommand(exec("psql", "-XAt", "-U", "supabase_admin", "-d", "postgres", "-c", "show server_version_num"))) / 10_000;
     if (Math.floor(targetMajor) !== sourceMajor) throw new Error("backup restore database has a different PostgreSQL major");
     return await use(container, exec);
+  } catch (error) {
+    if (synthetic) spawnSync("docker", [...DOCKER, "logs", "--tail", "60", container], { env: dockerEnvironment(), stdio: ["ignore", "inherit", "inherit"], timeout: 5000 });
+    throw error;
   } finally {
     try { dockerCommand(["rm", "--force", "--volumes", container], true); }
     catch { /* --rm and the container-local expiry also clean up on worker interruption */ }
   }
 }
 
-async function isolatedRestore(archive, image, sourceMajor, identity = ARCHIVE_KEY, check = VERIFY_SQL) {
+async function isolatedRestore(archive, image, sourceMajor, identity = ARCHIVE_KEY, check = VERIFY_SQL, synthetic = false) {
   return withIsolatedDatabase(image, sourceMajor, async (container, exec) => {
     dockerCommand(exec("createdb", "--username=supabase_admin", "--template=template0", "wavekb_restore_check"));
     await transfer(["age", ["--decrypt", "--identity", identity, archive]], ["docker", [...DOCKER, "exec", "-i", "-u", "postgres", container, "pg_restore", "--username=supabase_admin", "--exit-on-error", "--single-transaction", "--dbname=wavekb_restore_check"], dockerEnvironment()]);
     const restored = dockerCommand(exec("psql", "-XAt", "-U", "supabase_admin", "--set=ON_ERROR_STOP=1", "-d", "wavekb_restore_check", "-c", check));
     if (restored !== BEFORE) throw new Error("isolated restore did not recover the expected schema and tables");
     return restored;
-  });
+  }, synthetic);
 }
 
 // Standalone fixture uses only newly generated rows and throwaway credentials.
@@ -191,14 +200,14 @@ export async function runSyntheticRestore({ image, major }) {
       dockerCommand(exec("psql", "-Xq", "-U", "supabase_admin", "--set=ON_ERROR_STOP=1", "-d", "wavekb_fixture_source", "-c", fixture), true);
       await transfer(["docker", [...DOCKER, ...exec("pg_dump", "-U", "supabase_admin", "--format=custom", "wavekb_fixture_source")], dockerEnvironment()],
         ["age", ["--recipient", recipient, "--output", archive]]);
-    });
+    }, true);
     await isolatedRestore(archive, image, major, identity, `${VERIFY_SQL}
       and (select sum(id) from public.profiles) = 5
       and (select sum(id) from public.mentor_orders) = 7
       and (select sum(id) from public.membership_orders) = 11
       and (select sum(id) from auth.wavekb_fixture_users) = 13
       and (select relrowsecurity from pg_class where oid = 'public.membership_orders'::regclass)
-      and has_table_privilege('postgres', 'public.membership_orders', 'select')`);
+      and has_table_privilege('postgres', 'public.membership_orders', 'select')`, true);
     console.log("Synthetic dump, authenticated encryption, and isolated recovery passed.");
   } finally {
     rmSync(join(work, "fixture.agekey"), { force: true });
