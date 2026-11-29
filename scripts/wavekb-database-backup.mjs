@@ -16,6 +16,19 @@ const SHA = /^[a-f0-9]{40}$/;
 const IMAGE = /^(?:docker\.io\/)?supabase\/postgres@sha256:[a-f0-9]{64}$/;
 const AGE_RECIPIENT = /^age1[a-z0-9]+$/;
 const DOCKER = ["--host=unix:///var/run/docker.sock"];
+const PINNED_POSTGRES_17 = "supabase/postgres@sha256:ac581882596ed0e46937ea6dd53a627d09f53e005d7264c2082a7ff7b62eaaca";
+let portable = null;
+
+export function assertPortableResources({ arch, availableMemoryMiB, freeDiskMiB }) {
+  if (arch !== "x64") throw new Error("unsupported temporary backup architecture");
+  if (!(availableMemoryMiB >= 650) || !(freeDiskMiB >= 12288)) throw new Error("insufficient host headroom for a temporary backup");
+}
+
+export function pgPassLine(connection) {
+  const fields = [connection.PGHOST, connection.PGPORT, connection.PGDATABASE, connection.PGUSER, connection.PGPASSWORD];
+  if (fields.some((field) => typeof field !== "string" || !field || /[\x00\r\n]/.test(field)) || fields.slice(0, -1).includes("*")) throw new Error("invalid backup passfile entry");
+  return `${fields.map((field) => field.replace(/[\\:]/g, "\\$&")).join(":")}\n`;
+}
 
 export function productionBackupConnection(raw, caPath) {
   const invalid = () => new Error("invalid production backup connection");
@@ -49,8 +62,8 @@ export function assertProductionMigrationConnection(raw) {
   }
 }
 
-function command(program, args, env = process.env, silent = false) {
-  try { return execFileSync(program, args, { encoding: "utf8", env, stdio: ["ignore", silent ? "ignore" : "pipe", "ignore"], timeout: 30_000 })?.trim(); }
+function command(program, args, env = process.env, silent = false, timeout = 30_000) {
+  try { return execFileSync(program, args, { encoding: "utf8", env, stdio: ["ignore", silent ? "ignore" : "pipe", "ignore"], timeout })?.trim(); }
   catch { throw new Error(`${program} failed in backup workflow`); }
 }
 
@@ -71,11 +84,28 @@ function sourceEnvironment(dbUrl, caPath) {
 }
 
 function dockerEnvironment() {
-  return Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^DOCKER_|^PG|^WAVEKB_BACKUP_/.test(key)));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^DOCKER_|^PG|^WAVEKB_BACKUP_/.test(key)));
+  if (portable) env.PATH = `${portable.dockerDir}:${env.PATH}`;
+  return env;
 }
 
-function dockerCommand(args, silent = false) {
-  return command("docker", [...DOCKER, ...args], dockerEnvironment(), silent);
+function dockerInvocation(args) {
+  return [portable ? join(portable.dockerDir, "docker") : "docker", [...(portable ? [`--host=unix://${portable.socket}`] : DOCKER), ...args], dockerEnvironment()];
+}
+
+function dockerCommand(args, silent = false, timeout = 30_000) {
+  return command(...dockerInvocation(args), silent, timeout);
+}
+
+function ageTool(program) {
+  return portable ? join(portable.ageDir, program) : program;
+}
+
+function backupHostHeadroom() {
+  const text = readFileSync("/proc/meminfo", "utf8");
+  const value = (label) => Math.floor(Number(text.match(new RegExp(`^${label}:\\s+([0-9]+)\\s+kB$`, "m"))?.[1]) / 1024);
+  const fs = statfsSync("/var/tmp", { bigint: true });
+  return { arch: process.arch, availableMemoryMiB: value("MemAvailable"), totalMemoryMiB: value("MemTotal"), freeDiskMiB: Number(fs.bsize * fs.bavail / 1048576n) };
 }
 
 export function probeBackupHost() {
@@ -83,16 +113,12 @@ export function probeBackupHost() {
     if (process.platform !== "linux" || process.getuid?.() !== 0) throw new Error("backup host requires the production deployment identity");
     const os = readFileSync("/etc/os-release", "utf8");
     const fields = [...os.matchAll(/^(ID|VERSION_ID)="?([a-zA-Z0-9._-]+)"?$/gm)].map((match) => match[2]);
-    const free = readFileSync("/proc/meminfo", "utf8").match(/^MemAvailable:\s+([0-9]+)\s+kB$/m);
-    const total = readFileSync("/proc/meminfo", "utf8").match(/^MemTotal:\s+([0-9]+)\s+kB$/m);
-    const fs = statfsSync("/var/tmp", { bigint: true });
-    const freeDiskMiB = Number(fs.bsize * fs.bavail / 1048576n);
+    const headroom = backupHostHeadroom();
     const tools = ["unshare", "nsenter", "runc", "crun", "podman", "containerd", "curl", "gzip", "tar", "apt-get", "systemd-run"];
     const available = tools.filter((program) => ["/usr/bin", "/usr/sbin", "/bin", "/sbin"].some((base) => {
       try { accessSync(join(base, program), constants.X_OK); return true; } catch { return false; }
     }));
-    console.log(JSON.stringify({ os: fields.join(" "), arch: process.arch, availableMemoryMiB: free ? Math.floor(Number(free[1]) / 1024) : null,
-      totalMemoryMiB: total ? Math.floor(Number(total[1]) / 1024) : null, freeDiskMiB, tools: available }));
+    console.log(JSON.stringify({ os: fields.join(" "), ...headroom, tools: available }));
   } catch (error) {
     console.error(error?.code ? "backup host capability probe failed" : error.message);
     process.exitCode = 1;
@@ -143,6 +169,102 @@ async function digest(path) {
   return hash.digest("hex");
 }
 
+const PORTABLE_ASSETS = [
+  { archive: "docker.tgz", url: "https://download.docker.com/linux/static/stable/x86_64/docker-29.10.1.tgz", sha: "061642059fa7f2ed9b2f04a327a951cff4249585cf04b2661c2a6539197c9962" },
+  { archive: "age.tgz", url: "https://api.github.com/repos/FiloSottile/age/releases/assets/535541903", sha: "cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10" },
+];
+
+async function withPortableTools(image, use, synthetic = false) {
+  if (process.platform !== "linux" || process.getuid?.() !== 0 || image !== PINNED_POSTGRES_17) throw new Error("invalid temporary backup host or image");
+  assertPortableResources(backupHostHeadroom());
+  if (statfsSync("/run").type !== 0x01021994) throw new Error("the credential directory is not backed by RAM");
+  const cgroup = readFileSync("/proc/self/cgroup", "utf8").trim().replace(/^0::/, "");
+  if (!/^\/system\.slice\/wavekb-backup-[a-z0-9-]+\.scope$/.test(cgroup)) throw new Error("temporary backup must run in its own resource scope");
+  const cgroupFiles = `/sys/fs/cgroup${cgroup}`;
+  const memoryMax = Number(readFileSync(join(cgroupFiles, "memory.max"), "utf8").trim());
+  const swapMax = readFileSync(join(cgroupFiles, "memory.swap.max"), "utf8").trim();
+  const [quota, period] = readFileSync(join(cgroupFiles, "cpu.max"), "utf8").trim().split(" ").map(Number);
+  if (!(memoryMax > 0 && memoryMax <= 608 * 1048576) || swapMax !== "0" || !(quota > 0 && quota / period <= 0.6)) throw new Error("temporary backup resource caps are not active");
+  process.umask(0o077);
+  const anchor = mkdtempSync("/var/tmp/wavekb-tools-");
+  const work = join(anchor, "volume");
+  const control = mkdtempSync("/run/wavekb-tools-");
+  let daemon;
+  let stopped;
+  let workMounted = false;
+  let controlMounted = false;
+  const terminate = () => daemon?.kill("SIGTERM");
+  process.once("SIGTERM", terminate);
+  process.once("SIGHUP", terminate);
+  process.once("SIGINT", terminate);
+  try {
+    mkdirSync(work, { mode: 0o700 });
+    const boundedVolume = join(anchor, "storage.ext4");
+    command("/usr/bin/fallocate", ["--length", "6G", boundedVolume], process.env, true);
+    command("/usr/sbin/mkfs.ext4", ["-Fq", boundedVolume], process.env, true);
+    command("/usr/bin/mount", ["-o", "loop,nosuid,nodev", boundedVolume, work], process.env, true);
+    workMounted = true;
+    command("/usr/bin/mount", ["-t", "tmpfs", "-o", "size=64m,mode=0700,nosuid,nodev", "tmpfs", control], process.env, true);
+    controlMounted = true;
+    for (const { archive, url, sha } of PORTABLE_ASSETS) {
+      const file = join(work, archive);
+      command("/usr/bin/curl", ["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--proto-redir", "=https", "--max-time", "240",
+        "--header", "Accept: application/octet-stream", "--output", file, url], process.env, true, 250_000);
+      if (await digest(file) !== sha) throw new Error("temporary tool did not match its reviewed SHA-256");
+      command("/usr/bin/tar", ["--extract", "--gzip", "--file", file, "--directory", work, "--no-same-owner", "--no-same-permissions"], process.env, true);
+      rmSync(file);
+    }
+    portable = { dockerDir: join(work, "docker"), ageDir: join(work, "age"), socket: join(control, "docker.sock"), control, cgroup };
+    for (const tool of [join(portable.dockerDir, "dockerd"), join(portable.dockerDir, "docker"), ageTool("age"), ageTool("age-keygen")]) accessSync(tool, constants.X_OK);
+    const isolatedConfig = join(control, "daemon.json");
+    writeFileSync(isolatedConfig, JSON.stringify({ features: { "containerd-snapshotter": false } }), { mode: 0o600, flag: "wx" });
+    daemon = spawn("/usr/bin/timeout", ["-k", "30", "1500", join(portable.dockerDir, "dockerd"), "--config-file", isolatedConfig,
+      "--host", `unix://${portable.socket}`, "--group", "root", "--data-root", join(work, "data"), "--exec-root", join(control, "exec"),
+      "--pidfile", join(control, "docker.pid"), "--storage-driver", "vfs", "--bridge=none", "--iptables=false", "--ip6tables=false", "--ip-forward=false",
+      "--exec-opt", "native.cgroupdriver=cgroupfs", "--cgroup-parent", cgroup, "--max-concurrent-downloads", "1",
+      "--ip-masq=false", "--userland-proxy=false", "--log-driver=none", "--containerd-namespace", "wavekb-backup", "--containerd-plugins-namespace", "wavekb-backup-plugins"],
+      { env: dockerEnvironment(), stdio: ["ignore", "ignore", synthetic ? "inherit" : "ignore"] });
+    stopped = new Promise((resolve) => { daemon.once("error", resolve); daemon.once("close", resolve); });
+    let ready = false;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      if (daemon.exitCode !== null) break;
+      try { dockerCommand(["version", "--format={{.Server.Version}}"], true, 2000); ready = true; break; } catch { await wait(1000); }
+    }
+    if (!ready) throw new Error("the temporary backup runtime could not start");
+    console.log("Temporary backup runtime ready; no host services were installed.");
+    dockerCommand(["image", "pull", image], true, 300_000);
+    return await use();
+  } finally {
+    process.removeListener("SIGTERM", terminate);
+    process.removeListener("SIGHUP", terminate);
+    process.removeListener("SIGINT", terminate);
+    if (daemon) {
+      terminate();
+      const finished = await Promise.race([stopped.then(() => true), wait(35_000, null, { ref: false }).then(() => false)]);
+      if (!finished) throw new Error("temporary runtime cleanup requires inspection");
+    }
+    portable = null;
+    // The caller runs in a private mount namespace, and both paths are newly owned.
+    if (controlMounted) command("/usr/bin/umount", [control], process.env, true);
+    rmSync(control, { recursive: true, force: true });
+    if (workMounted) command("/usr/bin/umount", [work], process.env, true);
+    rmSync(anchor, { recursive: true, force: true });
+  }
+}
+
+function sourceClient(params, image) {
+  if (!portable) return (program, args) => [program, args, params];
+  const pass = join(portable.control, "pgpass");
+  writeFileSync(pass, pgPassLine(params), { mode: 0o600, flag: "wx" });
+  const env = Object.entries(params).filter(([key]) => /^PG/.test(key) && key !== "PGPASSWORD" && key !== "PGSSLROOTCERT").flatMap(([key, value]) => ["--env", `${key}=${value}`]);
+  return (program, args) => dockerInvocation(["run", "--rm", "--pull=never", "--network=host", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+    "--security-opt=apparmor=unconfined",
+    "--log-driver=none", "--memory=160m", "--memory-swap=160m", "--cpus=0.5", "--pids-limit=32",
+    "--mount", `type=bind,src=${pass},dst=/run/wavekb-pgpass,readonly`, "--env", "PGPASSFILE=/run/wavekb-pgpass",
+    "--mount", `type=bind,src=${params.PGSSLROOTCERT},dst=/run/wavekb-ca.crt,readonly`, "--env", "PGSSLROOTCERT=/run/wavekb-ca.crt", ...env,
+    "--entrypoint=timeout", image, "-k", "5", program === "pg_dump" ? "560" : "20", program, ...args]);
+}
+
 async function withIsolatedDatabase(image, sourceMajor, use, synthetic = false) {
   if (!IMAGE.test(image)) throw new Error("an exact reviewed Supabase Postgres image digest is required");
   const entrypoint = JSON.parse(dockerCommand(["image", "inspect", "--format", "{{json .Config.Entrypoint}}", image]));
@@ -151,14 +273,16 @@ async function withIsolatedDatabase(image, sourceMajor, use, synthetic = false) 
   if (!Array.isArray(imageCommand) || imageCommand[0] !== "postgres") throw new Error("restore image uses an unknown PostgreSQL startup command");
   // Only a synthetic, credential-free fixture may expose database startup logs.
   const observability = synthetic ? ["--log-driver=local"] : ["--rm", "--log-driver=none"];
+  const limits = portable ? ["--memory=416m", "--memory-swap=416m", "--cpus=0.5", "--oom-score-adj=500", "--security-opt=apparmor=unconfined"] : ["--memory=1536m", "--memory-swap=1536m", "--cpus=1"];
+  const pgTuning = portable ? ["-c", "shared_buffers=32MB", "-c", "maintenance_work_mem=32MB", "-c", "max_parallel_workers=0", "-c", "autovacuum=off"] : [];
   // A throwaway password for this scratch cluster only. Supabase's init SQL
   // uses password authentication locally even with no network attached.
   const disposablePassword = randomBytes(24).toString("hex");
-  const container = dockerCommand(["create", "--pull=never", "--network=none", ...observability, "--memory=1536m", "--memory-swap=1536m", "--cpus=1", "--pids-limit=256",
-    "--tmpfs", "/var/lib/postgresql/data:rw,nosuid,nodev,mode=0700,size=1073741824", "--env", "PGDATA=/var/lib/postgresql/data",
+  const container = dockerCommand(["create", "--pull=never", "--network=none", ...observability, ...limits, "--pids-limit=256",
+    "--tmpfs", `/var/lib/postgresql/data:rw,nosuid,nodev,mode=0700,size=${portable ? 268435456 : 1073741824}`, "--env", "PGDATA=/var/lib/postgresql/data",
     "--env", "POSTGRES_USER=supabase_admin", "--env", "POSTGRES_DB=postgres",
     "--env", `POSTGRES_PASSWORD=${disposablePassword}`, "--env", `PGPASSWORD=${disposablePassword}`, "--entrypoint=timeout", image,
-    "-k", "15", "780", entrypoint[0], ...imageCommand, "-c", "listen_addresses=127.0.0.1", "-c", "logging_collector=off", "-c", "log_destination=stderr"]);
+    "-k", "15", "780", entrypoint[0], ...imageCommand, ...pgTuning, "-c", "listen_addresses=127.0.0.1", "-c", "logging_collector=off", "-c", "log_destination=stderr"]);
   if (!/^[a-f0-9]{64}$/.test(container)) throw new Error("could not verify isolated restore container identity");
   const exec = (...args) => ["exec", "-u", "postgres", container, ...args];
   try {
@@ -173,11 +297,20 @@ async function withIsolatedDatabase(image, sourceMajor, use, synthetic = false) 
       }
     }
     if (!ready) throw new Error("isolated restore database did not start");
+    if (portable) {
+      const pid = dockerCommand(["inspect", "--format={{.State.Pid}}", container]);
+      if (!/^[1-9][0-9]*$/.test(pid) || !readFileSync(`/proc/${pid}/cgroup`, "utf8").split("\n").some((line) => line.startsWith(`0::${portable.cgroup}/`))) {
+        throw new Error("the isolated recovery process is not under the temporary resource limits");
+      }
+    }
     const targetMajor = Number(dockerCommand(exec("psql", "-XAt", "-U", "supabase_admin", "-d", "postgres", "-c", "show server_version_num"))) / 10_000;
     if (Math.floor(targetMajor) !== sourceMajor) throw new Error("backup restore database has a different PostgreSQL major");
     return await use(container, exec);
   } catch (error) {
-    if (synthetic) spawnSync("docker", [...DOCKER, "logs", "--tail", "60", container], { env: dockerEnvironment(), stdio: ["ignore", "inherit", "inherit"], timeout: 5000 });
+    if (synthetic) {
+      const [program, args, env] = dockerInvocation(["logs", "--tail", "60", container]);
+      spawnSync(program, args, { env, stdio: ["ignore", "inherit", "inherit"], timeout: 5000 });
+    }
     throw error;
   } finally {
     try { dockerCommand(["rm", "--force", "--volumes", container], true); }
@@ -188,7 +321,8 @@ async function withIsolatedDatabase(image, sourceMajor, use, synthetic = false) 
 async function isolatedRestore(archive, image, sourceMajor, identity = ARCHIVE_KEY, check = VERIFY_SQL, synthetic = false) {
   return withIsolatedDatabase(image, sourceMajor, async (container, exec) => {
     dockerCommand(exec("createdb", "--username=supabase_admin", "--template=template0", "wavekb_restore_check"));
-    await transfer(["age", ["--decrypt", "--identity", identity, archive]], ["docker", [...DOCKER, "exec", "-i", "-u", "postgres", container, "pg_restore", "--username=supabase_admin", "--exit-on-error", "--single-transaction", "--dbname=wavekb_restore_check"], dockerEnvironment()]);
+    await transfer([ageTool("age"), ["--decrypt", "--identity", identity, archive]], dockerInvocation(["exec", "-i", "-u", "postgres", container,
+      "pg_restore", "--username=supabase_admin", "--exit-on-error", "--single-transaction", "--dbname=wavekb_restore_check"]));
     const restored = dockerCommand(exec("psql", "-XAt", "-U", "supabase_admin", "--set=ON_ERROR_STOP=1", "-d", "wavekb_restore_check", "-c", check));
     if (restored !== BEFORE) throw new Error("isolated restore did not recover the expected schema and tables");
     return restored;
@@ -202,8 +336,8 @@ export async function runSyntheticRestore({ image, major }) {
   try {
     const identity = join(work, "fixture.agekey");
     const archive = join(work, "fixture.pgdump.age");
-    command("age-keygen", ["--output", identity], process.env, true);
-    const recipient = command("age-keygen", ["-y", identity]);
+    command(ageTool("age-keygen"), ["--output", identity], process.env, true);
+    const recipient = command(ageTool("age-keygen"), ["-y", identity]);
     await withIsolatedDatabase(image, major, async (_container, exec) => {
       dockerCommand(exec("createdb", "--username=supabase_admin", "--template=template0", "wavekb_fixture_source"));
       const fixture = `
@@ -222,8 +356,8 @@ export async function runSyntheticRestore({ image, major }) {
       `;
       // Role names in fixtures must be supplied by both Supabase images.
       dockerCommand(exec("psql", "-Xq", "-U", "supabase_admin", "--set=ON_ERROR_STOP=1", "-d", "wavekb_fixture_source", "-c", fixture), true);
-      await transfer(["docker", [...DOCKER, ...exec("pg_dump", "-U", "supabase_admin", "--format=custom", "wavekb_fixture_source")], dockerEnvironment()],
-        ["age", ["--recipient", recipient, "--output", archive]]);
+      await transfer(dockerInvocation(exec("pg_dump", "-U", "supabase_admin", "--format=custom", "wavekb_fixture_source")),
+        [ageTool("age"), ["--recipient", recipient, "--output", archive]]);
     }, true);
     await isolatedRestore(archive, image, major, identity, `${VERIFY_SQL}
       and (select sum(id) from public.profiles) = 5
@@ -243,31 +377,39 @@ export async function runSyntheticRestore({ image, major }) {
 async function backup({ releaseSha, image, dbUrl, caPath }) {
   if (!SHA.test(releaseSha) || !IMAGE.test(image) || process.getuid?.() !== 0) throw new Error("backup requires a pinned release, pinned restore image, and server administrator");
   process.umask(0o077);
-  for (const program of ["age", "age-keygen", "psql", "pg_dump", "docker"]) command(program, ["--version"], process.env, true);
+  for (const program of (portable ? [ageTool("age"), ageTool("age-keygen")] : ["age", "age-keygen", "psql", "pg_dump", "docker"])) command(program, ["--version"], process.env, true);
   const publicEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PG|^WAVEKB_BACKUP_/.test(key)));
   const source = sourceEnvironment(dbUrl, caPath);
-  if (command("psql", ["-XAtw", "--set=ON_ERROR_STOP=1", "-c", VERIFY_SQL], source) !== BEFORE) throw new Error("unexpected source database schema");
-  const version = Number(command("psql", ["-XAtw", "--set=ON_ERROR_STOP=1", "-c", "show server_version_num"], source));
+  const client = sourceClient(source, image);
+  const query = (sql) => command(...client("psql", ["-XAtw", "--set=ON_ERROR_STOP=1", "-c", sql]));
+  if (query(VERIFY_SQL) !== BEFORE) throw new Error("unexpected source database schema");
+  const version = Number(query("show server_version_num"));
   if (!Number.isInteger(version) || version < 150_000) throw new Error("source PostgreSQL version could not be verified");
+  if (portable) {
+    const size = Number(query("select pg_database_size(current_database())"));
+    if (!Number.isSafeInteger(size) || size <= 0 || size > 115 * 1048576) throw new Error("production database exceeds the safe same-host restore capacity");
+    console.log(`Source size ${Math.ceil(size / 1048576)} MiB is within the temporary recovery limit.`);
+    if (backupHostHeadroom().availableMemoryMiB < 350) throw new Error("production host no longer has enough memory reserve");
+  }
   dockerCommand(["image", "inspect", "--format", "{{.Id}}", image]);
   privateDirectory(BACKUPS);
   privateDirectory(KEY_DIR);
   try { privateLocation(ARCHIVE_KEY, "file"); } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    command("age-keygen", ["--output", ARCHIVE_KEY], publicEnv, true);
+    command(ageTool("age-keygen"), ["--output", ARCHIVE_KEY], publicEnv, true);
     privateLocation(ARCHIVE_KEY, "file");
   }
-  const recipient = command("age-keygen", ["-y", ARCHIVE_KEY], publicEnv);
+  const recipient = command(ageTool("age-keygen"), ["-y", ARCHIVE_KEY], publicEnv);
   if (!AGE_RECIPIENT.test(recipient)) throw new Error("invalid backup recipient");
   const createdAt = new Date().toISOString();
   const name = `${releaseSha}-${randomBytes(8).toString("hex")}`;
   const pending = `${BACKUPS}/${name}.partial`;
   const archive = `${BACKUPS}/${name}.pgdump.age`;
   try {
-    await transfer(["pg_dump", ["--format=custom", "--no-password", "--lock-wait-timeout=5000"], source], ["age", ["--recipient", recipient, "--output", pending], publicEnv]);
+    await transfer(client("pg_dump", ["--format=custom", "--no-password", "--lock-wait-timeout=5000"]), [ageTool("age"), ["--recipient", recipient, "--output", pending], publicEnv]);
     privateLocation(pending, "file");
     const restoredSchema = await isolatedRestore(pending, image, Math.floor(version / 10_000));
-    const receipt = { releaseSha, createdAt, sourceSchema: BEFORE, restoredSchema, archiveDigest: await digest(pending), recipient, restoreVerified: true, archive };
+    const receipt = { releaseSha, createdAt, sourceSchema: BEFORE, restoredSchema, archiveDigest: await digest(pending), keyDigest: await digest(ARCHIVE_KEY), recipient, restoreVerified: true, archive };
     if (!verifiedBackupReceipt(receipt, releaseSha, new Date(), recipient)) throw new Error("backup receipt failed verification");
     renameSync(pending, archive);
     writeFileSync(`${BACKUPS}/${name}.json`, `${JSON.stringify(receipt)}\n`, { mode: 0o600, flag: "wx" });
@@ -282,6 +424,15 @@ export async function runProductionBackup(args) {
   catch (error) { console.error(error?.code ? "backup failed on the production host" : error.message); process.exitCode = 1; }
 }
 
+export async function runPortableBackup(args) {
+  try { await withPortableTools(args.image, () => backup(args)); }
+  catch (error) { console.error(error?.code ? "temporary backup failed on the production host" : error.message); process.exitCode = 1; }
+}
+
+export async function runPortableSyntheticRestore({ image, major }) {
+  await withPortableTools(image, () => runSyntheticRestore({ image, major }), true);
+}
+
 export async function confirmProductionBackup(releaseSha, receiptId) {
   try {
     if (!SHA.test(releaseSha) || !/^[a-f0-9]{40}-[a-f0-9]{16}$/.test(receiptId) || !receiptId.startsWith(`${releaseSha}-`) || process.getuid?.() !== 0) throw new Error("invalid backup receipt identity");
@@ -291,8 +442,8 @@ export async function confirmProductionBackup(releaseSha, receiptId) {
     const receipt = JSON.parse(readFileSync(metadata, "utf8"));
     const archive = `${BACKUPS}/${receiptId}.pgdump.age`;
     privateLocation(ARCHIVE_KEY, "file");
-    const recipient = command("age-keygen", ["-y", ARCHIVE_KEY]);
-    if (!verifiedBackupReceipt(receipt, releaseSha, new Date(), recipient) || receipt.archive !== archive) throw new Error("backup receipt or key does not match this release");
+    if (!verifiedBackupReceipt(receipt, releaseSha, new Date(), receipt.recipient) || receipt.archive !== archive ||
+      typeof receipt.keyDigest !== "string" || await digest(ARCHIVE_KEY) !== receipt.keyDigest) throw new Error("backup receipt or key does not match this release");
     privateLocation(archive, "file");
     if (await digest(archive) !== receipt.archiveDigest) throw new Error("backup archive verification failed");
     console.log("Verified encrypted database backup matches the release.");

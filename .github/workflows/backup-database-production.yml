@@ -10,7 +10,7 @@ on:
       operation:
         description: Inspect host resources, probe database connectivity, or create and restore the encrypted backup
         type: choice
-        options: [host, probe, backup]
+        options: [host, probe, backup, portable]
         default: probe
       restore_image:
         description: Reviewed Supabase Postgres image pinned by digest and provisioned on the production host
@@ -53,12 +53,19 @@ jobs:
           test "$GITHUB_REF" = refs/heads/main
           test "$CONFIRMATION" = BACKUP_WAVEKB_DATABASE
           [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          remote_runner='sudo -n /usr/bin/node --input-type=module -'
           case "$OPERATION" in
             host) entry=probeBackupHost; RESTORE_IMAGE='' ;;
             probe) entry=probeProductionBackup; RESTORE_IMAGE='' ;;
             backup)
               entry=runProductionBackup
               [[ "$RESTORE_IMAGE" =~ ^(docker\.io/)?supabase/postgres@sha256:[a-f0-9]{64}$ ]]
+              ;;
+            portable)
+              entry=runPortableBackup
+              test "$RESTORE_IMAGE" = supabase/postgres@sha256:ac581882596ed0e46937ea6dd53a627d09f53e005d7264c2082a7ff7b62eaaca
+              [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
+              remote_runner="sudo -n /usr/bin/systemd-run --scope --quiet --unit=wavekb-backup-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT} --property=Delegate=yes --property=MemoryMax=608M --property=MemorySwapMax=0 --property=CPUQuota=60% --property=RuntimeMaxSec=27min /usr/bin/unshare --mount --propagation private /usr/bin/node --input-type=module -"
               ;;
             *) exit 1 ;;
           esac
@@ -91,4 +98,4 @@ jobs:
             printf '", "base64").toString("utf8"), caPath: "/etc/ssl/certs/ca-certificates.crt" });\n'
           } | ssh -T -i "$ssh_dir/deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
             -o "UserKnownHostsFile=$ssh_dir/known_hosts" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            'sudo -n /usr/bin/node --input-type=module -'
+            "$remote_runner"

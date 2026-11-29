@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { assertProductionMigrationConnection, productionBackupConnection, verifiedBackupReceipt } from "../scripts/wavekb-database-backup.mjs";
+import { assertPortableResources, pgPassLine, productionBackupConnection, assertProductionMigrationConnection, verifiedBackupReceipt } from "../scripts/wavekb-database-backup.mjs";
 
 const ref = "odmtxwlnlvwldrjttyqu";
 const uri = `postgresql://postgres.${ref}:fixture%2Bpassword@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=prefer&options=override`;
@@ -22,6 +22,20 @@ test("the existing migration connection may not override the checked backup data
   assert.throws(() => assertProductionMigrationConnection(`${base}?host=unrelated.invalid`), /ambiguous/);
   assert.throws(() => assertProductionMigrationConnection(`${base}?dbname=another`), /ambiguous/);
   assert.throws(() => assertProductionMigrationConnection(base.replace(ref, "another-project")), /invalid/);
+});
+
+test("the transient tool runner fails before touching production if the host lacks safe headroom", () => {
+  const limits = { arch: "x64", availableMemoryMiB: 817, freeDiskMiB: 21077 };
+  assert.doesNotThrow(() => assertPortableResources(limits));
+  assert.throws(() => assertPortableResources({ ...limits, availableMemoryMiB: 600 }), /insufficient/);
+  assert.throws(() => assertPortableResources({ ...limits, freeDiskMiB: 1024 }), /insufficient/);
+  assert.throws(() => assertPortableResources({ ...limits, arch: "arm64" }), /architecture/);
+});
+
+test("source password is confined to an exact pgpass entry with literal escaping", () => {
+  const params = productionBackupConnection(uri.replace("fixture%2Bpassword", "one%3Atwo%5Cthree"), "/etc/ssl/certs/ca-certificates.crt");
+  assert.equal(pgPassLine(params), `aws-0-ap-southeast-1.pooler.supabase.com:5432:postgres:postgres.${ref}:one\\:two\\\\three\n`);
+  assert.throws(() => pgPassLine({ ...params, PGPASSWORD: "one\n*:*:any:any:two" }), /invalid/);
 });
 
 test("only a same-release archive independently restored to the old marker can unlock the migration", () => {

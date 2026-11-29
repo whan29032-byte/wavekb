@@ -50,3 +50,21 @@ jobs:
           set -Eeuo pipefail
           node --test tests/wavekb-database-backup.test.mjs
           node --input-type=module -e 'import { runSyntheticRestore } from "./scripts/wavekb-database-backup.mjs"; await runSyntheticRestore({image: process.env.IMAGE, major: Number(process.env.PG_MAJOR)});'
+  portable-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify fresh transient tools and limited-memory recovery without real data
+        run: |
+          set -Eeuo pipefail
+          sudo -n /usr/bin/systemd-run --scope --quiet --unit=wavekb-backup-fixture \
+            --property=Delegate=yes --property=MemoryMax=608M --property=MemorySwapMax=0 \
+            --property=CPUQuota=60% --property=RuntimeMaxSec=27min \
+            /usr/bin/unshare --mount --propagation private "$(command -v node)" \
+            --input-type=module -e 'import { runPortableSyntheticRestore } from "./scripts/wavekb-database-backup.mjs"; await runPortableSyntheticRestore({image: "supabase/postgres@sha256:ac581882596ed0e46937ea6dd53a627d09f53e005d7264c2082a7ff7b62eaaca", major: 17});'
