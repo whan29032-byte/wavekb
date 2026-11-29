@@ -15,6 +15,10 @@ const workflow = yaml.load(fs.readFileSync(new URL("../.github/workflows/deploy-
 const steps = workflow.jobs["build-and-deploy"].steps;
 const backendWorkflow = yaml.load(fs.readFileSync(new URL("../.github/workflows/deploy-backend-production.yml", import.meta.url), "utf8"));
 const backendSteps = backendWorkflow.jobs["migrate-and-deploy"].steps;
+const backupWorkflow = yaml.load(fs.readFileSync(new URL("../.github/workflows/backup-database-production.yml", import.meta.url), "utf8"));
+const backupSteps = backupWorkflow.jobs.backup.steps;
+const backupFixture = yaml.load(fs.readFileSync(new URL("../.github/workflows/verify-database-backup.yml", import.meta.url), "utf8"));
+const fixtureSteps = backupFixture.jobs["synthetic-restore"].steps;
 const diagnosticWorkflow = yaml.load(fs.readFileSync(new URL("../.github/workflows/diagnose-next-production.yml", import.meta.url), "utf8"));
 const diagnosticSteps = diagnosticWorkflow.jobs.diagnose.steps;
 const mailWorkflow = yaml.load(fs.readFileSync(new URL("../.github/workflows/verify-mentor-email-delivery.yml", import.meta.url), "utf8"));
@@ -43,10 +47,41 @@ test("persistent candidate runs owned standalone SQLite browser and worker gates
 });
 
 test("every emitted workflow shell program parses before a runner can execute it", () => {
-  for (const step of [...steps, ...backendSteps, ...diagnosticSteps, ...mailSteps, ...verificationSteps, ...publicVerificationSteps, ...discordConfigurationSteps].filter((item) => item.run)) {
+  for (const step of [...steps, ...backendSteps, ...backupSteps, ...fixtureSteps, ...diagnosticSteps, ...mailSteps, ...verificationSteps, ...publicVerificationSteps, ...discordConfigurationSteps].filter((item) => item.run)) {
     const result = spawnSync("bash", ["-n"], { input: step.run, encoding: "utf8" });
     assert.equal(result.status, 0, `${step.name}: ${result.stderr}`);
   }
+});
+
+test("the actual production gate requires a verified receipt and seven minutes of safe Edge on the first Academy cutover", () => {
+  const guard = backendSteps.find((step) => step.name.startsWith("Verify recovery-only mentor Edge"));
+  const sha = "a".repeat(40);
+  const probes = `
+curl() {
+  case "$*" in
+    *wavekb_schema_version*) printf '"%s"\\n' "$FIXTURE_SCHEMA" ;;
+    *mentor-checkout*) echo 'edge-probe' >&2; test "$FIXTURE_EDGE" = true || return 22; printf 'x-wavekb-mentor-checkout: recovery-only-v1\\r\\n' ;;
+    *) return 22 ;;
+  esac
+}
+ssh() { command cat > /dev/null; echo 'receipt-verified' >&2; test "$FIXTURE_RECEIPT" = true; }
+sleep() { echo "drain-$1" >&2; }
+`;
+  const run = (overrides = {}) => spawnSync("bash", ["-c", probes + guard.run], { encoding: "utf8", env: {
+    ...process.env, GITHUB_SHA: sha, GITHUB_OUTPUT: "/dev/null", ACADEMY_BACKUP_VERIFIED: "true", ACADEMY_BACKUP_RECEIPT: `${sha}-${"b".repeat(16)}`, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "fixture-key",
+    FIXTURE_SCHEMA: "202611270005", FIXTURE_EDGE: "true", FIXTURE_RECEIPT: "true", DEPLOY_USER: "deploy", DEPLOY_HOST: "unused.invalid", ...overrides,
+  } });
+  const first = run();
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.stderr.match(/receipt-verified/g)?.length, 1);
+  assert.equal(first.stderr.match(/edge-probe/g)?.length, 8);
+  assert.equal(first.stderr.match(/drain-60/g)?.length, 7);
+  for (const failure of [{ ACADEMY_BACKUP_RECEIPT: "" }, { FIXTURE_RECEIPT: "false" }, { FIXTURE_EDGE: "false" }, { FIXTURE_SCHEMA: "202611270004" }]) {
+    assert.notEqual(run(failure).status, 0, JSON.stringify(failure));
+  }
+  const rerun = run({ FIXTURE_SCHEMA: "202611290007", ACADEMY_BACKUP_VERIFIED: "false", ACADEMY_BACKUP_RECEIPT: "" });
+  assert.equal(rerun.status, 0, rerun.stderr);
+  assert.equal(rerun.stderr.trim(), "edge-probe");
 });
 
 test("full book and real image completion gates run before upload and before finalizing production without retries", () => {

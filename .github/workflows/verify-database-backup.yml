@@ -1,0 +1,52 @@
+name: Verify WaveKB database backup fixture
+
+on:
+  pull_request:
+    paths:
+      - scripts/wavekb-database-backup.mjs
+      - .github/workflows/*database-backup*.yml
+      - .github/workflows/backup-database-production.yml
+  push:
+    paths:
+      - scripts/wavekb-database-backup.mjs
+      - .github/workflows/*database-backup*.yml
+      - .github/workflows/backup-database-production.yml
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - major: 15
+            image: supabase/postgres@sha256:af083ef64d0408c8f098ee6f5c364a59b26f36fbc0f3a334a62c5c1d57362e9b
+          - major: 17
+            image: supabase/postgres@sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install encryption tool in disposable runner and pull official pinned image
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y -qq age
+          docker --host=unix:///var/run/docker.sock pull "$IMAGE"
+      - name: Check configuration and restore synthetic data without network access
+        env:
+          IMAGE: ${{ matrix.image }}
+          PG_MAJOR: ${{ matrix.major }}
+        run: |
+          set -Eeuo pipefail
+          node --test tests/wavekb-database-backup.test.mjs
+          node --input-type=module -e 'import { runSyntheticRestore } from "./scripts/wavekb-database-backup.mjs"; await runSyntheticRestore({image: process.env.IMAGE, major: Number(process.env.PG_MAJOR)});'

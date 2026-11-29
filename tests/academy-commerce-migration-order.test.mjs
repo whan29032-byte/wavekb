@@ -33,7 +33,6 @@ test("the one Academy cutover requires the live trading schema and closed hosted
   const workflow = await readFile(new URL("../.github/workflows/deploy-backend-production.yml", import.meta.url), "utf8");
   assert.ok(workflow.indexOf("Verify recovery-only mentor Edge") < workflow.indexOf("Pause AI worker"));
   assert.match(workflow, /x-wavekb-mentor-checkout: recovery-only-v1/i);
-  assert.match(workflow, /for attempt in 1 2 3 4 5 6 7 8; do[\s\S]*if \[\[ "\$attempt" -lt 8 \]\]; then sleep 60; fi/);
   assert.match(cutover, /clock_timestamp\(\)-interval '7 minutes'/);
   assert.match(workflow, /-v ON_ERROR_STOP=1 -f scripts\/academy-commerce-cutover\.sql/);
 });

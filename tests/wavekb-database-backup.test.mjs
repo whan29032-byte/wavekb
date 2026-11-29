@@ -1,0 +1,40 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { assertProductionMigrationConnection, productionBackupConnection, verifiedBackupReceipt } from "../scripts/wavekb-database-backup.mjs";
+
+const ref = "odmtxwlnlvwldrjttyqu";
+const uri = `postgresql://postgres.${ref}:fixture%2Bpassword@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=prefer&options=override`;
+
+test("the backup can reach only the configured production project with authenticated TLS and a read-only default", () => {
+  const result = productionBackupConnection(uri, "/etc/ssl/certs/ca-certificates.crt");
+  assert.deepEqual(result, {
+    PGHOST: "aws-0-ap-southeast-1.pooler.supabase.com", PGPORT: "5432", PGUSER: `postgres.${ref}`, PGPASSWORD: "fixture+password", PGDATABASE: "postgres",
+    PGSSLMODE: "verify-full", PGSSLROOTCERT: "/etc/ssl/certs/ca-certificates.crt", PGCONNECT_TIMEOUT: "10", PGOPTIONS: "-c default_transaction_read_only=on",
+  });
+  for (const invalid of [uri.replace(ref, "another-project"), uri.replace("5432", "6543"), uri.replace("supabase.com", "supabase.com.invalid"), uri.replace("/postgres?", "/other?"), uri.replace("fixture%2Bpassword", "%00"), "postgresql://prod:password@127.0.0.1/postgres"]) {
+    assert.throws(() => productionBackupConnection(invalid, "/etc/ssl/certs/ca-certificates.crt"), { message: "invalid production backup connection" });
+  }
+});
+
+test("the existing migration connection may not override the checked backup database target", () => {
+  const base = uri.split("?")[0];
+  assert.doesNotThrow(() => assertProductionMigrationConnection(`${base}?sslmode=require`));
+  assert.throws(() => assertProductionMigrationConnection(`${base}?host=unrelated.invalid`), /ambiguous/);
+  assert.throws(() => assertProductionMigrationConnection(`${base}?dbname=another`), /ambiguous/);
+  assert.throws(() => assertProductionMigrationConnection(base.replace(ref, "another-project")), /invalid/);
+});
+
+test("only a same-release archive independently restored to the old marker can unlock the migration", () => {
+  const expectedSha = "a".repeat(40);
+  const receipt = { releaseSha: expectedSha, createdAt: "2026-11-29T14:00:00.000Z", sourceSchema: "202611270005", restoredSchema: "202611270005", archiveDigest: "b".repeat(64), recipient: "age1qg3dyea0v7ya0cxxzj0fm8", restoreVerified: true };
+  const now = new Date("2026-11-29T14:30:00.000Z");
+  const valid = (candidate = receipt, sha = expectedSha, time = now, recipient = receipt.recipient) => verifiedBackupReceipt(candidate, sha, time, recipient);
+  assert.equal(valid(), true);
+  assert.equal(valid({ ...receipt, restoreVerified: false }), false);
+  assert.equal(valid({ ...receipt, restoredSchema: "202611290007" }), false);
+  assert.equal(valid({ ...receipt, archiveDigest: null }), false);
+  assert.equal(valid(receipt, "c".repeat(40)), false);
+  assert.equal(valid(receipt, expectedSha, new Date("2026-11-29T13:59:00Z")), false);
+  assert.equal(valid(receipt, expectedSha, new Date("2026-11-30T14:00:01Z")), false);
+  assert.equal(valid(receipt, expectedSha, now, "age1someotherpublickey"), false);
+});

@@ -11,6 +11,10 @@ on:
         description: "Verify a recent recoverable Supabase restore point before the Academy cutover"
         type: boolean
         default: false
+      academy_backup_receipt:
+        description: "Receipt from the isolated encrypted database restore job for this exact commit"
+        required: false
+        type: string
       private_research:
         description: "Preserve configuration, or enable/disable the reviewed private research artifact (never enables the model)"
         required: true
@@ -185,20 +189,44 @@ jobs:
           REMOTE
 
       - name: Verify recovery-only mentor Edge before touching production schema
+        id: academy_ready
         env:
           ACADEMY_BACKUP_VERIFIED: ${{ inputs.academy_backup_verified }}
+          ACADEMY_BACKUP_RECEIPT: ${{ inputs.academy_backup_receipt }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_PGarmRpGdqoro6CGEmxsxw_LO0eWVAL
         run: |
           set -Eeuo pipefail
-          test "$ACADEMY_BACKUP_VERIFIED" = true
+          live_schema=$(curl --fail --silent --show-error --max-time 15 \
+            -H "apikey: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}" -H 'content-type: application/json' -d '{}' \
+            'https://odmtxwlnlvwldrjttyqu.supabase.co/rest/v1/rpc/wavekb_schema_version' | tr -d '"[:space:]')
+          case "$live_schema" in
+            202611270005)
+              test "$ACADEMY_BACKUP_VERIFIED" = true
+              [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+              [[ "$ACADEMY_BACKUP_RECEIPT" =~ ^${GITHUB_SHA}-[a-f0-9]{16}$ ]]
+              [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+              {
+                cat scripts/wavekb-database-backup.mjs
+                printf '\nawait confirmProductionBackup("%s", "%s");\n' "$GITHUB_SHA" "$ACADEMY_BACKUP_RECEIPT"
+              } | ssh -T -i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+                "${DEPLOY_USER}@${DEPLOY_HOST}" 'sudo -n /usr/bin/node --input-type=module -'
+              drain_checks=8
+              ;;
+            202611290007) drain_checks=1 ;; # Already migrated; keep checking the safe Edge version on code retries.
+            *) echo 'Unexpected Academy schema marker'; exit 1 ;;
+          esac
           # Wait longer than the hosted worker time limit (400s) after observing
           # the recovery-only version, so old in-flight POST creators can drain.
           # https://supabase.com/docs/guides/functions/limits
-          for attempt in 1 2 3 4 5 6 7 8; do
+          for (( attempt=1; attempt<=drain_checks; attempt++ )); do
             curl --fail --silent --show-error --max-time 15 -X OPTIONS -D - -o /dev/null \
               'https://odmtxwlnlvwldrjttyqu.supabase.co/functions/v1/mentor-checkout' \
               | tr -d '\r' | grep -Fxi 'x-wavekb-mentor-checkout: recovery-only-v1' > /dev/null
-            if [[ "$attempt" -lt 8 ]]; then sleep 60; fi
+            if [[ "$attempt" -lt "$drain_checks" ]]; then sleep 60; fi
           done
+          printf 'observed_schema=%s\n' "$live_schema" >> "$GITHUB_OUTPUT"
 
       - name: Pause AI worker before wallet schema cutover
         id: pause_wallet_worker
@@ -231,14 +259,17 @@ jobs:
         id: database_schema
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ACADEMY_GATED_SCHEMA: ${{ steps.academy_ready.outputs.observed_schema }}
         run: |
           set -Eeuo pipefail
           test -n "$SUPABASE_DB_URL"
+          node --input-type=module -e 'import { assertProductionMigrationConnection } from "./scripts/wavekb-database-backup.mjs"; assertProductionMigrationConnection(process.env.SUPABASE_DB_URL);'
           expected_schema=$(node scripts/trading-release-preflight.mjs --schema-version)
           [[ "$expected_schema" =~ ^[0-9]{12}$ ]]
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client
           schema_before=$(psql "$SUPABASE_DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c 'select public.wavekb_schema_version();' | tr -d '[:space:]')
+          test "$schema_before" = "$ACADEMY_GATED_SCHEMA"
           # Validate the marker before any DDL, then repair this marker-neutral
           # baseline even when the latest version has already been recorded.
           case "$schema_before" in
