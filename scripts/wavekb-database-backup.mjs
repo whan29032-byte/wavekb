@@ -1,6 +1,6 @@
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { createReadStream, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, constants, createReadStream, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
@@ -76,6 +76,27 @@ function dockerEnvironment() {
 
 function dockerCommand(args, silent = false) {
   return command("docker", [...DOCKER, ...args], dockerEnvironment(), silent);
+}
+
+export function probeBackupHost() {
+  try {
+    if (process.platform !== "linux" || process.getuid?.() !== 0) throw new Error("backup host requires the production deployment identity");
+    const os = readFileSync("/etc/os-release", "utf8");
+    const fields = [...os.matchAll(/^(ID|VERSION_ID)="?([a-zA-Z0-9._-]+)"?$/gm)].map((match) => match[2]);
+    const free = readFileSync("/proc/meminfo", "utf8").match(/^MemAvailable:\s+([0-9]+)\s+kB$/m);
+    const total = readFileSync("/proc/meminfo", "utf8").match(/^MemTotal:\s+([0-9]+)\s+kB$/m);
+    const fs = statfsSync("/var/tmp", { bigint: true });
+    const freeDiskMiB = Number(fs.bsize * fs.bavail / 1048576n);
+    const tools = ["unshare", "nsenter", "runc", "crun", "podman", "containerd", "curl", "gzip", "tar", "apt-get", "systemd-run"];
+    const available = tools.filter((program) => ["/usr/bin", "/usr/sbin", "/bin", "/sbin"].some((base) => {
+      try { accessSync(join(base, program), constants.X_OK); return true; } catch { return false; }
+    }));
+    console.log(JSON.stringify({ os: fields.join(" "), arch: process.arch, availableMemoryMiB: free ? Math.floor(Number(free[1]) / 1024) : null,
+      totalMemoryMiB: total ? Math.floor(Number(total[1]) / 1024) : null, freeDiskMiB, tools: available }));
+  } catch (error) {
+    console.error(error?.code ? "backup host capability probe failed" : error.message);
+    process.exitCode = 1;
+  }
 }
 
 export function probeProductionBackup({ dbUrl, caPath }) {

@@ -8,9 +8,9 @@ on:
         type: string
         required: true
       operation:
-        description: Probe production capabilities without exporting data, or create and restore the encrypted backup
+        description: Inspect host resources, probe database connectivity, or create and restore the encrypted backup
         type: choice
-        options: [probe, backup]
+        options: [host, probe, backup]
         default: probe
       restore_image:
         description: Reviewed Supabase Postgres image pinned by digest and provisioned on the production host
@@ -54,6 +54,7 @@ jobs:
           test "$CONFIRMATION" = BACKUP_WAVEKB_DATABASE
           [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
           case "$OPERATION" in
+            host) entry=probeBackupHost; RESTORE_IMAGE='' ;;
             probe) entry=probeProductionBackup; RESTORE_IMAGE='' ;;
             backup)
               entry=runProductionBackup
@@ -63,8 +64,12 @@ jobs:
           esac
           [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
           [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
-          test -n "$SUPABASE_DB_URL"
-          db_url_for_pinned_host=$SUPABASE_DB_URL
+          if [[ "$OPERATION" = host ]]; then
+            db_url_for_pinned_host=''
+          else
+            test -n "$SUPABASE_DB_URL"
+            db_url_for_pinned_host=$SUPABASE_DB_URL
+          fi
           deploy_key_for_pinned_host=$DEPLOY_SSH_KEY
           unset SUPABASE_DB_URL DEPLOY_SSH_KEY
           ssh_dir=$(mktemp -d "$RUNNER_TEMP/wavekb-backup-ssh.XXXXXXXX")
