@@ -246,7 +246,7 @@ async function withPortableTools(image, use, synthetic = false) {
       try { dockerCommand(["version", "--format={{.Server.Version}}"], true, 2000); ready = true; break; } catch { await wait(1000); }
     }
     if (!ready) throw new Error("the temporary backup runtime could not start");
-    if (dockerCommand(["info", "--format={{.Driver}} {{.CgroupDriver}}"], true) !== "overlay2 cgroupfs") {
+    if (dockerCommand(["info", "--format={{.Driver}} {{.CgroupDriver}}"]) !== "overlay2 cgroupfs") {
       throw new Error("the temporary backup runtime did not honor the reviewed disk and cgroup configuration");
     }
     console.log("Temporary backup runtime ready; no host services were installed.");
@@ -275,7 +275,7 @@ function sourceClient(params, image) {
   const pass = join(portable.control, "pgpass");
   writeFileSync(pass, pgPassLine(params), { mode: 0o600, flag: "wx" });
   const env = Object.entries(params).filter(([key]) => /^PG/.test(key) && key !== "PGPASSWORD" && key !== "PGSSLROOTCERT").flatMap(([key, value]) => ["--env", `${key}=${value}`]);
-  return (program, args) => dockerInvocation(["run", "--rm", "--pull=never", "--network=host", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+  return (program, args) => dockerInvocation(["run", "--rm", "--pull=never", "--network=host", "--read-only", "--user=0:0", "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "--security-opt=apparmor=unconfined",
     "--log-driver=none", "--memory=160m", "--memory-swap=160m", "--cpus=0.5", "--pids-limit=32",
     "--mount", `type=bind,src=${pass},dst=/run/wavekb-pgpass,readonly`, "--env", "PGPASSFILE=/run/wavekb-pgpass",
@@ -450,7 +450,19 @@ export async function runPortableBackup(args) {
 }
 
 export async function runPortableSyntheticRestore({ image, major }) {
-  await withPortableTools(image, () => runSyntheticRestore({ image, major }), true);
+  await withPortableTools(image, async () => {
+    // Exercise the exact production client mount/UID and binary without
+    // connecting to any database or using production credentials.
+    const client = sourceClient({
+      PGHOST: "fixture-source.invalid", PGPORT: "5432", PGDATABASE: "postgres", PGUSER: "fixture_role", PGPASSWORD: "fixture-only",
+      PGSSLMODE: "verify-full", PGSSLROOTCERT: "/etc/ssl/certs/ca-certificates.crt",
+    }, image);
+    command(...client("test", ["-r", "/run/wavekb-pgpass"]));
+    command(...client("test", ["-r", "/run/wavekb-ca.crt"]));
+    const version = command(...client("pg_dump", ["--version"]));
+    if (!version?.startsWith(`pg_dump (PostgreSQL) ${major}.`)) throw new Error("temporary backup client has the wrong PostgreSQL major");
+    await runSyntheticRestore({ image, major });
+  }, true);
 }
 
 export async function confirmProductionBackup(releaseSha, receiptId) {
