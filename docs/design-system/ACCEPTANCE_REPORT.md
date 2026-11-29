@@ -232,3 +232,12 @@
 | 授权文件和对应源码包 | PASS（本地打包） | 干净提交的 `scripts/build_web.py --wavekb --release` 产出 `SOURCE.zip`；预览的源码说明返回 200。公开行情使用条款及生产部署配置未确认 |
 | 真实验收 UID、实际成交备注保存、iOS 真机 | BLOCKED | 当前没有已配置的隔离验收站和授权测试成交；只读行情及自动测试不等于真实账户验收 |
 | 全站发布 | NOT TESTED | 当前未发布。新入口及全员开关均默认关闭；先完成上行实测，再开放 |
+
+## 2026-11-29 工作台账户管理回归
+
+| 检查 | 状态 | 证据 |
+|---|---|---|
+| 原验收中断 | FAIL（修复前） | 生产作业 `46231785124` 及隔离 Chromium 均复现浮窗/固定页头拦截「管理交易账户」点击 |
+| 正常关闭浮窗后完成剩余验收 | PASS（隔离） | `e2e-ui/workbench-account-management.spec.ts`；复用真实工作台及浮窗样式，覆盖默认打开和已经关闭两种状态、五个平台、三个私人入口及 390px 无横向溢出 |
+| 全量测试、前端类型和改动文件 lint、Storybook 构建 | PASS（本地） | `pnpm test`、`pnpm --dir apps/web typecheck`、定向 `eslint`、`pnpm --dir apps/web storybook:build` |
+| 新版生产登录验收 | NOT TESTED | 隔离样例不接生产；部署仍需要原有登录验收和失败自动回滚。未改工作台、聊天、权限和交易数据的生产代码 |
