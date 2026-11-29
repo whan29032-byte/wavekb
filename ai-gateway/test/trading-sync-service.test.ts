@@ -326,6 +326,73 @@ test("isolates one connection failure while synchronizing the remaining due acco
   assert.deepEqual(result, { checked: 2, published: 1, skipped: 0, failed: 1 });
 });
 
+function databaseConnectTimeout() {
+  return new TypeError("fetch failed", {
+    cause: Object.assign(new Error("Connect Timeout Error"), { code: "UND_ERR_CONNECT_TIMEOUT" }),
+  });
+}
+
+test("the due-connections read recovers from one Supabase connect timeout", async () => {
+  const connection = new Store().connection;
+  const calls: Array<{ path: string; method: string }> = [];
+  const store = new SupabaseTradingSyncStore({
+    async request(path, options) {
+      calls.push({ path, method: options?.method ?? "GET" });
+      if (calls.length === 1) throw databaseConnectTimeout();
+      return [connection];
+    },
+  });
+
+  const rows = await store.listDueConnections(10, "2026-11-24T12:00:00.000Z", new Set(["binance"]));
+  assert.deepEqual(rows, [connection]);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0]?.method, "GET");
+  assert.match(calls[0]?.path ?? "", /^\/rest\/v1\/exchange_connections\?provider=in\.\(binance\)/);
+  assert.deepEqual(calls[1], calls[0]);
+});
+
+test("persistent Supabase connect timeouts fail the due-connections read after one retry", async () => {
+  const timeout = databaseConnectTimeout();
+  let attempts = 0;
+  const store = new SupabaseTradingSyncStore({
+    async request() {
+      attempts += 1;
+      throw timeout;
+    },
+  });
+
+  await assert.rejects(() => store.listDueConnections(10, "2026-11-24T12:00:00.000Z", new Set(["binance"])), (error) => error === timeout);
+  assert.equal(attempts, 2);
+});
+
+test("the due-connections read does not retry a Supabase authorization error", async () => {
+  const denied = Object.assign(new Error("database request failed: 401"), { status: 401 });
+  let attempts = 0;
+  const store = new SupabaseTradingSyncStore({
+    async request() {
+      attempts += 1;
+      throw denied;
+    },
+  });
+
+  await assert.rejects(() => store.listDueConnections(10, "2026-11-24T12:00:00.000Z", new Set(["binance"])), (error) => error === denied);
+  assert.equal(attempts, 1);
+});
+
+test("the trade-sync lease write does not get retried on a connect timeout", async () => {
+  const timeout = databaseConnectTimeout();
+  const calls: Array<{ path: string; method: string }> = [];
+  const store = new SupabaseTradingSyncStore({
+    async request(path, options) {
+      calls.push({ path, method: options?.method ?? "GET" });
+      throw timeout;
+    },
+  });
+
+  await assert.rejects(() => store.claim(connectionId, "worker", "2026-11-24T12:00:00.000Z", 300), (error) => error === timeout);
+  assert.deepEqual(calls, [{ path: "/rest/v1/rpc/claim_exchange_sync_connection", method: "POST" }]);
+});
+
 test("throttles repeated manual sync and skips providers disabled by a runtime flag", async () => {
   const store = new Store();
   store.connection.last_synced_at = new Date(now - 60_000).toISOString();

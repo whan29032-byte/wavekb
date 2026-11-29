@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import type { TradingProvider } from "@wavekb/domain/trading-review";
 import type { GatewayConfig } from "../config.ts";
 import { decryptSecret, type EncryptedSecret } from "../secrets/crypto.ts";
@@ -151,7 +152,16 @@ export class SupabaseTradingSyncStore implements TradingSyncStore {
   async listDueConnections(limit: number, cutoff: string, enabledProviders: ReadonlySet<TradingProvider>) {
     if (!enabledProviders.size) return [];
     const providers = [...enabledProviders].map(encodeURIComponent).join(",");
-    return this.database.request(`/rest/v1/exchange_connections?provider=in.(${providers})&status=in.(active,error)&data_hidden_at=is.null&or=(last_synced_at.is.null,last_synced_at.lte.${encodeURIComponent(cutoff)})&select=${connectionSelect}&order=last_synced_at.asc.nullsfirst&limit=${Math.min(Math.max(limit, 1), 500)}`) as Promise<SyncConnectionRecord[]>;
+    const path = `/rest/v1/exchange_connections?provider=in.(${providers})&status=in.(active,error)&data_hidden_at=is.null&or=(last_synced_at.is.null,last_synced_at.lte.${encodeURIComponent(cutoff)})&select=${connectionSelect}&order=last_synced_at.asc.nullsfirst&limit=${Math.min(Math.max(limit, 1), 500)}`;
+    try {
+      return await this.database.request(path) as SyncConnectionRecord[];
+    } catch (error) {
+      const cause = error instanceof TypeError ? error.cause : undefined;
+      if (!cause || typeof cause !== "object" || !("code" in cause) || cause.code !== "UND_ERR_CONNECT_TIMEOUT") throw error;
+      // Only this read, before leasing or publishing anything, can be repeated.
+      await delay(500);
+      return this.database.request(path) as Promise<SyncConnectionRecord[]>;
+    }
   }
 
   async claim(connectionId: string, workerId: string, now: string, leaseSeconds: number) {
