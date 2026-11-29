@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Page from "./page";
 import { membershipPreviewCatalog } from "@/components/membership-commerce.fixtures";
@@ -16,6 +16,14 @@ it("loads only the two public catalogs for guests and keeps opening VIP inside t
   expect(mocks.rpc.mock.calls).toEqual([["list_membership_catalog"], ["list_membership_wallet_routes"]]); expect(mocks.profile).not.toHaveBeenCalled();
   expect(screen.queryByRole("link", { name: "注册免费账户" })).toBeNull();
   expect(screen.getByRole("link", { name: "登录后前往个人中心" }).getAttribute("href")).toBe("/login?next=%2Fmember%2Fprofile");
+});
+it("links to the separate mentor directory without moving the directory into the plans page", async () => {
+  render(await Page());
+  expect(screen.getAllByRole("main")).toHaveLength(1);
+  const nav = within(screen.getByRole("navigation", { name: "订阅服务" }));
+  expect(nav.getByRole("link", { name: "会员方案" }).getAttribute("aria-current")).toBe("page");
+  expect(nav.getByRole("link", { name: "导师" }).getAttribute("href")).toBe("/mentors");
+  expect(screen.queryByRole("heading", { name: "导师目录" })).toBeNull();
 });
 it("fails closed on a missing commerce schema without invented VIP prices", async () => {
   mocks.rpc.mockResolvedValue({ data: null, error: new Error("PGRST202 schema cache") }); render(await Page()); expect(screen.getByRole("alert").textContent).toContain("尚未部署"); expect(screen.queryByText(/US\$52/)).toBeNull();

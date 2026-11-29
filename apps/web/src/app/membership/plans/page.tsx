@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { AcademyPageShell } from "@/components/academy-page-shell";
 import { MembershipPlansCatalog } from "@/components/membership-plans-catalog";
+import { SubscriptionNavigation } from "@/components/subscription-navigation";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { parseMembershipCatalog, type MembershipCatalog } from "@/lib/membership/commerce-types";
 import { parseWalletCatalog, type WalletCatalog } from "@/lib/membership/wallet-types";
@@ -37,5 +39,10 @@ export default async function MembershipPlansPage() {
   }
   const user = await getCurrentUser();
   const profile = user ? await getMyProfile(user.id).catch(() => null) : null;
-  return <main className="mx-auto grid max-w-5xl gap-8 px-4 py-8 md:px-6 md:py-12"><header className="grid gap-3"><p className="text-sm font-medium text-primary">WaveKB VIP</p><h1 className="text-3xl font-semibold tracking-tight">会员方案</h1><p className="max-w-[74ch] text-muted-foreground">会员在个人中心开通，使用原有注册账号。公开内容继续免费阅读。</p></header><MembershipPlansCatalog catalog={catalog} error={error} walletCatalog={walletCatalog} walletError={walletError} signedIn={Boolean(user)} personalCenterHref={user ? personalCenterPath(user.id, profile) : undefined} /></main>;
+  return (
+    <AcademyPageShell eyebrow="ACADEMY MEMBERSHIP" title="会员方案" description="会员在个人中心开通，使用原有注册账号。公开内容继续免费阅读。">
+      <SubscriptionNavigation current="plans" />
+      <MembershipPlansCatalog catalog={catalog} error={error} walletCatalog={walletCatalog} walletError={walletError} signedIn={Boolean(user)} personalCenterHref={user ? personalCenterPath(user.id, profile) : undefined} />
+    </AcademyPageShell>
+  );
 }

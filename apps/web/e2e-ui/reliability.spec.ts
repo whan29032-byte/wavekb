@@ -49,7 +49,10 @@ test("mobile navigation exposes all global destinations without duplicates", asy
   await page.goto("/iframe.html?id=shell-site-header--default&viewMode=story");
   await page.getByRole("button", { name: "展开主导航" }).click();
   const navigation = page.getByRole("navigation", { name: "移动主导航" });
-  for (const [name, href] of [["知识库", "/knowledge"], ["交易收益榜", "/leaderboard"], ["社区", "/community/idea_sharing"], ["导师", "/mentors"], ["积分商城", "/rewards"]]) {
+  const destinations = [["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"], ["订阅", "/membership/plans"]] as const;
+  await expect(navigation.getByRole("link")).toHaveText(destinations.map(([name]) => name));
+  await expect(navigation.getByRole("link", { name: "知识库" })).toBeFocused();
+  for (const [name, href] of destinations) {
     await expect(navigation.getByRole("link", { name })).toBeVisible();
     await expect(navigation.getByRole("link", { name })).toHaveAttribute("href", href);
   }
@@ -57,6 +60,7 @@ test("mobile navigation exposes all global destinations without duplicates", asy
   await page.screenshot({ path: test.info().outputPath("mobile-navigation.png") });
   await page.keyboard.press("Escape");
   await expect(navigation).toBeHidden();
+  await expect(page.getByRole("button", { name: "展开主导航" })).toBeFocused();
 });
 
 for (const width of [320, 375, 768, 1440]) {

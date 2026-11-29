@@ -58,13 +58,44 @@ test("home shows the approved quote and community cards and keeps established na
   if (isMobile) await mobileMenu.click();
   const navigation = page.getByRole("navigation", { name: isMobile ? "移动主导航" : "主导航", exact: true });
   await expect(navigation).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "工具", exact: true })).toHaveAttribute("href", "/tools");
-  await expect(navigation.getByRole("link", { name: "导师", exact: true })).toHaveAttribute("href", "/mentors");
-  await expect(navigation.getByRole("link", { name: "积分商城" })).toHaveAttribute("href", "/rewards");
+  const destinations = [["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"], ["订阅", "/membership/plans"]] as const;
+  await expect(navigation.getByRole("link")).toHaveText(destinations.map(([label]) => label));
+  for (const [label, href] of destinations) {
+    await expect(navigation.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
+  }
   await expect(page.getByRole("heading", { name: "X 波浪理论研究者" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Discord 波浪理论社区" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("subscription connects the existing member plans and separate mentor directory", async ({ page }) => {
+  if (test.info().project.name === "mobile-chromium") await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/");
+  const mobileMenu = page.getByRole("button", { name: "展开主导航" });
+  if (await mobileMenu.isVisible()) await mobileMenu.click();
+  await page.getByRole("banner").getByRole("link", { name: "订阅", exact: true }).click();
+  await expect(page).toHaveURL(/\/membership\/plans$/);
+  await expect(page.getByRole("heading", { level: 1, name: "会员方案" })).toBeVisible();
+  const destinations = page.getByRole("main").getByRole("navigation", { name: "订阅服务" });
+  const plans = destinations.getByRole("link", { name: "会员方案" });
+  const mentors = destinations.getByRole("link", { name: "导师" });
+  await expect(plans).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "导师目录", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("main")).toHaveCSS("background-image", /academy-city-landscape\.png/);
+  for (const link of [plans, mentors]) {
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  await mentors.click();
+  await expect(page).toHaveURL(/\/mentors$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/和导师一起拆解|导师专区尚未连接 Supabase/);
+  await expect(mentors).toHaveAttribute("aria-current", "page");
+  await expect(plans).not.toHaveAttribute("aria-current", /.+/);
+  await expect(page.getByRole("main")).toHaveCSS("background-image", /academy-city-landscape\.png/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  await plans.click();
+  await expect(page).toHaveURL(/\/membership\/plans$/);
 });
 
 test("tools offers six original destinations in a responsive single-link card grid", async ({ page }) => {

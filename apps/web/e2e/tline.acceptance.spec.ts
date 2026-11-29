@@ -7,15 +7,19 @@ const fixtureHelper = fileURLToPath(new URL("../scripts/start-tline-e2e.mjs", im
 test("research entry stays inside WaveKB and fits desktop/mobile navigation", async ({ page }) => {
   await page.goto("/");
   const toggle = page.getByRole("button", { name: "展开主导航" });
-  if (await toggle.isVisible()) await toggle.click();
-  const links = page.getByRole("link", { name: "机构研报", exact: true }).filter({ visible: true });
+  const mobile = await toggle.isVisible();
+  if (mobile) await toggle.click();
+  const navigation = page.getByRole("navigation", { name: mobile ? "移动主导航" : "主导航", exact: true });
+  await navigation.getByRole("link", { name: "工具", exact: true }).click();
+  await expect(page).toHaveURL(/\/tools$/);
+  const links = page.getByRole("navigation", { name: "工具入口" }).getByRole("link", { name: "机构研报", exact: true });
   await expect(links).toHaveCount(1); await expect(links).toHaveAttribute("href", "/research");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   if ((page.viewportSize()?.width ?? 0) >= 768) {
     for (const width of [768, 1024]) {
       await page.setViewportSize({ width, height: 900 });
-      if (width < 1024) await page.getByRole("button", { name: "展开主导航" }).click();
-      await expect(page.getByRole("link", { name: "机构研报", exact: true }).filter({ visible: true })).toHaveAttribute("href", "/research");
+      await expect(links).toBeVisible();
+      await expect(links).toHaveAttribute("href", "/research");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
     }
   }

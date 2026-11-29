@@ -111,7 +111,9 @@ test.describe("authenticated member shell acceptance", () => {
     }
 
     const navigation = page.getByRole("navigation", { name: "主导航" });
-    await expect(navigation.getByRole("link", { name: "积分商城" })).toHaveAttribute("href", "/rewards");
+    await expect(navigation.getByRole("link", { name: "工具", exact: true })).toHaveAttribute("href", "/tools");
+    await expect(navigation.getByRole("link", { name: "订阅", exact: true })).toHaveAttribute("href", "/membership/plans");
+    await expect(navigation.getByRole("link", { name: "积分商城" })).toHaveCount(0);
     await expect(navigation.getByRole("link", { name: "交易工作台", exact: true })).toHaveCount(0);
 
     const friendsHandle = page.locator('[data-drag-handle="friends"]');

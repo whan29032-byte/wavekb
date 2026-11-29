@@ -213,18 +213,20 @@ test("user points are managed with users rather than the reward catalog page", a
   assert.match(rewards, /用户积分调整已经归入/);
 });
 
-test("site-wide rewards and leaderboard remain discoverable while workbench stays profile-scoped", async () => {
-  const [header, navigation, account, actions] = await Promise.all([
+test("site-wide rewards and leaderboard remain discoverable through tools, outside the primary navigation", async () => {
+  const [header, navigation, tools, account, actions] = await Promise.all([
     read("apps/web/src/components/site-header.tsx"),
-    read("apps/web/src/components/site-navigation.tsx"),
+    read("apps/web/src/components/public-navigation-items.ts"),
+    read("apps/web/src/app/tools/page.tsx"),
     read("apps/web/src/components/account-navigation.tsx"),
     read("apps/web/src/components/member-profile-actions.tsx"),
   ]);
   assert.match(header, /<SiteNavigation \/>/);
   assert.doesNotMatch(header, /href="\/workbench"/);
-  assert.match(navigation, /href: "\/rewards"[\s\S]*?label: "积分商城"/);
-  assert.match(navigation, /href: "\/leaderboard"[\s\S]*?label: "收益榜"/);
-  assert.doesNotMatch(navigation, /href: "\/workbench"/);
+  assert.match(navigation, /href: "\/tools", label: "工具"/);
+  assert.match(tools, /href: "\/rewards", title: "积分商城"/);
+  assert.match(tools, /href: "\/leaderboard", title: "交易收益榜"/);
+  assert.doesNotMatch(navigation, /href: "\/(?:rewards|leaderboard|workbench)"/);
   assert.doesNotMatch(account, /href="\/(?:rewards|workbench)"/);
   const ownActions = actions.slice(actions.indexOf("if (actorId === profileId)"), actions.indexOf("async function toggleFollow"));
   assert.match(ownActions, /编辑资料[\s\S]*?我的好友[\s\S]*?交易工作台/);
