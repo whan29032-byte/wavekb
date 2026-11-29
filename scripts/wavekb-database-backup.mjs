@@ -130,11 +130,14 @@ async function withIsolatedDatabase(image, sourceMajor, use, synthetic = false) 
   if (!Array.isArray(imageCommand) || imageCommand[0] !== "postgres") throw new Error("restore image uses an unknown PostgreSQL startup command");
   // Only a synthetic, credential-free fixture may expose database startup logs.
   const observability = synthetic ? ["--log-driver=local"] : ["--rm", "--log-driver=none"];
+  // A throwaway password for this scratch cluster only. Supabase's init SQL
+  // uses password authentication locally even with no network attached.
+  const disposablePassword = randomBytes(24).toString("hex");
   const container = dockerCommand(["create", "--pull=never", "--network=none", ...observability, "--memory=1536m", "--memory-swap=1536m", "--cpus=1", "--pids-limit=256",
     "--tmpfs", "/var/lib/postgresql/data:rw,nosuid,nodev,mode=0700,size=1073741824", "--env", "PGDATA=/var/lib/postgresql/data",
     "--env", "POSTGRES_USER=supabase_admin", "--env", "POSTGRES_DB=postgres",
-    "--env", "POSTGRES_HOST_AUTH_METHOD=trust", "--entrypoint=timeout", image,
-    "--kill-after=15s", "13m", entrypoint[0], ...imageCommand, "-c", "listen_addresses=127.0.0.1", "-c", "logging_collector=off", "-c", "log_destination=stderr"]);
+    "--env", `POSTGRES_PASSWORD=${disposablePassword}`, "--env", `PGPASSWORD=${disposablePassword}`, "--entrypoint=timeout", image,
+    "-k", "15", "780", entrypoint[0], ...imageCommand, "-c", "listen_addresses=127.0.0.1", "-c", "logging_collector=off", "-c", "log_destination=stderr"]);
   if (!/^[a-f0-9]{64}$/.test(container)) throw new Error("could not verify isolated restore container identity");
   const exec = (...args) => ["exec", "-u", "postgres", container, ...args];
   try {
