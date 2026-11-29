@@ -63,8 +63,12 @@ export function assertProductionMigrationConnection(raw) {
 }
 
 function command(program, args, env = process.env, silent = false, timeout = 30_000) {
-  try { return execFileSync(program, args, { encoding: "utf8", env, stdio: ["ignore", silent ? "ignore" : "pipe", "ignore"], timeout })?.trim(); }
-  catch { throw new Error(`${program} failed in backup workflow`); }
+  const showErrors = portable?.synthetic && program === join(portable.dockerDir, "docker");
+  try { return execFileSync(program, args, { encoding: "utf8", env, stdio: ["ignore", silent ? "ignore" : "pipe", showErrors ? "pipe" : "ignore"], timeout })?.trim(); }
+  catch (error) {
+    if (showErrors && error.stderr) console.error(String(error.stderr).slice(-4000));
+    throw new Error(`${program} failed in backup workflow`);
+  }
 }
 
 function privateLocation(path, kind) {
@@ -176,6 +180,21 @@ const PORTABLE_ASSETS = [
   { archive: "age.tgz", url: "https://api.github.com/repos/FiloSottile/age/releases/assets/535541903", sha: "cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10" },
 ];
 
+async function removePortableDirectory(path) {
+  // A stopped container runtime can leave nested mounts under its private
+  // exec root. Never remove either temporary directory while still mounted.
+  const stillMounted = () => readFileSync("/proc/self/mountinfo", "utf8").split("\n").some((line) => {
+    const mount = line.split(" ")[4] ?? "";
+    return mount === path || mount.startsWith(`${path}/`);
+  });
+  for (let attempt = 0; attempt < 6 && stillMounted(); attempt++) {
+    try { command("/usr/bin/umount", ["--recursive", "--", path], process.env, true, 4000); }
+    catch { if (attempt < 5) await wait(1000); }
+  }
+  if (stillMounted()) throw new Error("temporary backup mounts require inspection before retry");
+  rmSync(path, { recursive: true, force: true });
+}
+
 async function withPortableTools(image, use, synthetic = false) {
   if (process.platform !== "linux" || process.getuid?.() !== 0 || image !== PINNED_POSTGRES_17) throw new Error("invalid temporary backup host or image");
   assertPortableResources(backupHostHeadroom());
@@ -204,8 +223,7 @@ async function withPortableTools(image, use, synthetic = false) {
   const control = mkdtempSync("/run/wavekb-tools-");
   let daemon;
   let stopped;
-  let workMounted = false;
-  let controlMounted = false;
+  let operationError;
   const terminate = () => daemon?.kill("SIGTERM");
   process.once("SIGTERM", terminate);
   process.once("SIGHUP", terminate);
@@ -216,11 +234,9 @@ async function withPortableTools(image, use, synthetic = false) {
     command("/usr/bin/fallocate", ["--length", "6G", boundedVolume], process.env, true);
     command("/usr/sbin/mkfs.ext4", ["-Fq", boundedVolume], process.env, true);
     command("/usr/bin/mount", ["-o", "loop,nosuid,nodev", boundedVolume, work], process.env, true);
-    workMounted = true;
     // The loop device retains the inode; namespace expiry cannot strand 6 GiB.
     rmSync(boundedVolume);
     command("/usr/bin/mount", ["-t", "tmpfs", "-o", "size=64m,mode=0700,nosuid,nodev", "tmpfs", control], process.env, true);
-    controlMounted = true;
     for (const { archive, url, sha } of PORTABLE_ASSETS) {
       const file = join(work, archive);
       command("/usr/bin/curl", ["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--proto-redir", "=https", "--max-time", "240",
@@ -229,7 +245,7 @@ async function withPortableTools(image, use, synthetic = false) {
       command("/usr/bin/tar", ["--extract", "--gzip", "--file", file, "--directory", work, "--no-same-owner", "--no-same-permissions"], process.env, true);
       rmSync(file);
     }
-    portable = { dockerDir: join(work, "docker"), ageDir: join(work, "age"), socket: join(control, "docker.sock"), control, cgroup };
+    portable = { dockerDir: join(work, "docker"), ageDir: join(work, "age"), socket: join(control, "docker.sock"), control, cgroup, synthetic };
     for (const tool of [join(portable.dockerDir, "dockerd"), join(portable.dockerDir, "docker"), ageTool("age"), ageTool("age-keygen")]) accessSync(tool, constants.X_OK);
     const isolatedConfig = join(control, "daemon.json");
     writeFileSync(isolatedConfig, JSON.stringify({ features: { "containerd-snapshotter": false } }), { mode: 0o600, flag: "wx" });
@@ -252,21 +268,34 @@ async function withPortableTools(image, use, synthetic = false) {
     console.log("Temporary backup runtime ready; no host services were installed.");
     dockerCommand(["image", "pull", image], true, 300_000);
     return await use();
+  } catch (error) {
+    operationError = error;
+    throw error;
   } finally {
     process.removeListener("SIGTERM", terminate);
     process.removeListener("SIGHUP", terminate);
     process.removeListener("SIGINT", terminate);
-    if (daemon) {
-      terminate();
-      const finished = await Promise.race([stopped.then(() => true), wait(35_000, null, { ref: false }).then(() => false)]);
-      if (!finished) throw new Error("temporary runtime cleanup requires inspection");
+    try {
+      if (daemon) {
+        terminate();
+        const finished = await Promise.race([stopped.then(() => true), wait(35_000, null, { ref: false }).then(() => false)]);
+        if (!finished) throw new Error("temporary runtime cleanup requires inspection");
+      }
+      // The caller runs in a private mount namespace and owns both paths.
+
+      const cleanupErrors = [];
+      for (const path of [control, work]) {
+        try { await removePortableDirectory(path); }
+        catch (error) { cleanupErrors.push(error); }
+      }
+      if (!cleanupErrors.length) rmSync(anchor, { recursive: true, force: true });
+      else throw cleanupErrors[0];
+    } catch (error) {
+      if (!operationError) throw error;
+      console.error("Temporary backup cleanup also failed; inspect its private scope before retry.");
+    } finally {
+      portable = null;
     }
-    portable = null;
-    // The caller runs in a private mount namespace, and both paths are newly owned.
-    if (controlMounted) command("/usr/bin/umount", [control], process.env, true);
-    rmSync(control, { recursive: true, force: true });
-    if (workMounted) command("/usr/bin/umount", [work], process.env, true);
-    rmSync(anchor, { recursive: true, force: true });
   }
 }
 
@@ -433,19 +462,19 @@ async function backup({ releaseSha, image, dbUrl, caPath }) {
     if (!verifiedBackupReceipt(receipt, releaseSha, new Date(), recipient)) throw new Error("backup receipt failed verification");
     renameSync(pending, archive);
     writeFileSync(`${BACKUPS}/${name}.json`, `${JSON.stringify(receipt)}\n`, { mode: 0o600, flag: "wx" });
-    console.log(`Backup restored and verified: ${name}`);
+    return name;
   } finally { rmSync(pending, { force: true }); }
 }
 
 // The production runner appends a tiny sealed invocation to this module over
 // pinned SSH. The production connection is never an argument or file on disk.
 export async function runProductionBackup(args) {
-  try { await backup(args); }
+  try { console.log(`Backup restored and verified: ${await backup(args)}`); }
   catch (error) { console.error(error?.code ? "backup failed on the production host" : error.message); process.exitCode = 1; }
 }
 
 export async function runPortableBackup(args) {
-  try { await withPortableTools(args.image, () => backup(args)); }
+  try { console.log(`Backup restored and verified: ${await withPortableTools(args.image, () => backup(args))}`); }
   catch (error) { console.error(error?.code ? "temporary backup failed on the production host" : error.message); process.exitCode = 1; }
 }
 
