@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { AcademyBrand } from "@/components/academy-brand";
 import { SiteHeader } from "@/components/site-header";
 import { SocialDesktop } from "@/components/social-desktop";
 import { PwaRegistration } from "@/components/pwa-registration";
 import "./globals.css";
+import { DEFAULT_APPEARANCE } from "@/lib/appearance";
 import { APPEARANCE_BOOTSTRAP } from "@/lib/appearance-bootstrap";
 import { PWA_BOOTSTRAP } from "@/lib/pwa-bootstrap";
 import { serializeJsonLd, SITE_URL } from "@/lib/seo";
@@ -41,7 +43,7 @@ const structuredData = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="zh-CN" suppressHydrationWarning>
+    <html lang="zh-CN" data-wavekb-mode={DEFAULT_APPEARANCE.mode} data-wavekb-theme={DEFAULT_APPEARANCE.theme} suppressHydrationWarning>
       <head>
         {/* Register independently of stylesheet-blocked classic scripts. The
             appearance bootstrap still runs before any page content paints. */}
@@ -56,10 +58,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <footer className="border-t border-border bg-surface-subtle/55">
           <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 md:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
             <div className="grid gap-2">
-              <Link href="/" className="flex w-fit items-center gap-2 font-semibold tracking-tight">
-                <span className="grid size-7 place-items-center rounded-[var(--radius-control)] bg-primary text-xs font-bold text-primary-foreground">W</span>
-                <span>WaveKB</span>
-              </Link>
+              <AcademyBrand />
               <p className="max-w-[58ch] text-sm leading-6 text-muted-foreground">艾略特波浪理论中文知识库与研究社区。知识、规则、证据与讨论保持同一套上下文。</p>
             </div>
             <nav aria-label="网站数据与服务说明" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { MemberProfileActions } from "./member-profile-actions";
 import { MembershipPersonalCenterEntry } from "./membership-personal-center-entry";
+import { PersonalCenterShortcuts } from "./personal-center-shortcuts";
 
 const meta = {
   title: "Member/Personal center",
@@ -18,7 +19,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const OwnPublicProfile: Story = {};
+export const OwnPublicProfile: Story = { render: (args) => <><MemberProfileActions {...args} /><PersonalCenterShortcuts /></> };
 export const OtherResearcher: Story = { args: { actorId: "00000000-0000-4000-8000-000000000099" } };
 export const Guest: Story = { args: { actorId: null } };
-export const PrivateProfile: Story = { render: () => <MembershipPersonalCenterEntry /> };
+export const PrivateProfile: Story = { render: () => <><PersonalCenterShortcuts /><MembershipPersonalCenterEntry /></> };

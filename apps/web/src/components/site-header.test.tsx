@@ -9,6 +9,13 @@ vi.mock("@/components/appearance-settings", () => ({ AppearanceSettings: () => <
 
 afterEach(cleanup);
 
+it("uses the approved Academy City wordmark as the site home link", () => {
+  render(<SiteHeader />);
+  const brand = screen.getByRole("link", { name: "学园都市首页" });
+  expect(brand.getAttribute("href")).toBe("/");
+  expect(within(brand).getByRole("img", { name: "学园都市 / ACADEMY CITY" }).getAttribute("src")).toContain("academy-city-neon-logo.png");
+});
+
 it("keeps the private trading workbench out of the desktop global navigation", () => {
   render(<SiteHeader />);
   const navigation = screen.getByRole("navigation", { name: "主导航" });

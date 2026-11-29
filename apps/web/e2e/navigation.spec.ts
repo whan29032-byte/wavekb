@@ -87,6 +87,38 @@ test("tools offers six original destinations in a responsive single-link card gr
   await expect(links.nth(1)).toHaveCSS("outline-style", "solid");
 });
 
+test("Academy branding and the default dark appearance render without narrowing navigation", async ({ page, request }, testInfo) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  if (test.info().project.name === "mobile-chromium") await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-wavekb-mode", "dark");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  for (const role of ["banner", "contentinfo"] as const) {
+    const logo = page.getByRole(role).getByRole("link", { name: "学园都市首页" });
+    await expect(logo).toHaveAttribute("href", "/");
+    const image = logo.getByRole("img", { name: "学园都市 / ACADEMY CITY" });
+    await expect(image).toBeVisible();
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+  }
+  const headerFits = await page.getByRole("banner").evaluate((header) => header.scrollWidth <= window.innerWidth);
+  expect(headerFits).toBe(true);
+  const login = page.getByRole("banner").getByRole("link", { name: "登录", exact: true });
+  await expect(login).toBeVisible();
+  expect(await login.evaluate((node) => {
+    const text = Array.from(node.childNodes).find((child) => child.nodeType === Node.TEXT_NODE && child.textContent?.trim());
+    const range = document.createRange();
+    if (!text) return false;
+    range.selectNodeContents(text);
+    return range.getClientRects().length === 1 && node.getBoundingClientRect().right <= window.innerWidth;
+  })).toBe(true);
+  const icon = await request.get("/icon/192");
+  expect(icon.ok()).toBe(true);
+  expect(icon.headers()["content-type"]).toContain("image/png");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath("academy-home.png"), animations: "disabled" });
+});
+
 test("appearance changes the full color system and survives reload", async ({ page }) => {
   await page.goto("/");
   const before = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--background"));
@@ -94,12 +126,12 @@ test("appearance changes the full color system and survives reload", async ({ pa
   await page.getByRole("button", { name: /星夜紫/ }).click();
   const primary = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--theme-accent").trim());
   expect(primary).toBe("#6551a8");
-  await page.getByRole("button", { name: "深色" }).click();
+  await page.getByRole("button", { name: "明亮" }).click();
   const after = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--background"));
   expect(after).not.toBe(before);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-wavekb-theme", "star");
-  await expect(page.locator("html")).toHaveAttribute("data-wavekb-mode", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-wavekb-mode", "light");
 });
 
 test("unknown community boards return a real not-found page", async ({ page }) => {

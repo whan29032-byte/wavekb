@@ -250,3 +250,25 @@
 | 单测、类型、lint、构建 | PASS | `pnpm test` 根套件 726 PASS / 2 SKIP；Web 1,848 PASS、Domain 43 PASS；`pnpm typecheck`、`pnpm lint`、`pnpm build` 通过。 |
 | 桌面与移动浏览器 | PASS（隔离） | Chromium 10/10，首页全文、四板块、工具六个链接的 1/2/3 列、焦点、导师入口、注册/会员返回路径及无效社区 404。首次未配置 Supabase 时原有社交浮层导致浏览器报错；使用仅指向回环的测试占位配置复验，无生产账号。 |
 | 生产发布与真实账号 | NOT TESTED | 未发布，尚需远程 CI 和生产门禁；不触发后端迁移或支付发布。 |
+
+## 2026-11-29 个人中心快捷入口
+
+| 检查 | 状态 | 证据 |
+|---|---|---|
+| 本人可见、他人不可见 | PASS（单测） | `pnpm test:web src/app/member`，19 项通过。本人 UID 页和编辑资料页显示入口；访客、其他会员与不匹配资料不显示个人导航。 |
+| 既有入口与业务边界 | PASS（本地） | 仍使用知识库、社区、工具、现有订阅目录及我的会员共五个路由；不改首页、公共导航、原 VIP 入口、权限、订单、支付或数据库。未加入线上尚不存在的 `/courses` 链接。 |
+| 键盘、触控、明暗和布局 | PASS（隔离 Chromium） | `pnpm --filter @wavekb/web exec playwright test -c playwright.ui.config.ts membership.spec.ts -g 'personal-center VIP entry'`，24 项通过，覆盖 375 / 812 / 1440 CSS 像素、明暗外观及四种视图。验证了 Tab 顺序、主要链接高度至少 44px、无横向溢出、无付款写入。 |
+| 类型、lint、根测试和生产构建 | PASS（本地） | `pnpm typecheck`、`pnpm lint`、`pnpm test` 和 `pnpm build`，前端全量 1,852 项通过。Windows 跳过 6 组仅支持 POSIX 的根测试，等待远程 Linux 发布门禁。 |
+| 真实账号及线上版本 | NOT TESTED | 当前结果为隔离样例及本地构建；需生产版本与已登录页面只读验收。 |
+| 320px、200% 缩放、实测页面对比度、读屏与其他浏览器 | NOT TESTED | 复用既有 Button 及语义色；没有把复用或 Chromium 用例当作专项实测。 |
+
+## 2026-11-29 共用 Logo 与默认深蓝
+
+| 检查 | 状态 | 证据 |
+|---|---|---|
+| 用户原图 | PASS | 页头和页脚共用原 PNG；SHA-256 `47e35e4fb9f0942a0a6701040a49dd306694b868bd4d15c4082ac95375825215`。浏览器与 Apple 图标从原图晶塔区域生成，原图没有重绘。 |
+| 首屏与偏好 | PASS | 单测验证无设置和无效设置默认为深色，既有明亮、深色和跟随系统偏好保持原值。Chromium 桌面和 320px 手机均从浅色系统默认进入深蓝，也能手动切换明亮并刷新保留。 |
+| 真实页面与窄屏 | PASS（本地 Chromium） | `navigation.spec.ts` 的品牌与外观用例 4 项通过。页头、页脚 PNG 都成功解码；访客登录按钮保持单行且在视口内；`/icon/192` 返回 PNG。 |
+| 类型、lint、单测、生产构建 | PASS（本地） | `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`，前端 1,858 项通过。构建使用回环占位配置；仓库保留原 Windows 平台跳过规则。 |
+| 范围 | PASS | 共用页头页脚、站点图标、初次默认外观与本人快捷入口；不切换导航目标、不改变支付、账户数据、权限或数据库。 |
+| 线上版本、PWA 已安装图标缓存、读屏和正式对比度测量 | NOT TESTED | 等待生产发布；浅色操作系统的浏览器工具栏和安装启动页仍沿用旧系统/PWA 配色。 |

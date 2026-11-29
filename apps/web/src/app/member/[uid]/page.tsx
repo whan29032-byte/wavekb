@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MemberProfileActions } from "@/components/member-profile-actions";
+import { PersonalCenterShortcuts } from "@/components/personal-center-shortcuts";
 import { PostCard } from "@/components/post-card";
 import { Pagination } from "@/components/pagination";
 import { parsePage } from "@/lib/pagination";
@@ -67,6 +68,8 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
           </div>
         </div>
       </section>
+
+      {isSelf ? <PersonalCenterShortcuts /> : null}
 
       {personal ? <section className="grid grid-cols-2 divide-x divide-y rounded-xl border bg-surface sm:grid-cols-4 sm:divide-y-0" aria-label="个人研究统计">{[["复盘", personal.reviews], ["交易日记", personal.journals], ["研究草稿", personal.drafts], ["交易分析", personal.analyses]].map(([label, value]) => <div key={label} className="grid gap-1 p-4 text-center"><strong className="text-xl tabular-nums">{value}</strong><span className="text-xs text-muted-foreground">{label}</span></div>)}</section> : null}
 

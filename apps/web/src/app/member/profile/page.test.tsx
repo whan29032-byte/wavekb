@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Page from "./page";
 
@@ -19,4 +19,12 @@ it("exposes VIP management within the existing authenticated profile without new
 
 it("does not render a private account or VIP entry for another profile returned by mistake", async () => {
   mocks.profile.mockResolvedValue({ id: "other", public_uid: 54321 }); await expect(Page()).rejects.toThrow("not-found");
+});
+
+it("keeps personal navigation available when the account menu opens the edit page", async () => {
+  render(await Page());
+
+  const shortcuts = within(screen.getByRole("navigation", { name: "个人中心快捷入口" }));
+  expect(shortcuts.getByRole("link", { name: "订阅" }).getAttribute("href")).toBe("/membership/plans");
+  expect(shortcuts.getByRole("link", { name: "我的会员" }).getAttribute("href")).toBe("/membership");
 });

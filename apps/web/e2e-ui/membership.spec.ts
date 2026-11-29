@@ -83,11 +83,24 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 812, height: 375 }
         await expect(page.getByRole("heading", { level: 1, name: "个人中心" })).toBeVisible();
         await expect(page.getByText(/虚拟组件预览/)).toBeVisible();
         const vip = page.getByRole("link", { name: "开通 / 管理 VIP", exact: true });
+        const shortcuts = page.getByRole("navigation", { name: "个人中心快捷入口" });
         if (story === "own-public-profile" || story === "private-profile") {
           await expect(vip).toHaveAttribute("href", "/membership");
           expect(await vip.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
           await vip.focus(); await expect(vip).toBeFocused();
-        } else await expect(vip).toHaveCount(0);
+          await expect(shortcuts.getByRole("link")).toHaveCount(5);
+          const knowledge = shortcuts.getByRole("link", { name: "知识库" });
+          await knowledge.focus();
+          for (const name of ["社区", "工具", "订阅", "我的会员"]) {
+            await page.keyboard.press("Tab");
+            const link = shortcuts.getByRole("link", { name });
+            await expect(link).toBeFocused();
+            expect(await link.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+          }
+        } else {
+          await expect(vip).toHaveCount(0);
+          await expect(shortcuts).toHaveCount(0);
+        }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         await expect(page.getByRole("link", { name: "注册免费账户" })).toHaveCount(0);
         if (viewport.width === 375 && colorScheme === "light" && story === "own-public-profile") await page.screenshot({ path: testInfo.outputPath("personal-center-own-vip-375px.png"), fullPage: true });

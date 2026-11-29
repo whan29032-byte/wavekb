@@ -10,7 +10,7 @@ export const APPEARANCE_THEMES = {
 export type AppearanceTheme = keyof typeof APPEARANCE_THEMES;
 export type AppearanceMode = "system" | "light" | "dark";
 export type AppearanceSettings = { theme: AppearanceTheme; mode: AppearanceMode; customColor: string; reduceMotion?: boolean };
-export const DEFAULT_APPEARANCE: AppearanceSettings = { theme: "wave", mode: "system", customColor: "#557fb8" };
+export const DEFAULT_APPEARANCE: AppearanceSettings = { theme: "wave", mode: "dark", customColor: "#557fb8" };
 
 export function normalizeAppearance(value: unknown): AppearanceSettings {
   const source = value && typeof value === "object" ? value as Partial<AppearanceSettings> : {};

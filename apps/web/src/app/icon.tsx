@@ -1,4 +1,4 @@
-import { ImageResponse } from "next/og";
+import { academyAppIcon } from "@/lib/academy-logo-image";
 
 export const contentType = "image/png";
 
@@ -7,14 +7,11 @@ export function generateImageMetadata() {
     id: String(pixels),
     contentType,
     size: { width: pixels, height: pixels },
-    alt: "WaveKB W",
+    alt: "学园都市晶塔图标",
   }));
 }
 
 export default async function Icon({ id }: { id: Promise<string> }) {
   const pixels = Number(await id) === 192 ? 192 : 512;
-  return new ImageResponse(
-    <div style={{ alignItems: "center", background: "#3f6f9f", color: "white", display: "flex", fontFamily: "sans-serif", fontSize: pixels * 0.58, fontWeight: 800, height: "100%", justifyContent: "center", width: "100%" }}>W</div>,
-    { width: pixels, height: pixels },
-  );
+  return academyAppIcon(pixels);
 }
