@@ -43,15 +43,16 @@ test.describe("authenticated automatic trade review acceptance", () => {
     await expect(page.getByTestId("workbench-dashboard")).toBeVisible();
     await expect(page.getByRole("group", { name: "月度盈亏" })).toBeVisible();
 
-    const providerFilter = page.getByLabel("交易平台", { exact: true }).first();
+    const filters = page.getByRole("region", { name: "工作台筛选", exact: true });
+    const providerFilter = filters.getByRole("combobox", { name: "交易平台", exact: true });
     await expect(providerFilter.locator("option")).toHaveCount(6);
     for (const value of ["binance", "okx", "bybit", "bitget", "exness"]) {
       await providerFilter.selectOption(value);
       await expect(providerFilter).toHaveValue(value);
     }
     await providerFilter.selectOption("");
-    await expect(page.getByLabel("统计范围", { exact: true })).toHaveValue("30d");
-    await expect(page.getByLabel("交易账户", { exact: true })).toHaveValue("");
+    await expect(filters.getByRole("combobox", { name: "统计范围", exact: true })).toHaveValue("30d");
+    await expect(filters.getByRole("combobox", { name: "交易账户", exact: true })).toHaveValue("");
 
     await page.getByText("管理交易账户", { exact: true }).click();
     const connectionProvider = page.locator("#exchange-provider");
