@@ -287,3 +287,11 @@
 | 收款配置只读核对 | PASS（生产旧版） | 钱包公网接口报告购买可用，TRC20、BEP20 启用且有地址，钱包 Edge 的 OPTIONS 返回 200。未发送实际交易。 |
 | 生产切换 | BLOCKED | 线上 Web 仍为 `76e3c6d`，数据库仍为 `202611270005`；导师结算 Edge 缺失（只读探测 404）。需用已授权的 Supabase 控制台核实备份并发布该函数。未对生产写入。 |
 | 生产真实账户、Safari/Firefox、收款和退款实付 | NOT TESTED | 需完整切换后进行线上只读及授权账户验证；不在生产放置演示订单，不做真实测试付款。 |
+
+### 远程浏览器回归复查
+
+| 检查 | 状态 | 证据 |
+|---|---|---|
+| 首轮远程验收 | FAIL（修订前） | [作业 46266563861](https://github.com/whan29032-byte/wavekb/actions/runs/46266563861)：215 项通过、10 项失败。旧断言仍要求“课程”出现在手机顶栏、打开菜单时直接跳到“订阅”、展示已移出主导航的入口，与确认过的四项公开导航不符。 |
+| 修订后的目录及通用导航检查 | PASS（隔离 Chromium） | `pnpm --filter @wavekb/web exec playwright test --config=playwright.ui.config.ts academy-commerce.spec.ts reliability.spec.ts --retries=0 --reporter=line`：31 项通过。核实 320/390/768px 的四项链接、实际顺序、课程入口、当前项、Tab 遍历及 Escape 焦点返回；也保留桌面课程侧栏检查。只改测试，未改页面、权限或支付实现。 |
+| 修订版远程全量复验及生产切换 | NOT TESTED | 仍须取得对应提交的远程复验，验证可恢复的加密备份，部署缺失的导师结算 Edge。 |
