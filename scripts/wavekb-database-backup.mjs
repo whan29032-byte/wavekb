@@ -1,6 +1,6 @@
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { accessSync, constants, createReadStream, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
+import { accessSync, constants, createReadStream, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
@@ -85,7 +85,9 @@ function sourceEnvironment(dbUrl, caPath) {
 
 function dockerEnvironment() {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^DOCKER_|^PG|^WAVEKB_BACKUP_/.test(key)));
-  if (portable) env.PATH = `${portable.dockerDir}:${env.PATH}`;
+  // The reviewed static distribution supplies its own runtime helpers. Do not
+  // let a temporary daemon run host tools that can change host security policy.
+  if (portable) env.PATH = portable.dockerDir;
   return env;
 }
 
@@ -178,6 +180,9 @@ async function withPortableTools(image, use, synthetic = false) {
   if (process.platform !== "linux" || process.getuid?.() !== 0 || image !== PINNED_POSTGRES_17) throw new Error("invalid temporary backup host or image");
   assertPortableResources(backupHostHeadroom());
   if (statfsSync("/run").type !== 0x01021994) throw new Error("the credential directory is not backed by RAM");
+  if (readlinkSync("/proc/self/ns/mnt") === readlinkSync("/proc/1/ns/mnt") || command("/usr/bin/findmnt", ["-n", "-o", "PROPAGATION", "/"]) !== "private") {
+    throw new Error("temporary backup requires a private non-propagating mount namespace");
+  }
   const cgroup = readFileSync("/proc/self/cgroup", "utf8").trim().replace(/^0::/, "");
   if (!/^\/system\.slice\/wavekb-backup-[a-z0-9-]+\.scope$/.test(cgroup)) throw new Error("temporary backup must run in its own resource scope");
   const cgroupFiles = `/sys/fs/cgroup${cgroup}`;
@@ -185,6 +190,14 @@ async function withPortableTools(image, use, synthetic = false) {
   const swapMax = readFileSync(join(cgroupFiles, "memory.swap.max"), "utf8").trim();
   const [quota, period] = readFileSync(join(cgroupFiles, "cpu.max"), "utf8").trim().split(" ").map(Number);
   if (!(memoryMax > 0 && memoryMax <= 608 * 1048576) || swapMax !== "0" || !(quota > 0 && quota / period <= 0.6)) throw new Error("temporary backup resource caps are not active");
+  if (readdirSync("/var/tmp").some((name) => /^wavekb-tools-[a-zA-Z0-9]{6}$/.test(name))) throw new Error("a prior temporary backup workspace requires inspection before retry");
+  // cgroup v2 requires an empty parent before enabling child controllers.
+  if (readFileSync(join(cgroupFiles, "cgroup.procs"), "utf8").trim() !== String(process.pid)) throw new Error("unexpected process in temporary backup scope");
+  const supervisor = join(cgroupFiles, "supervisor");
+  mkdirSync(supervisor);
+  writeFileSync(join(supervisor, "cgroup.procs"), String(process.pid));
+  if (readFileSync(join(cgroupFiles, "cgroup.procs"), "utf8").trim()) throw new Error("backup scope could not isolate its supervisor");
+  writeFileSync(join(cgroupFiles, "cgroup.subtree_control"), "+cpu +memory +pids");
   process.umask(0o077);
   const anchor = mkdtempSync("/var/tmp/wavekb-tools-");
   const work = join(anchor, "volume");
@@ -204,6 +217,8 @@ async function withPortableTools(image, use, synthetic = false) {
     command("/usr/sbin/mkfs.ext4", ["-Fq", boundedVolume], process.env, true);
     command("/usr/bin/mount", ["-o", "loop,nosuid,nodev", boundedVolume, work], process.env, true);
     workMounted = true;
+    // The loop device retains the inode; namespace expiry cannot strand 6 GiB.
+    rmSync(boundedVolume);
     command("/usr/bin/mount", ["-t", "tmpfs", "-o", "size=64m,mode=0700,nosuid,nodev", "tmpfs", control], process.env, true);
     controlMounted = true;
     for (const { archive, url, sha } of PORTABLE_ASSETS) {
@@ -220,7 +235,7 @@ async function withPortableTools(image, use, synthetic = false) {
     writeFileSync(isolatedConfig, JSON.stringify({ features: { "containerd-snapshotter": false } }), { mode: 0o600, flag: "wx" });
     daemon = spawn("/usr/bin/timeout", ["-k", "30", "1500", join(portable.dockerDir, "dockerd"), "--config-file", isolatedConfig,
       "--host", `unix://${portable.socket}`, "--group", "root", "--data-root", join(work, "data"), "--exec-root", join(control, "exec"),
-      "--pidfile", join(control, "docker.pid"), "--storage-driver", "vfs", "--bridge=none", "--iptables=false", "--ip6tables=false", "--ip-forward=false",
+      "--pidfile", join(control, "docker.pid"), "--storage-driver", "overlay2", "--bridge=none", "--iptables=false", "--ip6tables=false", "--ip-forward=false",
       "--exec-opt", "native.cgroupdriver=cgroupfs", "--cgroup-parent", cgroup, "--max-concurrent-downloads", "1",
       "--ip-masq=false", "--userland-proxy=false", "--log-driver=none", "--containerd-namespace", "wavekb-backup", "--containerd-plugins-namespace", "wavekb-backup-plugins"],
       { env: dockerEnvironment(), stdio: ["ignore", "ignore", synthetic ? "inherit" : "ignore"] });
@@ -231,6 +246,9 @@ async function withPortableTools(image, use, synthetic = false) {
       try { dockerCommand(["version", "--format={{.Server.Version}}"], true, 2000); ready = true; break; } catch { await wait(1000); }
     }
     if (!ready) throw new Error("the temporary backup runtime could not start");
+    if (dockerCommand(["info", "--format={{.Driver}} {{.CgroupDriver}}"], true) !== "overlay2 cgroupfs") {
+      throw new Error("the temporary backup runtime did not honor the reviewed disk and cgroup configuration");
+    }
     console.log("Temporary backup runtime ready; no host services were installed.");
     dockerCommand(["image", "pull", image], true, 300_000);
     return await use();
@@ -299,7 +317,9 @@ async function withIsolatedDatabase(image, sourceMajor, use, synthetic = false) 
     if (!ready) throw new Error("isolated restore database did not start");
     if (portable) {
       const pid = dockerCommand(["inspect", "--format={{.State.Pid}}", container]);
-      if (!/^[1-9][0-9]*$/.test(pid) || !readFileSync(`/proc/${pid}/cgroup`, "utf8").split("\n").some((line) => line.startsWith(`0::${portable.cgroup}/`))) {
+      const child = /^[1-9][0-9]*$/.test(pid) ? readFileSync(`/proc/${pid}/cgroup`, "utf8").trim().replace(/^0::/, "") : "";
+      const bounded = child.startsWith(`${portable.cgroup}/`) && Number(readFileSync(`/sys/fs/cgroup${child}/memory.max`, "utf8").trim());
+      if (!(bounded > 0 && bounded <= 416 * 1048576)) {
         throw new Error("the isolated recovery process is not under the temporary resource limits");
       }
     }
