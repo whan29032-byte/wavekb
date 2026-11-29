@@ -3,9 +3,9 @@ import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
 const screens = [
-  { screen: "membership", story: "membership-publicplans--test-purchase-preview", heading: "订阅", route: "/membership/plans" },
-  { screen: "courses", story: "academy-course-catalog--published-offers", heading: "课程", route: "/courses" },
-  { screen: "mentors", story: "academy-mentor-catalog--published", heading: "导师", route: "/mentors" },
+  { screen: "membership", story: "membership-publicplans--test-purchase-preview", heading: "订阅" },
+  { screen: "courses", story: "academy-course-catalog--published-offers", heading: "课程" },
+  { screen: "mentors", story: "academy-mentor-catalog--published", heading: "导师" },
 ] as const;
 const viewports = [
   { width: 320, height: 900 },
@@ -53,7 +53,6 @@ for (const viewport of viewports) {
       await page.screenshot({ path: capture ? join(capture, screenshot) : testInfo.outputPath(screenshot), animations: "disabled" });
 
       const isCoursePage = entry.screen === "courses";
-      const activeNavLabel = isCoursePage ? "课程" : "订阅";
       const current = isCoursePage ? "page" : "location";
       const header = page.getByRole("banner");
       if (viewport.width < 1024) {
@@ -62,13 +61,22 @@ for (const viewport of viewports) {
         await trigger.focus();
         await page.keyboard.press("Enter");
         const menu = page.getByRole("navigation", { name: "移动主导航" });
-        await expect(menu.getByRole("link", { name: activeNavLabel, exact: true })).toHaveAttribute("aria-current", current);
-        await expect(menu.getByRole("link", { name: "订阅", exact: true })).toBeFocused();
+        const links = menu.getByRole("link");
+        await expect(links).toHaveText(["知识库", "社区", "工具", "订阅"]);
+        const subscription = menu.getByRole("link", { name: "订阅", exact: true });
+        await expect(subscription).toHaveAttribute("href", "/courses");
+        await expect(subscription).toHaveAttribute("aria-current", current);
+        await expect(links.first()).toBeFocused();
+        for (let index = 1; index < 4; index++) {
+          await page.keyboard.press("Tab");
+          await expect(links.nth(index)).toBeFocused();
+        }
         await page.keyboard.press("Escape");
         await expect(menu).toHaveCount(0);
         await expect(trigger).toBeFocused();
       } else {
         const navigation = page.getByRole("navigation", { name: "主导航", exact: true });
+        const activeNavLabel = isCoursePage ? "课程" : "订阅";
         await expect(navigation.getByRole("link", { name: activeNavLabel, exact: true })).toHaveAttribute("aria-current", current);
         await expect(navigation.getByRole("link", { name: activeNavLabel, exact: true })).toHaveAttribute("href", "/courses");
         await expect(header).toHaveCSS("position", isCoursePage ? "fixed" : "sticky");
