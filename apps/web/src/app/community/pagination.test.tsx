@@ -28,6 +28,21 @@ it("navigates board results with the requested server page", async () => {
   expect(screen.getByRole("link", { name: "下一页" }).getAttribute("href")).toBe("/community/idea_sharing?page=3");
 });
 
+it("lists the four approved boards and keeps the original URL for 公开复盘", async () => {
+  render(await BoardPage({ params: Promise.resolve({ board: "video_sharing" }) }));
+  expect(screen.getByRole("heading", { name: "公开复盘" })).toBeDefined();
+  const links = within(screen.getByRole("navigation", { name: "社区板块" }));
+  expect(links.getAllByRole("link").map((link) => link.textContent)).toEqual(["提交案例", "思路分享", "公开复盘", "问题解答"]);
+  expect(links.getByRole("link", { name: "公开复盘" }).getAttribute("href")).toBe("/community/video_sharing");
+});
+
+it.each([["public_viewpoint", "公开观点"], ["review_answers", "复盘解答"]])("keeps existing %s links readable", async (board, title) => {
+  render(await BoardPage({ params: Promise.resolve({ board }) }));
+  expect(screen.getByRole("heading", { name: title })).toBeDefined();
+  expect(screen.getByRole("link", { name: "板块第 1 页" })).toBeDefined();
+  expect(within(screen.getByRole("navigation", { name: "社区板块" })).queryByRole("link", { name: title })).toBeNull();
+});
+
 it("uses exact public totals and keeps the member's later pages reachable", async () => {
   render(await MemberPage({ params: Promise.resolve({ uid: "12345" }), searchParams: Promise.resolve({ page: "3" }) }));
   expect(screen.getByRole("link", { name: "作者第 3 页" })).toBeDefined();

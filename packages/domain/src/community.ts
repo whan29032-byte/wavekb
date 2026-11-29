@@ -8,8 +8,8 @@ export const BOARDS = {
     description: "分享理论理解、判断思路与复盘总结。",
   },
   video_sharing: {
-    title: "视频分享",
-    description: "同步和分享 YouTube 等视频内容，与行情分析板块分开。",
+    title: "公开复盘",
+    description: "分享交易复盘、浪型判断与执行记录。",
   },
   public_viewpoint: {
     title: "公开观点",
@@ -27,6 +27,12 @@ export const BOARDS = {
 
 export type BoardSlug = keyof typeof BOARDS;
 export const BOARD_SLUGS = Object.keys(BOARDS) as BoardSlug[];
+export const COMMUNITY_NAV_BOARD_SLUGS = [
+  "case_submission",
+  "idea_sharing",
+  "video_sharing",
+  "question_answers",
+] as const satisfies readonly BoardSlug[];
 
 export type ExternalKind = "youtube" | "x" | null;
 

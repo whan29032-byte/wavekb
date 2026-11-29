@@ -30,7 +30,7 @@ type PageProps = { params: Promise<{ id: string }>; searchParams?: Promise<{ pag
 const RESEARCH_GENRE = {
   case_submission: "案例研究",
   idea_sharing: "市场观点",
-  video_sharing: "视频分享",
+  video_sharing: "复盘记录",
   public_viewpoint: "公开观点",
   question_answers: "问题讨论",
   review_answers: "复盘讨论",

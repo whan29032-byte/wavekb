@@ -25,6 +25,7 @@ export function MobileNavigation() {
     { label: "知识库", href: "/knowledge", matches: (path: string) => path.startsWith("/knowledge") },
     { label: "交易收益榜", href: "/leaderboard", matches: (path: string) => path.startsWith("/leaderboard") },
     { label: "社区", href: "/community/idea_sharing", matches: (path: string) => path.startsWith("/community") },
+    { label: "工具", href: "/tools", matches: (path: string) => path === "/tools" },
     { label: "导师", href: "/mentors", matches: (path: string) => path.startsWith("/mentors") || path.startsWith("/tutoring") },
     { label: "积分商城", href: "/rewards", matches: (path: string) => path.startsWith("/rewards") },
     { label: "机构研报", href: "/research", matches: (path: string) => path.startsWith("/research"), prefetch: false },

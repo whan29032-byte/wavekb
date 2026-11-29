@@ -241,3 +241,12 @@
 | 正常关闭浮窗后完成剩余验收 | PASS（隔离） | `e2e-ui/workbench-account-management.spec.ts`；复用真实工作台及浮窗样式，覆盖默认打开和已经关闭两种状态、五个平台、三个私人入口及 390px 无横向溢出 |
 | 全量测试、前端类型和改动文件 lint、Storybook 构建 | PASS（本地） | `pnpm test`、`pnpm --dir apps/web typecheck`、定向 `eslint`、`pnpm --dir apps/web storybook:build` |
 | 新版生产登录验收 | NOT TESTED | 隔离样例不接生产；部署仍需要原有登录验收和失败自动回滚。未改工作台、聊天、权限和交易数据的生产代码 |
+
+## 2026-11-29 学园都市界面独立候选
+
+| 检查 | 状态 | 证据 |
+|---|---|---|
+| 界面范围 | PASS | 基于生产 SHA `3df6b36`，仅首页引文、工具页、社区显示名与入口，以及既有导航新增「工具」。原有导师、会员与发布路径保留，数据库标识及旧社区链接不变。 |
+| 单测、类型、lint、构建 | PASS | `pnpm test` 根套件 726 PASS / 2 SKIP；Web 1,848 PASS、Domain 43 PASS；`pnpm typecheck`、`pnpm lint`、`pnpm build` 通过。 |
+| 桌面与移动浏览器 | PASS（隔离） | Chromium 10/10，首页全文、四板块、工具六个链接的 1/2/3 列、焦点、导师入口、注册/会员返回路径及无效社区 404。首次未配置 Supabase 时原有社交浮层导致浏览器报错；使用仅指向回环的测试占位配置复验，无生产账号。 |
+| 生产发布与真实账号 | NOT TESTED | 未发布，尚需远程 CI 和生产门禁；不触发后端迁移或支付发布。 |

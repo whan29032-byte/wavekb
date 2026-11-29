@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PencilSimpleLine } from "@phosphor-icons/react/dist/ssr";
-import { BOARD_SLUGS, BOARDS, isBoardSlug } from "@wavekb/domain";
+import { BOARD_SLUGS, BOARDS, COMMUNITY_NAV_BOARD_SLUGS, isBoardSlug } from "@wavekb/domain";
 import { Button, PageHeader } from "@wavekb/ui";
 import { EmptyBoard } from "@/components/empty-board";
 import { PostCard } from "@/components/post-card";
@@ -42,9 +42,9 @@ export default async function BoardPage({ params, searchParams }: PageProps) {
         actions={<Button asChild><Link href={`/community/${board}/new`}><PencilSimpleLine aria-hidden size={18} />发布内容</Link></Button>}
       />
       <nav className="flex gap-1 overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface p-1.5 shadow-[var(--shadow-xs)]" aria-label="社区板块">
-        {Object.entries(BOARDS).map(([slug, value]) => (
+        {COMMUNITY_NAV_BOARD_SLUGS.map((slug) => (
           <Link key={slug} href={`/community/${slug}`} aria-current={slug === board ? "page" : undefined} className={`shrink-0 rounded-[var(--radius-control)] px-3 py-2 text-sm font-medium transition-colors ${slug === board ? "bg-primary text-primary-foreground shadow-[var(--shadow-xs)]" : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"}`}>
-            {value.title}
+            {BOARDS[slug].title}
           </Link>
         ))}
       </nav>

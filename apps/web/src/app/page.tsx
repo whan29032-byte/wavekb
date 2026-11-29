@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BookOpenText, ChatsCircle, DiscordLogo, XLogo } from "@phosphor-icons/react/dist/ssr";
-import { BOARD_SLUGS, BOARDS } from "@wavekb/domain";
-import { knowledgeData } from "@wavekb/knowledge";
-import { Button, Card } from "@wavekb/ui";
+import { BOARDS, COMMUNITY_NAV_BOARD_SLUGS } from "@wavekb/domain";
+import { Card } from "@wavekb/ui";
+import { AcademyPageShell } from "@/components/academy-page-shell";
 import { DirectoryAvatar } from "@/components/directory-avatar";
-import { getKnowledgeBookCatalog } from "@/lib/knowledge/book-catalog";
 import { listPublicDirectory, type DirectoryResource } from "@/lib/directory/server-repository";
 
 function DirectoryGroup({ platform, resources }: { platform: "x" | "discord"; resources: DirectoryResource[] }) {
@@ -38,67 +37,42 @@ function DirectoryGroup({ platform, resources }: { platform: "x" | "discord"; re
 
 export default async function HomePage() {
   const directory = await listPublicDirectory();
-  const data = knowledgeData();
-  const books = getKnowledgeBookCatalog(data);
 
   return (
-    <main>
-      <section className="relative overflow-hidden border-b border-border">
-        <div aria-hidden className="hero-grid absolute inset-0" />
-        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-16 md:grid-cols-[minmax(0,1.15fr)_minmax(20rem,.85fr)] md:items-center md:gap-14 md:px-6 md:py-24">
-          <div className="grid gap-8">
-            <div className="grid gap-4">
-              <span className="eyebrow">Wave theory research</span>
-              <h1 className="text-display font-semibold leading-[1.06] tracking-[-0.05em]">
-                <span className="inline-block">把波浪判断写清楚，</span>
-                <br className="hidden sm:block" />
-                <span className="text-primary">也留下证据。</span>
-              </h1>
-              <p className="max-w-[58ch] text-base leading-7 text-muted-foreground md:text-lg">
-                查规则、做分析、发观点。知识库与社区使用同一套研究上下文。
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Button asChild size="large"><Link href="/knowledge">打开知识库<ArrowRight aria-hidden size={18} /></Link></Button>
-              <Button asChild size="large" variant="secondary"><Link href="/community/idea_sharing">进入社区</Link></Button>
-            </div>
-            <dl className="grid max-w-xl grid-cols-3 gap-4 border-t border-border pt-6">
-              <div><dt className="text-xs font-medium text-muted-foreground">知识条目</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{data.pages.length}</dd></div>
-              <div><dt className="text-xs font-medium text-muted-foreground">研究板块</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{BOARD_SLUGS.length}</dd></div>
-              <div><dt className="text-xs font-medium text-muted-foreground">原书来源</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{books.length}</dd></div>
-            </dl>
-          </div>
-          <aside className="grid gap-3" aria-label="社区板块">
-            {BOARD_SLUGS.map((slug, index) => (
-              <Card asChild key={slug} variant="interactive" padding="sm" className="group">
-                <Link href={`/community/${slug}`} className="grid grid-cols-[auto_1fr_auto] items-center gap-4">
-                  <span className="grid size-10 place-items-center rounded-[var(--radius-control)] bg-primary-selected text-primary">
-                    {index % 2 ? <ChatsCircle aria-hidden size={21} weight="duotone" /> : <BookOpenText aria-hidden size={21} weight="duotone" />}
-                  </span>
-                  <span className="min-w-0">
-                    <strong className="block text-sm font-semibold">{BOARDS[slug].title}</strong>
-                    <span className="mt-1 block truncate text-xs text-muted-foreground">{BOARDS[slug].description}</span>
-                  </span>
-                  <ArrowRight aria-hidden size={18} className="text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                </Link>
-              </Card>
-            ))}
-          </aside>
+    <AcademyPageShell
+      className="academy-home"
+      eyebrow="Wave theory research"
+      title="大约2000年前，有个人说过一些话，其真理响彻了几个世纪："
+      description={<q className="academy-home__quote">一代过去，一代又来。地却永远长存。日头出来，日头落下，急归所出之地。风往南刮，又向北转，不住地旋转，而且返回转行原道。江河都往海里流，海却不满。江河从何处流，仍归还何处……已有的事，后必再有。已行的事，后必再行。日光之下并无新事。</q>}
+    >
+      <aside className="academy-home__boards" aria-labelledby="academy-home-boards">
+        <h2 id="academy-home-boards" className="academy-home__section-title">社区板块</h2>
+        {COMMUNITY_NAV_BOARD_SLUGS.map((slug, index) => (
+          <Card asChild key={slug} variant="interactive" padding="sm" className="group">
+            <Link href={`/community/${slug}`} className="grid grid-cols-[auto_1fr_auto] items-center gap-4">
+              <span className="grid size-10 place-items-center rounded-[var(--radius-control)] bg-primary-selected text-primary">
+                {index % 2 ? <ChatsCircle aria-hidden size={21} weight="duotone" /> : <BookOpenText aria-hidden size={21} weight="duotone" />}
+              </span>
+              <span className="min-w-0">
+                <strong className="block text-sm font-semibold">{BOARDS[slug].title}</strong>
+                <span className="mt-1 block text-xs leading-5 text-muted-foreground">{BOARDS[slug].description}</span>
+              </span>
+              <ArrowRight aria-hidden size={18} className="text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+            </Link>
+          </Card>
+        ))}
+      </aside>
+      <section className="academy-home__directory" aria-labelledby="external-directory-title">
+        <header className="grid max-w-2xl gap-2">
+          <span className="eyebrow">External research</span>
+          <h2 id="external-directory-title" className="text-title font-semibold tracking-[-0.03em]">外部研究与交流社区</h2>
+          <p className="text-sm leading-6 text-muted-foreground">收录公开的波浪理论研究账号与交流社群，内容仅供参考，不代表本站观点。</p>
+        </header>
+        <div className="grid items-start gap-8 lg:grid-cols-2">
+          <DirectoryGroup platform="x" resources={directory.filter((item) => item.platform === "x")} />
+          <DirectoryGroup platform="discord" resources={directory.filter((item) => item.platform === "discord")} />
         </div>
       </section>
-      <section className="bg-surface-subtle/40" aria-labelledby="external-directory-title">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 md:px-6 md:py-16">
-          <header className="grid max-w-2xl gap-2">
-            <span className="eyebrow">External research</span>
-            <h2 id="external-directory-title" className="text-title font-semibold tracking-[-0.03em]">外部研究与交流社区</h2>
-            <p className="text-sm leading-6 text-muted-foreground">收录公开的波浪理论研究账号与交流社群，内容仅供参考，不代表本站观点。</p>
-          </header>
-          <div className="grid items-start gap-8 lg:grid-cols-2">
-            <DirectoryGroup platform="x" resources={directory.filter((item) => item.platform === "x")} />
-            <DirectoryGroup platform="discord" resources={directory.filter((item) => item.platform === "discord")} />
-          </div>
-        </div>
-      </section>
-    </main>
+    </AcademyPageShell>
   );
 }

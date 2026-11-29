@@ -43,20 +43,48 @@ test("membership AI status requires the current authenticated account", async ({
   await expect(response.json()).resolves.toEqual({ error: "authentication_required" });
 });
 
-test("home exposes the knowledge and community paths", async ({ page }) => {
+test("home shows the approved quote and community cards and keeps established navigation", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("把波浪判断写清楚，也留下证据");
-  await expect(page.getByRole("link", { name: "进入社区" })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("大约2000年前，有个人说过一些话，其真理响彻了几个世纪：");
+  await expect(main.locator("q")).toHaveText("一代过去，一代又来。地却永远长存。日头出来，日头落下，急归所出之地。风往南刮，又向北转，不住地旋转，而且返回转行原道。江河都往海里流，海却不满。江河从何处流，仍归还何处……已有的事，后必再有。已行的事，后必再行。日光之下并无新事。");
+  const boards = main.getByRole("complementary", { name: "社区板块" });
+  await expect(boards.getByRole("link")).toHaveCount(4);
+  await expect(boards.getByRole("link", { name: /^公开复盘/ })).toHaveAttribute("href", "/community/video_sharing");
+  await expect(main.getByText("知识条目", { exact: true })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "进入社区" })).toHaveCount(0);
   const mobileMenu = page.getByRole("button", { name: "展开主导航" });
   const isMobile = await mobileMenu.isVisible();
   if (isMobile) await mobileMenu.click();
   const navigation = page.getByRole("navigation", { name: isMobile ? "移动主导航" : "主导航", exact: true });
   await expect(navigation).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "工具", exact: true })).toHaveAttribute("href", "/tools");
+  await expect(navigation.getByRole("link", { name: "导师", exact: true })).toHaveAttribute("href", "/mentors");
   await expect(navigation.getByRole("link", { name: "积分商城" })).toHaveAttribute("href", "/rewards");
   await expect(page.getByRole("heading", { name: "X 波浪理论研究者" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Discord 波浪理论社区" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("tools offers six original destinations in a responsive single-link card grid", async ({ page }) => {
+  const response = await page.goto("/tools");
+  expect(response?.status()).toBe(200);
+  const tools = page.getByRole("navigation", { name: "工具入口" });
+  const links = tools.getByRole("link");
+  await expect(links).toHaveCount(6);
+  for (const [label, href] of [["知识库", "/knowledge"], ["研究社区", "/community/idea_sharing"], ["交易工作台", "/workbench"], ["交易收益榜", "/leaderboard"], ["积分商城", "/rewards"], ["机构研报", "/research"]] as const) {
+    await expect(tools.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
+  }
+  for (const [width, columns] of [[320, 1], [768, 2], [1440, 3]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    const boxes = await Promise.all((await links.all()).map(async (link) => (await link.boundingBox())!));
+    expect(boxes.filter((box) => Math.abs(box.y - boxes[0].y) < 1)).toHaveLength(columns);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await links.first().press("Tab");
+  await expect(links.nth(1)).toBeFocused();
+  await expect(links.nth(1)).toHaveCSS("outline-style", "solid");
 });
 
 test("appearance changes the full color system and survives reload", async ({ page }) => {

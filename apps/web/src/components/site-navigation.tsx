@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { BookOpenText, ChatsCircle, Coins, GraduationCap, Newspaper, Trophy } from "@phosphor-icons/react";
+import { BookOpenText, ChatsCircle, Coins, GraduationCap, Newspaper, Toolbox, Trophy } from "@phosphor-icons/react";
 import { ReadingPriorityLink as Link } from "@/components/reading-priority-link";
 
 const items = [
@@ -20,6 +20,14 @@ const items = [
     icon: ChatsCircle,
     labelClass: "",
     matches: (pathname: string) => pathname === "/community" || pathname.startsWith("/community/"),
+  },
+  {
+    href: "/tools",
+    label: "工具",
+    ariaLabel: "工具",
+    icon: Toolbox,
+    labelClass: "",
+    matches: (pathname: string) => pathname === "/tools",
   },
   {
     href: "/mentors",
