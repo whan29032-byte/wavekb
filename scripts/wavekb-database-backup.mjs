@@ -102,6 +102,12 @@ export function classifyBackupToolFailure(stderr, signal, status) {
   if (/no such host|temporary failure in name resolution|could not translate host name|server misbehaving/i.test(details)) return "dns";
   if (/i\/o timeout|connection timed out|context deadline exceeded|network is unreachable|connection refused|unexpected eof/i.test(details)) return "network-connection";
   if (/pull access denied|unauthorized: authentication required/i.test(details)) return "registry-access";
+  if (/(?:role|user) [^\r\n]+ does not exist/i.test(details)) return "missing-role";
+  if (/extension [^\r\n]+ is not available|extension [^\r\n]+ has no installation script/i.test(details)) return "missing-extension";
+  if (/schema [^\r\n]+ already exists/i.test(details)) return "duplicate-schema";
+  if (/unrecognized configuration parameter/i.test(details)) return "unsupported-setting";
+  if (/unsupported version [^\r\n]+ in file header|input file does not appear to be a valid archive/i.test(details)) return "archive-format";
+  if (/duplicate key value violates|violates foreign key constraint|violates check constraint/i.test(details)) return "restore-constraint";
   if (/permission denied|operation not permitted/i.test(details)) return "host-permission";
   return "command-failed";
 }
@@ -199,19 +205,35 @@ export function probeProductionBackup({ dbUrl, caPath }) {
   }
 }
 
-function status(child, program) {
-  return new Promise((resolve, reject) => {
-    child.once("error", () => reject(new Error(`${program} could not start`)));
-    child.once("close", (code) => code === 0 ? resolve() : reject(new Error(`${program} failed`)));
+function backupStreamExit(child) {
+  let stderr = "";
+  child.stderr?.on("data", (chunk) => { stderr = (stderr + chunk.toString()).slice(-8192); });
+  return new Promise((resolve) => {
+    child.once("error", () => resolve("process-start"));
+    child.once("close", (code, signal) => resolve(code === 0 ? null : classifyBackupToolFailure(stderr, signal, code)));
   });
 }
 
-async function transfer(from, to) {
-  const a = spawn(from[0], from[1], { env: from[2], stdio: ["ignore", "pipe", "ignore"] });
-  const b = spawn(to[0], to[1], { env: to[2], stdio: ["pipe", "ignore", "ignore"] });
-  const completed = Promise.all([status(a, from[0]), status(b, to[0]), pipeline(a.stdout, b.stdin)]);
-  const deadline = setTimeout(() => { a.kill(); b.kill(); }, 600_000);
-  try { await completed; } finally { clearTimeout(deadline); a.kill(); b.kill(); }
+export async function transferBackupStream(stage, from, to) {
+  const a = spawn(from[0], from[1], { env: from[2], stdio: ["ignore", "pipe", "pipe"] });
+  const b = spawn(to[0], to[1], { env: to[2], stdio: ["pipe", "ignore", "pipe"] });
+  const completed = Promise.allSettled([backupStreamExit(a), backupStreamExit(b), pipeline(a.stdout, b.stdin)]);
+  let force;
+  const deadline = setTimeout(() => {
+    a.kill(); b.kill();
+    force = setTimeout(() => { a.kill("SIGKILL"); b.kill("SIGKILL"); }, 5000);
+  }, 600_000);
+  try {
+    // A destination failure often closes the pipe first. Wait for both exit
+    // statuses and report only fixed reasons, not SQL or connection stderr.
+    const [source, destination, stream] = await completed;
+    const failures = [
+      destination.value && `destination:${destination.value}`,
+      source.value && `source:${source.value}`,
+    ].filter(Boolean);
+    if (failures.length) throw new Error(`${stage} failed [${failures.join(", ")}]`);
+    if (stream.status === "rejected") throw new Error(`${stage} stream failed`);
+  } finally { clearTimeout(deadline); clearTimeout(force); a.kill(); b.kill(); }
 }
 
 async function digest(path) {
@@ -459,7 +481,8 @@ async function withIsolatedDatabase(image, sourceMajor, use, synthetic = false) 
 async function isolatedRestore(archive, image, sourceMajor, identity = ARCHIVE_KEY, check = VERIFY_SQL, synthetic = false) {
   return withIsolatedDatabase(image, sourceMajor, async (container, exec) => {
     dockerCommand(exec("createdb", "--username=supabase_admin", "--template=template0", "wavekb_restore_check"));
-    await transfer([ageTool("age"), ["--decrypt", "--identity", identity, archive]], dockerInvocation(["exec", "-i", "-u", "postgres", container,
+    console.log("Isolated PostgreSQL is ready to verify the encrypted archive.");
+    await transferBackupStream("Isolated archive restore", [ageTool("age"), ["--decrypt", "--identity", identity, archive]], dockerInvocation(["exec", "-i", "-u", "postgres", container,
       "pg_restore", "--username=supabase_admin", "--exit-on-error", "--single-transaction", "--dbname=wavekb_restore_check"]));
     const restored = dockerCommand(exec("psql", "-XAt", "-U", "supabase_admin", "--set=ON_ERROR_STOP=1", "-d", "wavekb_restore_check", "-c", check));
     if (restored !== BEFORE) throw new Error("isolated restore did not recover the expected schema and tables");
@@ -494,7 +517,7 @@ export async function runSyntheticRestore({ image, major }) {
       `;
       // Role names in fixtures must be supplied by both Supabase images.
       dockerCommand(exec("psql", "-Xq", "-U", "supabase_admin", "--set=ON_ERROR_STOP=1", "-d", "wavekb_fixture_source", "-c", fixture), true);
-      await transfer(dockerInvocation(exec("pg_dump", "-U", "supabase_admin", "--format=custom", "wavekb_fixture_source")),
+      await transferBackupStream("Synthetic encrypted archive creation", dockerInvocation(exec("pg_dump", "-U", "supabase_admin", "--format=custom", "wavekb_fixture_source")),
         [ageTool("age"), ["--recipient", recipient, "--output", archive]]);
     }, true);
     await isolatedRestore(archive, image, major, identity, `${VERIFY_SQL}
@@ -545,7 +568,7 @@ async function backup({ releaseSha, image, dbUrl, caPath }) {
   const pending = `${BACKUPS}/${name}.partial`;
   const archive = `${BACKUPS}/${name}.pgdump.age`;
   try {
-    await transfer(client("pg_dump", ["--format=custom", "--no-password", "--lock-wait-timeout=5000"]), [ageTool("age"), ["--recipient", recipient, "--output", pending], publicEnv]);
+    await transferBackupStream("Encrypted archive creation", client("pg_dump", ["--format=custom", "--no-password", "--lock-wait-timeout=5000"]), [ageTool("age"), ["--recipient", recipient, "--output", pending], publicEnv]);
     privateLocation(pending, "file");
     console.log("Encrypted archive written on the production host; verifying it by isolated restore.");
     const restoredSchema = await isolatedRestore(pending, image, Math.floor(version / 10_000));

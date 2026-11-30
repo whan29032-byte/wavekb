@@ -27,6 +27,17 @@ test("portable tool failures expose only a fixed reason, never source output", (
   }
 });
 
+test("restore reports the receiver failure even if the encrypted stream breaks, without relaying stderr", async () => {
+  assert.equal(typeof backupDiagnostics.transferBackupStream, "function");
+  const sender = [process.execPath, ["-e", "process.stdout.on('error', () => process.exit(2)); process.stdout.write(Buffer.alloc(1024 * 1024));"]];
+  const receiver = [process.execPath, ["-e", "process.stderr.write('pg_restore: error: could not execute query: ERROR: role \"private-fixture-value\" does not exist\x5cn', () => process.exit(1));"]];
+  await assert.rejects(backupDiagnostics.transferBackupStream("Isolated archive restore", sender, receiver), (error) => {
+    assert.match(error.message, /destination:missing-role/);
+    assert.doesNotMatch(error.message, /private-fixture-value|could not execute query/);
+    return true;
+  });
+});
+
 test("the backup can reach only the configured production project with authenticated TLS and a read-only default", () => {
   const result = productionBackupConnection(uri, "/etc/ssl/certs/ca-certificates.crt");
   assert.deepEqual(result, {
