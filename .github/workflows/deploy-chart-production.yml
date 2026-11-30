@@ -1,0 +1,130 @@
+name: Deploy WaveKB public chart production
+run-name: Public chart ${{ inputs.chart_sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      chart_sha:
+        description: Exact reviewed commit of the independent chart source
+        type: string
+        required: true
+      previous_chart_sha:
+        description: Current live chart version expected before replacing its root
+        type: string
+        required: true
+      confirmation:
+        description: Type DEPLOY_WAVEKB_PUBLIC_CHART
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wavekb-next-production
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Validate the production request
+        env:
+          CHART_SHA: ${{ inputs.chart_sha }}
+          PREVIOUS: ${{ inputs.previous_chart_sha }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$CHART_SHA" =~ ^[0-9a-f]{40}$ && "$PREVIOUS" =~ ^[0-9a-f]{40}$ ]]
+          test "$CONFIRMATION" = DEPLOY_WAVEKB_PUBLIC_CHART
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/wavekb-chart-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test and package the approved catalog with corresponding source
+        env:
+          CHART_SHA: ${{ inputs.chart_sha }}
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = "$CHART_SHA"
+          node --test hub/tests/*.test.mjs
+          python scripts/build_web.py --wavekb --release --parent-origin https://wavekb.com --output "$RUNNER_TEMP/chart-public"
+          grep -Fx "Build commit: $CHART_SHA" "$RUNNER_TEMP/chart-public/SOURCE.txt"
+          grep -Fx 'window.WaveKBPublicSourcesOnly = true;' "$RUNNER_TEMP/chart-public/wavekb-config.js"
+          test -s "$RUNNER_TEMP/chart-public/SOURCE.zip"
+          tar -C "$RUNNER_TEMP/chart-public" -czf "$RUNNER_TEMP/wavekb-chart.tgz" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wavekb-public-chart
+          path: ${{ runner.temp }}/wavekb-chart.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the chart-only activation and rollback transaction
+        run: python -B -m unittest scripts.test_deploy_chart
+      - uses: actions/download-artifact@v4
+        with:
+          name: wavekb-public-chart
+          path: ${{ runner.temp }}/chart-artifact
+      - name: Publish only the chart origin using the pinned production host
+        env:
+          CHART_SHA: ${{ inputs.chart_sha }}
+          PREVIOUS: ${{ inputs.previous_chart_sha }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$CHART_SHA" =~ ^[0-9a-f]{40}$ && "$PREVIOUS" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          test -n "$DEPLOY_SSH_KEY"
+          umask 077
+          ssh_dir=$(mktemp -d "$RUNNER_TEMP/wavekb-chart-ssh.XXXXXX")
+          for attempt in 1 2 3; do
+            ssh-keyscan -T 10 -t ed25519 "$DEPLOY_HOST" > "$ssh_dir/known_hosts" 2>/dev/null && break
+          done
+          pinned=$(ssh-keygen -lf "$ssh_dir/known_hosts" | awk '{print $2}')
+          test "$pinned" = SHA256:VDPcrNGSByDvXoaFy8GUJaqSNWS9tfyekTMi8zPXeE8
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          unset DEPLOY_SSH_KEY
+          ssh_args=(-i "$ssh_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" -o ConnectTimeout=10)
+          host="$DEPLOY_USER@$DEPLOY_HOST"
+          stage=$(ssh "${ssh_args[@]}" "$host" 'umask 077; mktemp -d /tmp/wavekb-chart-upload.XXXXXXXX')
+          [[ "$stage" =~ ^/tmp/wavekb-chart-upload\.[a-zA-Z0-9]{8}$ ]]
+          cleanup() {
+            ssh "${ssh_args[@]}" "$host" "rm -f -- '$stage/chart.tgz'; rmdir -- '$stage'" </dev/null || true
+            rm -f -- "$ssh_dir/key" "$ssh_dir/known_hosts"
+            rmdir -- "$ssh_dir"
+          }
+          trap cleanup EXIT
+          archive="$RUNNER_TEMP/chart-artifact/wavekb-chart.tgz"
+          digest=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+          scp "${ssh_args[@]}" "$archive" "$host:$stage/chart.tgz"
+          ssh -T "${ssh_args[@]}" "$host" "sudo -n /usr/bin/python3 - '$stage/chart.tgz' '$digest' '$PREVIOUS' '$CHART_SHA'" < scripts/deploy_chart.py
+      - name: Verify the published HTTPS response
+        env:
+          CHART_SHA: ${{ inputs.chart_sha }}
+        run: |
+          set -Eeuo pipefail
+          curl -fsS --max-time 15 https://chart.wavekb.com/SOURCE.txt | tr -d '\r' | grep -Fx "Build commit: $CHART_SHA"
+          curl -fsS --max-time 15 -D "$RUNNER_TEMP/chart-live-headers" -o "$RUNNER_TEMP/chart-live.html" https://chart.wavekb.com/wavekb-market.html
+          tr -d '\r' < "$RUNNER_TEMP/chart-live-headers" | grep -Fix 'content-security-policy: frame-ancestors https://wavekb.com'
+          grep -F "wavekb-reference-markets.js?v=${CHART_SHA:0:12}" "$RUNNER_TEMP/chart-live.html"
