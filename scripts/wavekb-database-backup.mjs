@@ -195,6 +195,28 @@ async function removePortableDirectory(path) {
   rmSync(path, { recursive: true, force: true });
 }
 
+function startPortableService(program, args, synthetic) {
+  const child = spawn("/usr/bin/timeout", ["-k", "30", "1500", program, ...args],
+    { env: dockerEnvironment(), stdio: ["ignore", "ignore", synthetic ? "inherit" : "ignore"] });
+  const stopped = new Promise((resolve) => { child.once("error", resolve); child.once("close", resolve); });
+  return { child, stopped };
+}
+
+async function waitForPortableService(service, check) {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (service.child.exitCode !== null || service.child.signalCode !== null) break;
+    try { check(); return true; } catch { await wait(1000); }
+  }
+  return false;
+}
+
+async function stopPortableService(service) {
+  if (!service) return;
+  service.child.kill("SIGTERM");
+  const finished = await Promise.race([service.stopped.then(() => true), wait(35_000, null, { ref: false }).then(() => false)]);
+  if (!finished) throw new Error("temporary runtime cleanup requires inspection");
+}
+
 async function withPortableTools(image, use, synthetic = false) {
   if (process.platform !== "linux" || process.getuid?.() !== 0 || image !== PINNED_POSTGRES_17) throw new Error("invalid temporary backup host or image");
   assertPortableResources(backupHostHeadroom());
@@ -221,10 +243,10 @@ async function withPortableTools(image, use, synthetic = false) {
   const anchor = mkdtempSync("/var/tmp/wavekb-tools-");
   const work = join(anchor, "volume");
   const control = mkdtempSync("/run/wavekb-tools-");
+  let runtime;
   let daemon;
-  let stopped;
   let operationError;
-  const terminate = () => daemon?.kill("SIGTERM");
+  const terminate = () => { daemon?.child.kill("SIGTERM"); runtime?.child.kill("SIGTERM"); };
   process.once("SIGTERM", terminate);
   process.once("SIGHUP", terminate);
   process.once("SIGINT", terminate);
@@ -246,21 +268,35 @@ async function withPortableTools(image, use, synthetic = false) {
       rmSync(file);
     }
     portable = { dockerDir: join(work, "docker"), ageDir: join(work, "age"), socket: join(control, "docker.sock"), control, cgroup, synthetic };
-    for (const tool of [join(portable.dockerDir, "dockerd"), join(portable.dockerDir, "docker"), ageTool("age"), ageTool("age-keygen")]) accessSync(tool, constants.X_OK);
+    const tool = (name) => join(portable.dockerDir, name);
+    for (const executable of [tool("dockerd"), tool("docker"), tool("containerd"), tool("ctr"), ageTool("age"), ageTool("age-keygen")]) accessSync(executable, constants.X_OK);
+    // Never let dockerd discover the host's default containerd socket. Its
+    // runtime would be outside this mount namespace and resource scope.
+    const runtimeSocket = join(control, "containerd.sock");
+    const runtimeConfig = join(control, "containerd.toml");
+    writeFileSync(runtimeConfig, [
+      "version = 2",
+      `root = ${JSON.stringify(join(work, "containerd"))}`,
+      `state = ${JSON.stringify(join(control, "containerd"))}`,
+      'disabled_plugins = ["io.containerd.grpc.v1.cri", "io.containerd.cri.v1.images", "io.containerd.cri.v1.runtime", "io.containerd.nri.v1.nri"]',
+      "[grpc]", `address = ${JSON.stringify(runtimeSocket)}`, 'tcp_address = ""',
+      "[ttrpc]", `address = ${JSON.stringify(runtimeSocket + ".ttrpc")}`,
+      "[debug]", 'address = ""', "[metrics]", 'address = ""', "",
+    ].join("\n"), { mode: 0o600, flag: "wx" });
+    runtime = startPortableService(tool("containerd"), ["--config", runtimeConfig], synthetic);
+    if (!await waitForPortableService(runtime, () => {
+      if (!lstatSync(runtimeSocket).isSocket()) throw new Error("invalid private runtime socket");
+      command(tool("ctr"), ["--address", runtimeSocket, "version"], dockerEnvironment(), true, 2000);
+    })) throw new Error("the private backup container runtime could not start");
+
     const isolatedConfig = join(control, "daemon.json");
     writeFileSync(isolatedConfig, JSON.stringify({ features: { "containerd-snapshotter": false } }), { mode: 0o600, flag: "wx" });
-    daemon = spawn("/usr/bin/timeout", ["-k", "30", "1500", join(portable.dockerDir, "dockerd"), "--config-file", isolatedConfig,
+    daemon = startPortableService(tool("dockerd"), ["--config-file", isolatedConfig, "--containerd", runtimeSocket,
       "--host", `unix://${portable.socket}`, "--group", "root", "--data-root", join(work, "data"), "--exec-root", join(control, "exec"),
       "--pidfile", join(control, "docker.pid"), "--storage-driver", "overlay2", "--bridge=none", "--iptables=false", "--ip6tables=false", "--ip-forward=false",
       "--exec-opt", "native.cgroupdriver=cgroupfs", "--cgroup-parent", cgroup, "--max-concurrent-downloads", "1",
-      "--ip-masq=false", "--userland-proxy=false", "--log-driver=none", "--containerd-namespace", "wavekb-backup", "--containerd-plugins-namespace", "wavekb-backup-plugins"],
-      { env: dockerEnvironment(), stdio: ["ignore", "ignore", synthetic ? "inherit" : "ignore"] });
-    stopped = new Promise((resolve) => { daemon.once("error", resolve); daemon.once("close", resolve); });
-    let ready = false;
-    for (let attempt = 0; attempt < 40; attempt++) {
-      if (daemon.exitCode !== null) break;
-      try { dockerCommand(["version", "--format={{.Server.Version}}"], true, 2000); ready = true; break; } catch { await wait(1000); }
-    }
+      "--ip-masq=false", "--userland-proxy=false", "--log-driver=none", "--containerd-namespace", "wavekb-backup", "--containerd-plugins-namespace", "wavekb-backup-plugins"], synthetic);
+    const ready = await waitForPortableService(daemon, () => dockerCommand(["version", "--format={{.Server.Version}}"], true, 2000));
     if (!ready) throw new Error("the temporary backup runtime could not start");
     if (dockerCommand(["info", "--format={{.Driver}} {{.CgroupDriver}}"]) !== "overlay2 cgroupfs") {
       throw new Error("the temporary backup runtime did not honor the reviewed disk and cgroup configuration");
@@ -276,14 +312,13 @@ async function withPortableTools(image, use, synthetic = false) {
     process.removeListener("SIGHUP", terminate);
     process.removeListener("SIGINT", terminate);
     try {
-      if (daemon) {
-        terminate();
-        const finished = await Promise.race([stopped.then(() => true), wait(35_000, null, { ref: false }).then(() => false)]);
-        if (!finished) throw new Error("temporary runtime cleanup requires inspection");
+      const cleanupErrors = [];
+      for (const service of [daemon, runtime]) {
+        try { await stopPortableService(service); } catch (error) { cleanupErrors.push(error); }
       }
+      if (cleanupErrors.length) throw cleanupErrors[0];
       // The caller runs in a private mount namespace and owns both paths.
 
-      const cleanupErrors = [];
       for (const path of [control, work]) {
         try { await removePortableDirectory(path); }
         catch (error) { cleanupErrors.push(error); }
