@@ -19,6 +19,34 @@ const DOCKER = ["--host=unix:///var/run/docker.sock"];
 const PINNED_POSTGRES_17 = "supabase/postgres@sha256:ac581882596ed0e46937ea6dd53a627d09f53e005d7264c2082a7ff7b62eaaca";
 let portable = null;
 
+// Public Supabase PostgreSQL trust anchor. This is not a credential and is
+// mounted only for libpq's verify-full check, never installed system-wide.
+// https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt
+export const SUPABASE_DATABASE_CA_PEM = `-----BEGIN CERTIFICATE-----
+MIIDxDCCAqygAwIBAgIUbLxMod62P2ktCiAkxnKJwtE9VPYwDQYJKoZIhvcNAQEL
+BQAwazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5l
+dyBDYXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJh
+c2UgUm9vdCAyMDIxIENBMB4XDTIxMDQyODEwNTY1M1oXDTMxMDQyNjEwNTY1M1ow
+azELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5ldyBD
+YXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJhc2Ug
+Um9vdCAyMDIxIENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqQXW
+QyHOB+qR2GJobCq/CBmQ40G0oDmCC3mzVnn8sv4XNeWtE5XcEL0uVih7Jo4Dkx1Q
+DmGHBH1zDfgs2qXiLb6xpw/CKQPypZW1JssOTMIfQppNQ87K75Ya0p25Y3ePS2t2
+GtvHxNjUV6kjOZjEn2yWEcBdpOVCUYBVFBNMB4YBHkNRDa/+S4uywAoaTWnCJLUi
+cvTlHmMw6xSQQn1UfRQHk50DMCEJ7Cy1RxrZJrkXXRP3LqQL2ijJ6F4yMfh+Gyb4
+O4XajoVj/+R4GwywKYrrS8PrSNtwxr5StlQO8zIQUSMiq26wM8mgELFlS/32Uclt
+NaQ1xBRizkzpZct9DwIDAQABo2AwXjALBgNVHQ8EBAMCAQYwHQYDVR0OBBYEFKjX
+uXY32CztkhImng4yJNUtaUYsMB8GA1UdIwQYMBaAFKjXuXY32CztkhImng4yJNUt
+aUYsMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAB8spzNn+4VU
+tVxbdMaX+39Z50sc7uATmus16jmmHjhIHz+l/9GlJ5KqAMOx26mPZgfzG7oneL2b
+VW+WgYUkTT3XEPFWnTp2RJwQao8/tYPXWEJDc0WVQHrpmnWOFKU/d3MqBgBm5y+6
+jB81TU/RG2rVerPDWP+1MMcNNy0491CTL5XQZ7JfDJJ9CCmXSdtTl4uUQnSuv/Qx
+Cea13BX2ZgJc7Au30vihLhub52De4P/4gonKsNHYdbWjg7OWKwNv/zitGDVDB9Y2
+CMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P
+o/bKiIz+Fq8=
+-----END CERTIFICATE-----
+`;
+
 export function assertPortableResources({ arch, availableMemoryMiB, freeDiskMiB }) {
   if (arch !== "x64") throw new Error("unsupported temporary backup architecture");
   if (!(availableMemoryMiB >= 650) || !(freeDiskMiB >= 12288)) throw new Error("insufficient host headroom for a temporary backup");
@@ -366,6 +394,13 @@ function sourceClient(params, image) {
     "--entrypoint=timeout", image, "-k", "5", program === "pg_dump" ? "560" : "20", program, ...args]);
 }
 
+function writePortableDatabaseCA() {
+  if (!portable) throw new Error("a private backup workspace is required for the database certificate");
+  const path = join(portable.control, "supabase-postgres-ca.crt");
+  writeFileSync(path, SUPABASE_DATABASE_CA_PEM, { mode: 0o600, flag: "wx" });
+  return path;
+}
+
 async function withIsolatedDatabase(image, sourceMajor, use, synthetic = false) {
   if (!IMAGE.test(image)) throw new Error("an exact reviewed Supabase Postgres image digest is required");
   const entrypoint = JSON.parse(dockerCommand(["image", "inspect", "--format", "{{json .Config.Entrypoint}}", image]));
@@ -482,7 +517,7 @@ async function backup({ releaseSha, image, dbUrl, caPath }) {
   process.umask(0o077);
   for (const program of (portable ? [ageTool("age"), ageTool("age-keygen")] : ["age", "age-keygen", "psql", "pg_dump", "docker"])) command(program, ["--version"], process.env, true);
   const publicEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PG|^WAVEKB_BACKUP_/.test(key)));
-  const source = sourceEnvironment(dbUrl, caPath);
+  const source = sourceEnvironment(dbUrl, portable ? writePortableDatabaseCA() : caPath);
   const client = sourceClient(source, image);
   const query = (sql) => command(...client("psql", ["-XAtw", "--set=ON_ERROR_STOP=1", "-c", sql]));
   console.log("Checking the authenticated read-only source connection and its schema.");
@@ -540,7 +575,7 @@ export async function runPortableSyntheticRestore({ image, major }) {
     // connecting to any database or using production credentials.
     const client = sourceClient({
       PGHOST: "fixture-source.invalid", PGPORT: "5432", PGDATABASE: "postgres", PGUSER: "fixture_role", PGPASSWORD: "fixture-only",
-      PGSSLMODE: "verify-full", PGSSLROOTCERT: "/etc/ssl/certs/ca-certificates.crt",
+      PGSSLMODE: "verify-full", PGSSLROOTCERT: writePortableDatabaseCA(),
     }, image);
     command(...client("test", ["-r", "/run/wavekb-pgpass"]));
     command(...client("test", ["-r", "/run/wavekb-ca.crt"]));

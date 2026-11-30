@@ -9,6 +9,8 @@ The production Supabase dashboard is on Free and reports no scheduled backup. Th
 
 This is a pre-migration recovery copy, not an off-host disaster recovery plan. Storage objects and Edge Function source are not part of a logical PostgreSQL archive; the Academy migration must not delete existing Storage objects.
 
+The portable operation uses the [official Supabase 2021 PostgreSQL CA](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) in its private temporary filesystem. This public certificate is pinned in the backup module and mounted read-only into the source client. The system trust store is not changed, and libpq must still validate the full certificate chain and match the source hostname (`sslmode=verify-full`).
+
 ## Operator procedure
 
 - Wait for secret-free synthetic restore CI on the exact pinned PostgreSQL image digest and the full candidate verification. The GitHub production environment remains `main`-only. The backup-only workflow reuses the database connection secret already held by the existing production release workflow. Only the protected runner shell sees it transiently; it is removed from child environments and sent to the pinned host over SSH stdin. It is not written to a file or printed. No archive, encryption key, or database row is returned to GitHub.

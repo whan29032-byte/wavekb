@@ -1,10 +1,19 @@
 import { strict as assert } from "node:assert";
+import { X509Certificate } from "node:crypto";
 import { test } from "node:test";
 import { assertPortableResources, pgPassLine, productionBackupConnection, assertProductionMigrationConnection, verifiedBackupReceipt } from "../scripts/wavekb-database-backup.mjs";
 import * as backupDiagnostics from "../scripts/wavekb-database-backup.mjs";
 
 const ref = "odmtxwlnlvwldrjttyqu";
 const uri = `postgresql://postgres.${ref}:fixture%2Bpassword@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=prefer&options=override`;
+
+test("the temporary backup pins the reviewed Supabase database trust anchor", () => {
+  assert.equal(typeof backupDiagnostics.SUPABASE_DATABASE_CA_PEM, "string");
+  const cert = new X509Certificate(backupDiagnostics.SUPABASE_DATABASE_CA_PEM);
+  assert.equal(cert.fingerprint256.replaceAll(":", ""), "807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA");
+  assert.equal(cert.ca, true);
+  assert.equal(cert.verify(cert.publicKey), true);
+});
 
 test("portable tool failures expose only a fixed reason, never source output", () => {
   for (const [stderr, signal, expected] of [
