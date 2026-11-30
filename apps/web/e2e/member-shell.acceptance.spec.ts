@@ -110,9 +110,10 @@ test.describe("authenticated member shell acceptance", () => {
       await page.emulateMedia({ reducedMotion: "no-preference" });
     }
 
-    const navigation = page.getByRole("navigation", { name: "主导航" });
-    await expect(navigation.getByRole("link", { name: "积分商城" })).toHaveAttribute("href", "/rewards");
-    await expect(navigation.getByRole("link", { name: "交易工作台", exact: true })).toHaveCount(0);
+    const navigation = page.getByRole("banner").getByRole("navigation", { name: "主导航", exact: true });
+    await expect(navigation.getByRole("link")).toHaveText(["知识库", "社区", "工具", "订阅"]);
+    await expect(navigation.getByRole("link", { name: "工具", exact: true })).toHaveAttribute("href", "/tools");
+    await expect(navigation.getByRole("link", { name: "订阅", exact: true })).toHaveAttribute("href", "/courses");
 
     const friendsHandle = page.locator('[data-drag-handle="friends"]');
     await expect(friends).toBeVisible({ timeout: 20_000 });
