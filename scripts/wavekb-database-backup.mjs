@@ -62,12 +62,29 @@ export function assertProductionMigrationConnection(raw) {
   }
 }
 
+export function classifyBackupToolFailure(stderr, signal, status) {
+  const details = typeof stderr === "string" ? stderr : "";
+  if (signal === "SIGKILL" || status === 137) return "process-killed";
+  if (status === 124) return "command-timeout";
+  if (/toomanyrequests|too many requests|pull rate limit/i.test(details)) return "registry-rate-limit";
+  if (/no space left on device|disk quota exceeded/i.test(details)) return "scratch-space";
+  if (/certificate verify failed|certificate verification failed|x509:|certificate does not match host name/i.test(details)) return "tls-verification";
+  if (/password authentication failed|no password supplied|no pgpass file/i.test(details)) return "source-authentication";
+  if (/oci runtime create failed|invalid rootfs|failed to mount/i.test(details)) return "container-start";
+  if (/no such host|temporary failure in name resolution|could not translate host name|server misbehaving/i.test(details)) return "dns";
+  if (/i\/o timeout|connection timed out|context deadline exceeded|network is unreachable|connection refused|unexpected eof/i.test(details)) return "network-connection";
+  if (/pull access denied|unauthorized: authentication required/i.test(details)) return "registry-access";
+  if (/permission denied|operation not permitted/i.test(details)) return "host-permission";
+  return "command-failed";
+}
+
 function command(program, args, env = process.env, silent = false, timeout = 30_000) {
-  const showErrors = portable?.synthetic && program === join(portable.dockerDir, "docker");
-  try { return execFileSync(program, args, { encoding: "utf8", env, stdio: ["ignore", silent ? "ignore" : "pipe", showErrors ? "pipe" : "ignore"], timeout })?.trim(); }
+  const privateDocker = portable && program === join(portable.dockerDir, "docker");
+  try { return execFileSync(program, args, { encoding: "utf8", env, stdio: ["ignore", silent ? "ignore" : "pipe", privateDocker ? "pipe" : "ignore"], timeout })?.trim(); }
   catch (error) {
-    if (showErrors && error.stderr) console.error(String(error.stderr).slice(-4000));
-    throw new Error(`${program} failed in backup workflow`);
+    if (privateDocker && portable.synthetic && error.stderr) console.error(String(error.stderr).slice(-4000));
+    const reason = privateDocker ? ` [${classifyBackupToolFailure(error.stderr, error.signal, error.status)}]` : "";
+    throw new Error(`${program} failed in backup workflow${reason}`);
   }
 }
 
@@ -302,7 +319,9 @@ async function withPortableTools(image, use, synthetic = false) {
       throw new Error("the temporary backup runtime did not honor the reviewed disk and cgroup configuration");
     }
     console.log("Temporary backup runtime ready; no host services were installed.");
+    console.log("Loading the pinned PostgreSQL image into the temporary runtime.");
     dockerCommand(["image", "pull", image], true, 300_000);
+    console.log("Pinned PostgreSQL image is ready.");
     return await use();
   } catch (error) {
     operationError = error;
@@ -466,6 +485,7 @@ async function backup({ releaseSha, image, dbUrl, caPath }) {
   const source = sourceEnvironment(dbUrl, caPath);
   const client = sourceClient(source, image);
   const query = (sql) => command(...client("psql", ["-XAtw", "--set=ON_ERROR_STOP=1", "-c", sql]));
+  console.log("Checking the authenticated read-only source connection and its schema.");
   if (query(VERIFY_SQL) !== BEFORE) throw new Error("unexpected source database schema");
   const version = Number(query("show server_version_num"));
   if (!Number.isInteger(version) || version < 150_000) throw new Error("source PostgreSQL version could not be verified");
@@ -492,6 +512,7 @@ async function backup({ releaseSha, image, dbUrl, caPath }) {
   try {
     await transfer(client("pg_dump", ["--format=custom", "--no-password", "--lock-wait-timeout=5000"]), [ageTool("age"), ["--recipient", recipient, "--output", pending], publicEnv]);
     privateLocation(pending, "file");
+    console.log("Encrypted archive written on the production host; verifying it by isolated restore.");
     const restoredSchema = await isolatedRestore(pending, image, Math.floor(version / 10_000));
     const receipt = { releaseSha, createdAt, sourceSchema: BEFORE, restoredSchema, archiveDigest: await digest(pending), keyDigest: await digest(ARCHIVE_KEY), recipient, restoreVerified: true, archive };
     if (!verifiedBackupReceipt(receipt, releaseSha, new Date(), recipient)) throw new Error("backup receipt failed verification");

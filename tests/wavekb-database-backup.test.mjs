@@ -1,9 +1,22 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { assertPortableResources, pgPassLine, productionBackupConnection, assertProductionMigrationConnection, verifiedBackupReceipt } from "../scripts/wavekb-database-backup.mjs";
+import * as backupDiagnostics from "../scripts/wavekb-database-backup.mjs";
 
 const ref = "odmtxwlnlvwldrjttyqu";
 const uri = `postgresql://postgres.${ref}:fixture%2Bpassword@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=prefer&options=override`;
+
+test("portable tool failures expose only a fixed reason, never source output", () => {
+  for (const [stderr, signal, expected] of [
+    ["toomanyrequests: You have reached your unauthenticated pull rate limit", null, "registry-rate-limit"],
+    ["pq: certificate verify failed for disabled source example", null, "tls-verification"],
+    ["refused because a fixture-only password appeared in stderr", null, "command-failed"],
+    ["", "SIGKILL", "process-killed"],
+    ["OCI runtime create failed: invalid rootfs: directory not found", null, "container-start"],
+  ]) {
+    assert.equal(backupDiagnostics.classifyBackupToolFailure?.(stderr, signal), expected);
+  }
+});
 
 test("the backup can reach only the configured production project with authenticated TLS and a read-only default", () => {
   const result = productionBackupConnection(uri, "/etc/ssl/certs/ca-certificates.crt");
