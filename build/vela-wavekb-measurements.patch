@@ -1,0 +1,598 @@
+diff --git a/src/core/drawings/Drawing.ts b/src/core/drawings/Drawing.ts
+index a5442a6..7ac51df 100644
+--- a/src/core/drawings/Drawing.ts
++++ b/src/core/drawings/Drawing.ts
+@@ -72,6 +72,8 @@ export type DrawingTypeKey =
+     | 'supersonic'
+     | 'goldensonic'
+     | 'goldensupersonic'
++    | 'pricerange'
++    | 'daterange'
+     | 'datepricerange'
+     | 'position'
+     | 'magnifier'
+diff --git a/src/core/drawings/geometry.ts b/src/core/drawings/geometry.ts
+index 06fec6a..ef27905 100644
+--- a/src/core/drawings/geometry.ts
++++ b/src/core/drawings/geometry.ts
+@@ -63,6 +63,8 @@ export interface Projector {
+     paneRect?(paneId: string): { top: number; height: number } | null;
+     /** Approximate whole bars between two times (for measurement labels); optional. */
+     barsBetween?(t1: number, t2: number): number;
++    /** The instrument's exchange tick size, when known. Only applies to the main price pane. */
++    priceTick?: number;
+     /**
+      * OHLC(V) bars whose time falls within `[from, to]` (inclusive), in ascending time —
+      * the data a statistical drawing (e.g. a regression channel or anchored VWAP) fits
+diff --git a/src/core/drawings/registry.ts b/src/core/drawings/registry.ts
+index 208eb4f..d1ddf20 100644
+--- a/src/core/drawings/registry.ts
++++ b/src/core/drawings/registry.ts
+@@ -77,7 +77,7 @@ import { Butterfly } from './types/Butterfly';
+ import { Crab } from './types/Crab';
+ import { Shark } from './types/Shark';
+ import { Cypher } from './types/Cypher';
+-import { DatePriceRange } from './types/DatePriceRange';
++import { DatePriceRange, DateRange, PriceRange } from './types/DatePriceRange';
+ import { PositionTool } from './types/PositionTool';
+ import { Magnifier } from './types/Magnifier';
+ import { FairValueGap } from './types/FairValueGap';
+@@ -965,12 +965,30 @@ registerDrawingType({ type: 'cypher', label: msg('drawing.cypher.label', 'Cypher
+ const MEASURE_ICON =
+     svg24('<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M4 18 20 6" opacity="0.5"/>');
+ 
++const measureStyle = { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' as const };
++registerDrawingType({
++    type: 'pricerange',
++    group: 'measure',
++    label: msg('drawing.pricerange.label', 'Price Range'),
++    icon: svg24('<path d="M7 4h10M7 20h10M12 4v16m-3-13 3-3 3 3m-6 10 3 3 3-3"/>'),
++    defaultStyle: measureStyle,
++    create: (init) => new PriceRange(init),
++});
++registerDrawingType({
++    type: 'daterange',
++    group: 'measure',
++    label: msg('drawing.daterange.label', 'Date Range'),
++    icon: svg24('<path d="M4 7v10M20 7v10M4 12h16M7 9l-3 3 3 3m10-6 3 3-3 3"/>'),
++    defaultStyle: measureStyle,
++    create: (init) => new DateRange(init),
++});
++
+ registerDrawingType({
+     type: 'datepricerange',
+     group: 'measure',
+     label: msg('drawing.datepricerange.label', 'Date & Price Range'),
+     icon: MEASURE_ICON,
+-    defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' },
++    defaultStyle: measureStyle,
+     create: (init) => new DatePriceRange(init),
+ });
+ 
+diff --git a/src/core/drawings/toolbar.ts b/src/core/drawings/toolbar.ts
+index ba8a35d..e9d8693 100644
+--- a/src/core/drawings/toolbar.ts
++++ b/src/core/drawings/toolbar.ts
+@@ -87,7 +87,7 @@ const PATTERN_TYPES: DrawingTypeKey[] = ['xabcd', 'cypher', 'headshoulders', 'ab
+ const ELLIOTT_TYPES: DrawingTypeKey[] = ['elliottimpulse', 'elliottcorrection', 'elliotttriangle', 'elliottdoublethree', 'elliotttriplethree'];
+ const HARMONIC_TYPES: DrawingTypeKey[] = ['gartley', 'bat', 'butterfly', 'crab', 'shark'];
+ 
+-const MEASUREMENT_TYPES: DrawingTypeKey[] = ['position', 'datepricerange', 'magnifier'];
++const MEASUREMENT_TYPES: DrawingTypeKey[] = ['pricerange', 'daterange', 'datepricerange'];
+ const VOLUME_TYPES: DrawingTypeKey[] = ['anchoredvwap', 'fixedrangevp'];
+ 
+ const BRUSH_TYPES: DrawingTypeKey[] = ['freehand', 'highlighter'];
+@@ -139,8 +139,9 @@ const TOOLBAR_LAYOUT: readonly ToolbarGroupLayout[] = [
+         id: 'measurements',
+         label: msg('drawing.toolbar.group.measurements', 'Measurements'),
+         sections: [
+-            { label: msg('drawing.toolbar.section.measurements', 'Measurements'), types: MEASUREMENT_TYPES },
++            { label: msg('drawing.toolbar.section.analysis', 'Analysis'), types: ['position', 'magnifier'] },
+             { label: msg('drawing.toolbar.section.volume', 'Volume'), types: VOLUME_TYPES },
++            { label: msg('drawing.toolbar.section.measurements', 'Measurements'), types: MEASUREMENT_TYPES },
+         ],
+     },
+     {
+diff --git a/src/core/drawings/types/DatePriceRange.ts b/src/core/drawings/types/DatePriceRange.ts
+index 51663bf..53478a2 100644
+--- a/src/core/drawings/types/DatePriceRange.ts
++++ b/src/core/drawings/types/DatePriceRange.ts
+@@ -1,10 +1,18 @@
+ import { MeasureBox } from './MeasureBox';
+ 
+ /**
+- * The Date & Price Range drawing — a draggable box labelled with the price delta and/or
+- * the date delta. Each line is toggled in settings (`showPrice` / `showDate`), so this one
+- * tool covers price-only, date-only, and combined ranges.
++ * A draggable rectangle showing price change and elapsed time together.
+  */
+ export class DatePriceRange extends MeasureBox {
+     readonly type = 'datepricerange' as const;
+ }
++
++export class PriceRange extends MeasureBox {
++    readonly type = 'pricerange' as const;
++    override get axis() { return 'price' as const; }
++}
++
++export class DateRange extends MeasureBox {
++    readonly type = 'daterange' as const;
++    override get axis() { return 'date' as const; }
++}
+diff --git a/src/core/drawings/types/MeasureBox.ts b/src/core/drawings/types/MeasureBox.ts
+index 7eeb309..21fea79 100644
+--- a/src/core/drawings/types/MeasureBox.ts
++++ b/src/core/drawings/types/MeasureBox.ts
+@@ -14,9 +14,18 @@ const MEASURE_TEXT = {
+     barsAndDuration: msg('drawing.measure.barsAndDuration', '{count, plural, one {{bars} bar} other {{bars} bars}}, {duration}'),
+ };
+ 
+-/** Signed value with 2 decimals (e.g. "+523.45"). */
+-function signed(n: number): string {
+-    return `${n >= 0 ? '+' : ''}${n.toFixed(2)}`;
++/** An unsigned magnitude at the exchange's meaningful precision, with at least two decimals. */
++function magnitude(n: number, precision = 2): string {
++    const value = Math.abs(n);
++    const small = value && value < 0.01 ? Math.ceil(-Math.log10(value)) + 1 : 2;
++    const places = Math.min(12, Math.max(precision, small));
++    return value.toFixed(places).replace(/(\.\d{2,}?)0+$/, '$1');
++}
++
++function tickDecimals(tick: number | undefined): number {
++    if (!tick || !Number.isFinite(tick)) return 2;
++    const [mantissa, exponent] = tick.toString().split('e');
++    return Math.max(2, (mantissa?.split('.')[1]?.length ?? 0) - Number(exponent ?? 0));
+ }
+ 
+ /** A compact duration string for a millisecond span (e.g. "2d 4h", "3h 15m"). */
+@@ -47,6 +56,7 @@ export function formatDuration(ms: number): string {
+  * price-only, date-only, and combined cases.
+  */
+ export abstract class MeasureBox extends Drawing {
++    get axis(): 'both' | 'price' | 'date' { return 'both'; }
+     // Declared with `!` (no initializer) so a field default never clobbers readProps, which the
+     // base constructor runs before subclass fields would initialize. Defaulted below after super().
+     /** Show the `Δprice (Δ%)` line. */
+@@ -71,8 +81,17 @@ export abstract class MeasureBox extends Drawing {
+      *  (English without one). */
+     measureLabel(proj: Projector, i18n?: Translator): string[] {
+         const lines: string[] = [];
+-        if (this.showPrice) lines.push(this.priceLabel(i18n));
+-        if (this.showDate) lines.push(this.timeLabel(proj, i18n));
++        if (this.axis === 'price' || (this.axis === 'both' && this.showPrice)) {
++            const a = this.anchors[0], b = this.anchors[1];
++            const tick = this.axis === 'price' && this.paneId === 'price' ? proj.priceTick : undefined;
++            const ticks = a && b && tick != null && tick > 0 ? Math.abs(b.price - a.price) / tick : NaN;
++            const count = Math.round(ticks);
++            const approximate = Math.abs(count - ticks) > Math.max(1e-6, Number.EPSILON * ticks * 4);
++            const suffix = Number.isSafeInteger(count)
++                ? ' ' + (approximate ? '≈' : '') + count.toLocaleString(i18n?.locale ?? 'en-US', { numberingSystem: i18n?.numberingSystem }) : '';
++            lines.push(this.priceLabel(i18n, tickDecimals(tick)) + suffix);
++        }
++        if (this.axis === 'date' || (this.axis === 'both' && this.showDate)) lines.push(this.timeLabel(proj, i18n));
+         return lines;
+     }
+ 
+@@ -84,13 +103,13 @@ export abstract class MeasureBox extends Drawing {
+     }
+ 
+     /** Formatted `Δprice (Δ%)` between the two anchors. */
+-    protected priceLabel(i18n?: Translator): string {
++    protected priceLabel(i18n?: Translator, precision = 2): string {
+         const a = this.anchors[0];
+         const b = this.anchors[1];
+         if (!a || !b) return '';
+         const delta = b.price - a.price;
+         const percent = a.price !== 0 ? (delta / a.price) * 100 : 0;
+-        return textOf(i18n, MEASURE_TEXT.priceChange, { change: localizeNumberText(signed(delta), i18n), percent: localizeNumberText(signed(percent), i18n) });
++        return textOf(i18n, MEASURE_TEXT.priceChange, { change: localizeNumberText(magnitude(delta, precision), i18n), percent: localizeNumberText(magnitude(percent), i18n) });
+     }
+ 
+     /** Formatted `N bars, duration` between the two anchors (bars only when the projector knows). */
+@@ -110,7 +129,8 @@ export abstract class MeasureBox extends Drawing {
+         const ya = proj.yOf(a.price, this.paneId);
+         const yb = proj.yOf(b.price, this.paneId);
+         if (ya == null || yb == null) return null;
+-        return { x1: proj.xOf(a.time), y1: ya, x2: proj.xOf(b.time), y2: yb };
++        const x1 = proj.xOf(a.time);
++        return { x1, y1: ya, x2: proj.xOf(b.time), y2: yb };
+     }
+ 
+     hitTest(px: number, py: number, proj: Projector, tol: number): boolean {
+@@ -130,10 +150,17 @@ export abstract class MeasureBox extends Drawing {
+     bounds(proj: Projector): { x: number; y: number; w: number; h: number } | null {
+         const r = this.rect(proj);
+         if (!r) return null;
+-        return { x: Math.min(r.x1, r.x2), y: Math.min(r.y1, r.y2), w: Math.abs(r.x2 - r.x1), h: Math.abs(r.y2 - r.y1) };
++        const box = { x: Math.min(r.x1, r.x2), y: Math.min(r.y1, r.y2), w: Math.abs(r.x2 - r.x1), h: Math.abs(r.y2 - r.y1) };
++        if (this.axis === 'both') return box;
++        // The selection toolbar must leave room for the readout, which can flip below the rails.
++        const pane = proj.paneRect?.(this.paneId) ?? { top: 0, height: proj.height };
++        const top = Math.max(pane.top, box.y - 44);
++        const bottom = Math.min(pane.top + pane.height, box.y + box.h + 44);
++        return bottom >= top ? { ...box, y: top, h: bottom - top } : box;
+     }
+ 
+     priceRange(): { min: number; max: number } | null {
++        if (this.axis === 'date') return null;
+         const a = this.anchors[0];
+         const b = this.anchors[1];
+         if (!a || !b) return null;
+@@ -143,9 +170,11 @@ export abstract class MeasureBox extends Drawing {
+     schema(): SettingsSchema {
+         return {
+             fields: [
+-                { path: 'showPrice', label: msg('drawing.measure.showPrice', 'Show price'), kind: 'boolean', group: 'behavior' },
+-                { path: 'showDate', label: msg('drawing.measure.showDate', 'Show date'), kind: 'boolean', group: 'behavior' },
+-                ...LINE_FIELDS.filter((f) => f.path !== 'style.lineColor'), // box border (the fill is direction-tinted)
++                ...(this.axis === 'both' ? [
++                    { path: 'showPrice', label: msg('drawing.measure.showPrice', 'Show price'), kind: 'boolean', group: 'behavior' },
++                    { path: 'showDate', label: msg('drawing.measure.showDate', 'Show date'), kind: 'boolean', group: 'behavior' },
++                ] as const : []),
++                ...LINE_FIELDS.filter((f) => this.axis !== 'both' || f.path !== 'style.lineColor'),
+                 { path: 'text.color', label: msg('drawing.field.textColor', 'Text color'), kind: 'color', group: 'text' },
+                 { path: 'text.size', label: msg('drawing.field.textSize', 'Text size'), kind: 'select', options: TEXT_SIZE_OPTIONS, group: 'text' },
+             ],
+@@ -153,7 +182,7 @@ export abstract class MeasureBox extends Drawing {
+     }
+ 
+     protected override writeProps(): Record<string, unknown> {
+-        return { showPrice: this.showPrice, showDate: this.showDate };
++        return this.axis === 'both' ? { showPrice: this.showPrice, showDate: this.showDate } : {};
+     }
+ 
+     protected override readProps(props: Record<string, unknown>): void {
+diff --git a/src/data/timeframe.ts b/src/data/timeframe.ts
+index c5f20a0..95719ee 100644
+--- a/src/data/timeframe.ts
++++ b/src/data/timeframe.ts
+@@ -9,6 +9,8 @@ const NAMED_TF_MS: Record<string, number> = { D: 86_400_000, W: 604_800_000, M:
+ export function timeframeToMs(timeframe: string): number {
+     const tf = timeframe.trim();
+     if (NAMED_TF_MS[tf]) return NAMED_TF_MS[tf];
++    const months = /^(\d+)\s*M$/.exec(tf);
++    if (months) return parseInt(months[1]!, 10) * NAMED_TF_MS.M!;
+     const m = /^(\d+)\s*(m|h|d|w)?$/i.exec(tf);
+     if (m) {
+         const n = parseInt(m[1]!, 10);
+diff --git a/src/locales/catalog.d.ts b/src/locales/catalog.d.ts
+index 769a539..afcf82e 100644
+--- a/src/locales/catalog.d.ts
++++ b/src/locales/catalog.d.ts
+@@ -231,6 +231,7 @@ export interface VelaCoreMessageCatalog {
+     'drawing.cypher.label': string;
+     'drawing.cypher.patternName': string;
+     'drawing.datepricerange.label': string;
++    'drawing.daterange.label': string;
+     'drawing.dedekind.label': string;
+     'drawing.dedekind.maxCurvature': string;
+     'drawing.disjointchannel.label': string;
+@@ -444,6 +445,7 @@ export interface VelaCoreMessageCatalog {
+     'drawing.position.unit.price': string;
+     'drawing.pricelabel.label': string;
+     'drawing.pricenote.label': string;
++    'drawing.pricerange.label': string;
+     'drawing.ray.label': string;
+     'drawing.regressionchannel.label': string;
+     'drawing.regressionchannel.regLowerColor': string;
+@@ -615,6 +617,7 @@ export interface VelaCoreMessageCatalog {
+     'drawing.toolbar.measure': string;
+     'drawing.toolbar.more': string;
+     'drawing.toolbar.removeFavorite': string;
++    'drawing.toolbar.section.analysis': string;
+     'drawing.toolbar.section.arrows': string;
+     'drawing.toolbar.section.brushes': string;
+     'drawing.toolbar.section.channels': string;
+diff --git a/src/locales/en.json b/src/locales/en.json
+index 52304c6..c650ae6 100644
+--- a/src/locales/en.json
++++ b/src/locales/en.json
+@@ -227,6 +227,7 @@
+     "drawing.cypher.label": "Cypher",
+     "drawing.cypher.patternName": "Cypher",
+     "drawing.datepricerange.label": "Date & Price Range",
++    "drawing.daterange.label": "Date Range",
+     "drawing.dedekind.label": "Dedekind Tessellation",
+     "drawing.dedekind.maxCurvature": "Max curvature",
+     "drawing.disjointchannel.label": "Disjoint Channel",
+@@ -440,6 +441,7 @@
+     "drawing.position.unit.price": "Price",
+     "drawing.pricelabel.label": "Price Label",
+     "drawing.pricenote.label": "Price Note",
++    "drawing.pricerange.label": "Price Range",
+     "drawing.ray.label": "Ray",
+     "drawing.regressionchannel.label": "Linear Regression",
+     "drawing.regressionchannel.regLowerColor": "Lower line color",
+@@ -611,6 +613,7 @@
+     "drawing.toolbar.measure": "Measure",
+     "drawing.toolbar.more": "{tool} — more",
+     "drawing.toolbar.removeFavorite": "Remove from favorites",
++    "drawing.toolbar.section.analysis": "Analysis",
+     "drawing.toolbar.section.arrows": "Arrows",
+     "drawing.toolbar.section.brushes": "Brushes",
+     "drawing.toolbar.section.channels": "Channels",
+diff --git a/src/renderers/native/NativeRenderer.ts b/src/renderers/native/NativeRenderer.ts
+index c14cfda..e3f2360 100644
+--- a/src/renderers/native/NativeRenderer.ts
++++ b/src/renderers/native/NativeRenderer.ts
+@@ -3602,6 +3602,7 @@ export class NativeRenderer implements IChartRenderer {
+             this.userDrawings?.seriesGateway
+                 ? (tf, from, to) => this.userDrawings!.seriesGateway!.seriesInRange(tf, from, to)
+                 : undefined,
++            this.scene.priceMintick,
+         );
+     }
+ 
+diff --git a/src/renderers/native/drawings/DrawingInteraction.ts b/src/renderers/native/drawings/DrawingInteraction.ts
+index 5918620..a901264 100644
+--- a/src/renderers/native/drawings/DrawingInteraction.ts
++++ b/src/renderers/native/drawings/DrawingInteraction.ts
+@@ -359,7 +359,22 @@ export class DrawingInteraction {
+             this.dragBody(d, x, y);
+         } else {
+             const a = d.anchors[this.state.handle]; // a handle snaps to the candle
+-            if (a) {
++            if (a && (d.type === 'pricerange' || d.type === 'daterange') && this.state.orig[this.state.handle]) {
++                const start = this.state.orig[this.state.handle]!;
++                const proj = this.deps.projector();
++                const dx = x - this.state.px, dy = y - this.state.py;
++                const point = this.resolve(proj.xOf(start.time) + dx, (proj.yOf(start.price, d.paneId) ?? this.state.py) + dy, d.paneId, mode);
++                if (d.type === 'pricerange' && Math.abs(dy) <= DRAG_SLOP) {
++                    // A dimension unrelated to the measurement stays independent of the measured value.
++                    this.snapAt = null;
++                    applyFree(a, { time: point.time, price: start.price }, 'both');
++                } else if (d.type === 'daterange' && Math.abs(dx) <= DRAG_SLOP) {
++                    this.snapAt = null;
++                    applyFree(a, { time: start.time, price: point.price }, 'both');
++                } else {
++                    applyFree(a, point, 'both');
++                }
++            } else if (a) {
+                 // Shift on a two-point line re-locks the dragged endpoint's angle around the other one.
+                 const pivot = shift && ANGLE_SNAP_TYPES.has(d.type) && d.anchors.length === 2 ? d.anchors[1 - this.state.handle] : undefined;
+                 const point = pivot ? this.resolveAngleSnapped(pivot, d.paneId, x, y) : this.resolve(x, y, d.paneId, mode);
+diff --git a/src/renderers/native/drawings/DrawingPainter.ts b/src/renderers/native/drawings/DrawingPainter.ts
+index 6439537..e380ebc 100644
+--- a/src/renderers/native/drawings/DrawingPainter.ts
++++ b/src/renderers/native/drawings/DrawingPainter.ts
+@@ -798,6 +798,10 @@ export class DrawingPainter {
+     private paintMeasureBox(ctx: CanvasRenderingContext2D, d: MeasureBox, proj: Projector, theme: VelaTheme): void {
+         const pts = d.handlePoints(proj);
+         if (pts.length < 2) return;
++        if (d.axis !== 'both') {
++            this.paintAxisRange(ctx, d, proj, theme, pts[0]!, pts[1]!);
++            return;
++        }
+         const x = Math.min(pts[0]![0], pts[1]![0]);
+         const y = Math.min(pts[0]![1], pts[1]![1]);
+         const w = Math.abs(pts[1]![0] - pts[0]![0]);
+@@ -826,6 +830,48 @@ export class DrawingPainter {
+         ctx.textBaseline = 'alphabetic';
+     }
+ 
++    /** One-axis measure: adjustable perpendicular rails and an arrow along the measured axis. */
++    private paintAxisRange(ctx: CanvasRenderingContext2D, d: MeasureBox, proj: Projector, theme: VelaTheme,
++        first: [number, number], second: [number, number]): void {
++        const [x1, y1] = first, [x2, y2] = second, middle = (x1 + x2) / 2;
++        const color = d.style.lineColor === DEFAULT_DRAWING_COLOR ? theme.textColor : d.style.lineColor;
++        const date = d.axis === 'date';
++        // Work in (along, across) coordinates, rotating the same ruler for the two tools.
++        const along1 = date ? x1 : y1, along2 = date ? x2 : y2;
++        const across1 = date ? y1 : x1, across2 = date ? y2 : x2;
++        const across = (across1 + across2) / 2, minAcross = Math.min(across1, across2, across - 6), maxAcross = Math.max(across1, across2, across + 6);
++        const direction = Math.sign(along2 - along1);
++        const move = (a: number, b: number) => ctx.moveTo(date ? a : b, date ? b : a);
++        const line = (a: number, b: number) => ctx.lineTo(date ? a : b, date ? b : a);
++        ctx.save();
++        this.stroke(ctx, { ...d.style, lineColor: color }, () => {
++            move(along1, minAcross); line(along1, maxAcross);
++            move(along2, minAcross); line(along2, maxAcross);
++            move(along1, across); line(along2, across);
++            if (Math.abs(along2 - along1) > 7) {
++                move(along2 - direction * 5, across - 5); line(along2, across); line(along2 - direction * 5, across + 5);
++            }
++        });
++        const label = d.measureLabel(proj, this.i18n)[0];
++        if (label) {
++            const fs = namedFontSize(d.text?.size ?? 'normal');
++            ctx.font = `${fs}px ${theme.fontFamily}`;
++            const width = Math.min(Math.max(20, proj.width - 12), ctx.measureText(label).width + 16), height = fs + 12;
++            const x = Math.max(6, Math.min(middle - width / 2, proj.width - width - 6));
++            const pane = proj.paneRect?.(d.paneId) ?? { top: 0, height: proj.height };
++            const above = Math.min(y1, y2) - height - 7;
++            const y = above >= pane.top + 3 ? above : Math.min(Math.max(y1, y2) + 7, pane.top + pane.height - height - 4);
++            roundRect(ctx, x, y, width, height, 5);
++            ctx.fillStyle = theme.background;
++            ctx.shadowColor = 'rgba(0,0,0,0.22)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
++            ctx.fill();
++            ctx.shadowColor = 'transparent'; ctx.strokeStyle = theme.borderColor; ctx.lineWidth = 1; ctx.stroke();
++            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = d.text?.color ?? theme.textColor;
++            ctx.fillText(label, x + width / 2, y + height / 2, width - 12);
++        }
++        ctx.restore();
++    }
++
+     /** Paint a position tool: a reward zone (entry↔target) + risk zone (entry↔stop) in the
+      *  tool's own zone colors, the three level lines, and the direction / R:R / % / loss+size
+      *  labels (styled by `text`, hidden wholesale by showText). */
+diff --git a/src/renderers/native/drawings/Projector.ts b/src/renderers/native/drawings/Projector.ts
+index e1e5a25..dc3a05f 100644
+--- a/src/renderers/native/drawings/Projector.ts
++++ b/src/renderers/native/drawings/Projector.ts
+@@ -32,6 +32,7 @@ export function createProjector(
+     paneIdAtY: (y: number) => string | null,
+     barsInRange?: (from: number, to: number) => ReadonlyArray<ProjectorBar>,
+     seriesInRange?: (timeframe: string, from: number, to: number) => DrawingSeriesState,
++    priceTick?: number,
+ ): Projector {
+     return {
+         xOf: (time: number): number => coords.timeToX(time),
+@@ -54,6 +55,7 @@ export function createProjector(
+         barsBetween: (t1: number, t2: number): number => Math.abs(coords.timeToLogical(t2) - coords.timeToLogical(t1)),
+         barsInRange: barsInRange ? (from: number, to: number): ReadonlyArray<ProjectorBar> => barsInRange(from, to) : undefined,
+         seriesInRange,
++        priceTick,
+         width: coords.width,
+         height: coords.height,
+     };
+diff --git a/test/drawings-controller.test.ts b/test/drawings-controller.test.ts
+index e91faca..ca6a98c 100644
+--- a/test/drawings-controller.test.ts
++++ b/test/drawings-controller.test.ts
+@@ -586,7 +586,7 @@ describe('buildToolbar grouping', () => {
+         expect(measureGroup?.tools.map((t) => t.type)).toEqual(expect.arrayContaining(['datepricerange', 'position']));
+         // Long/Short Position is the group's default (tools[0] arms when the button is clicked directly).
+         expect(measureGroup?.tools[0]?.type).toBe('position');
+-        expect(measureGroup?.sections?.find((s) => en(s.label) === 'Measurements')?.tools.map((t) => t.type)).toEqual(['position', 'datepricerange', 'magnifier']);
++        expect(measureGroup?.sections?.find((s) => en(s.label) === 'Measurements')?.tools.map((t) => t.type)).toEqual(['pricerange', 'daterange', 'datepricerange']);
+     });
+     it('explicit groups resolve type keys + drop unknown ones', () => {
+         const { definition } = buildToolbar({
+diff --git a/test/drawings-interaction.test.ts b/test/drawings-interaction.test.ts
+index 3bba32a..912e3cf 100644
+--- a/test/drawings-interaction.test.ts
++++ b/test/drawings-interaction.test.ts
+@@ -567,6 +567,30 @@ describe('DrawingInteraction: dragging', () => {
+         expect(edit?.kind === 'edit' && edit.doc.anchors[1]).toEqual({ time: 50, price: 50 });
+     });
+ 
++    it.each(['off', 'strong'] as const)('price range widens from a handle-edge grab without changing the measured price (%s magnet)', (mode) => {
++        const d = createDrawing('pricerange', { id: 'price-1', paneId: 'price', anchors: [{ time: 10, price: 27 }, { time: 50, price: 53 }] })!;
++        const h = harness(null, [d]);
++        h.setSelected([d.id]);
++        h.it.down(52, 44, mode); // two px right and three px above the right handle
++        h.it.move(72, 44, mode);
++        h.it.up(72, 44);
++        const edit = h.intents.find((i) => i.kind === 'edit');
++        expect(edit?.kind === 'edit' && edit.doc.anchors).toEqual([{ time: 10, price: 27 }, { time: 70, price: 53 }]);
++    });
++
++    it.each(['off', 'strong'] as const)('date range resizes vertically from a handle-edge grab without changing the measured dates (%s magnet)', (mode) => {
++        const d = createDrawing('daterange', { id: 'date-1', paneId: 'price', anchors: [{ time: 10, price: 27 }, { time: 53, price: 51 }] })!;
++        const h = harness(null, [d]);
++        h.setSelected([d.id]);
++        h.it.down(55, 46, mode); // two px right and three px above the second handle
++        h.it.move(55, 66, mode);
++        h.it.up(55, 66);
++        const edit = h.intents.find((i) => i.kind === 'edit');
++        expect(edit?.kind === 'edit' && edit.doc.anchors).toEqual([
++            { time: 10, price: 27 }, { time: 53, price: mode === 'strong' ? 30 : 31 },
++        ]);
++    });
++
+     it('grabs an off-body handle of a SELECTED drawing (e.g. an ellipse bounding-box corner)', () => {
+         // ellipse box (0,0)→(40,40): corner handle sits at px (40,60), OUTSIDE the curve
+         const e = createDrawing('ellipse', { id: 'dw-9', paneId: 'price', anchors: [{ time: 0, price: 0 }, { time: 40, price: 40 }] })!;
+diff --git a/test/drawings-magnifier.test.ts b/test/drawings-magnifier.test.ts
+index 788862e..7c8bbae 100644
+--- a/test/drawings-magnifier.test.ts
++++ b/test/drawings-magnifier.test.ts
+@@ -50,12 +50,11 @@ describe('drawings/Magnifier', () => {
+         expect(d.magnifier.downColor).toBe('');
+     });
+ 
+-    it('appears under the Measurements section of the toolbar', () => {
++    it('keeps the magnifier in the Analysis section of the Measurements toolbar group', () => {
+         const { definition } = buildToolbar(true);
+         const measure = definition.groups.find((g) => g.id === 'measurements');
+-        expect(measure?.sections?.find((s) => en(s.label) === 'Measurements')?.tools.map((t) => t.type)).toEqual([
++        expect(measure?.sections?.find((s) => en(s.label) === 'Analysis')?.tools.map((t) => t.type)).toEqual([
+             'position',
+-            'datepricerange',
+             'magnifier',
+         ]);
+     });
+diff --git a/test/drawings-measure.test.ts b/test/drawings-measure.test.ts
+index 8f69227..b14d878 100644
+--- a/test/drawings-measure.test.ts
++++ b/test/drawings-measure.test.ts
+@@ -19,10 +19,49 @@ function fakeProjector(): Projector {
+ describe('drawings/measurement range', () => {
+     const proj = fakeProjector();
+ 
++    it('keeps the full adjustable width of a price range without measuring duration', () => {
++        const d = createDrawing('pricerange', { paneId: 'price', anchors: [{ time: 0, price: 60 }, { time: 3 * HR, price: 54 }] }) as MeasureBox;
++        expect(d, 'price range is registered as its own tool').not.toBeNull();
++        expect(d.measureLabel(proj)).toEqual(['6.00 (10.00%)']);
++        expect(d.anchorSchema().slots[1]?.free).toBe('both');
++        expect(d.handlePoints(proj)).toEqual([[0, 40], [3, 46]]);
++        d.anchors[1]!.time = 12 * HR;
++        expect(d.handlePoints(proj)).toEqual([[0, 40], [12, 46]]);
++        expect(d.measureLabel(proj)).toEqual(['6.00 (10.00%)']);
++        expect(d.measureLabel({ ...proj, priceTick: 0.005 })).toEqual(['6.00 (10.00%) 1,200']);
++        expect(deserializeDrawing(d.serialize())?.type).toBe('pricerange');
++    });
++
++    it('lets date-range height change while keeping the same duration and price autoscale', () => {
++        const d = createDrawing('daterange', { paneId: 'price', anchors: [{ time: HR, price: 60 }, { time: 4 * HR, price: 87 }] }) as MeasureBox;
++        expect(d, 'date range is registered as its own tool').not.toBeNull();
++        expect(d.measureLabel(proj)).toEqual(['3 bars, 3h']);
++        expect(d.handlePoints(proj)).toEqual([[1, 40], [4, 13]]);
++        d.anchors[1]!.price = 70;
++        expect(d.handlePoints(proj)).toEqual([[1, 40], [4, 30]]);
++        expect(d.measureLabel(proj)).toEqual(['3 bars, 3h']);
++        expect(d.priceRange()).toBeNull();
++        expect(deserializeDrawing(d.serialize())?.type).toBe('daterange');
++    });
++
++    it('keeps the settings toolbar outside the price range readout', () => {
++        const d = createDrawing('pricerange', { paneId: 'price', anchors: [{ time: 0, price: 20 }, { time: 3 * HR, price: 30 }] }) as MeasureBox;
++        const bounds = d.bounds(proj)!;
++        expect(bounds.y).toBeLessThan(70 - 30); // leaves space for the readout above the top rail
++        expect(bounds.y + bounds.h).toBeGreaterThan(80);
++    });
++
++    it('keeps the exchange precision and distinguishes off-grid approximate tick counts', () => {
++        const d = createDrawing('pricerange', { paneId: 'price', anchors: [{ time: 0, price: 0.068 }, { time: HR, price: 0.082999 }] }) as MeasureBox;
++        expect(d.measureLabel({ ...proj, priceTick: 0.000001 })).toEqual(['0.014999 (22.06%) 14,999']);
++        d.anchors[1]!.price = 0.0829994;
++        expect(d.measureLabel({ ...proj, priceTick: 0.000001 })).toEqual(['0.014999 (22.06%) ≈14,999']);
++    });
++
+     it('shows both the price and date deltas by default; red when down; box hit-test', () => {
+         const d = createDrawing('datepricerange', { paneId: 'price', anchors: [{ time: 0, price: 60 }, { time: 3 * HR, price: 54 }] })! as MeasureBox;
+         const lines = d.measureLabel(proj);
+-        expect(lines[0]).toBe('-6.00 (-10.00%)');
++        expect(lines[0]).toBe('6.00 (10.00%)');
+         expect(lines[1]).toBe('3 bars, 3h');
+         expect(d.isUp()).toBe(false);
+         expect(d.priceRange()).toEqual({ min: 54, max: 60 });
+@@ -32,9 +71,9 @@ describe('drawings/measurement range', () => {
+ 
+     it('the showPrice / showDate toggles drop either line', () => {
+         const d = createDrawing('datepricerange', { paneId: 'price', anchors: [{ time: 0, price: 50 }, { time: 5 * HR, price: 60 }] })! as MeasureBox;
+-        expect(d.measureLabel(proj)).toEqual(['+10.00 (+20.00%)', '5 bars, 5h']); // both on
++        expect(d.measureLabel(proj)).toEqual(['10.00 (20.00%)', '5 bars, 5h']); // both on
+         d.showDate = false;
+-        expect(d.measureLabel(proj)).toEqual(['+10.00 (+20.00%)']); // price only
++        expect(d.measureLabel(proj)).toEqual(['10.00 (20.00%)']); // price only
+         d.showDate = true;
+         d.showPrice = false;
+         expect(d.measureLabel(proj)).toEqual(['5 bars, 5h']); // date only
+diff --git a/test/drawings-vwap.test.ts b/test/drawings-vwap.test.ts
+index 27dcecd..7a237bb 100644
+--- a/test/drawings-vwap.test.ts
++++ b/test/drawings-vwap.test.ts
+@@ -85,7 +85,7 @@ describe('drawings/AnchoredVwap', () => {
+     it('appears under a Volume section in the Measurements toolbar group', () => {
+         const { definition } = buildToolbar(true);
+         const measure = definition.groups.find((g) => g.id === 'measurements');
+-        expect(measure?.sections?.map((s) => en(s.label))).toEqual(['Measurements', 'Volume']);
++        expect(measure?.sections?.map((s) => en(s.label))).toEqual(['Analysis', 'Volume', 'Measurements']);
+         expect(measure?.sections?.find((s) => en(s.label) === 'Volume')?.tools.map((t) => t.type)).toEqual([
+             'anchoredvwap',
+             'fixedrangevp',
+diff --git a/test/wavekb-calendar-period.test.ts b/test/wavekb-calendar-period.test.ts
+new file mode 100644
+index 0000000..c32bd46
+--- /dev/null
++++ b/test/wavekb-calendar-period.test.ts
+@@ -0,0 +1,8 @@
++import { expect, it } from 'vitest';
++import { timeframeToMs } from '../src/data/timeframe';
++
++it('does not confuse numbered uppercase calendar months with lowercase minutes', () => {
++    expect(timeframeToMs('3M')).toBe(7_776_000_000);
++    expect(timeframeToMs('3m')).toBe(180_000);
++    expect(timeframeToMs('1W')).toBe(604_800_000);
++});

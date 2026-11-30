@@ -15,6 +15,7 @@
   "license": "AGPL-3.0-only",
   "scripts": {
     "build": "esbuild entry.js --bundle --format=iife --global-name=VelaLab --minify --outfile=../hub/vela.bundle.js",
+    "build:wavekb": "node build-vela.mjs",
     "vendor": "node copy_vendor.js"
   }
 }

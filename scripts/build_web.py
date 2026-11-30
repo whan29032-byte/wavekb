@@ -20,6 +20,11 @@ DATA = os.path.join(WEB, "data")
 OUT = os.path.join(ROOT, "web_dist")
 WEB_FEEDS = {"binance", "bybit", "deriv", "coinbase", "kraken", "okx"}
 PAGES = ("hub.html", "vela.html", "lightweight.html", "klinechart.html", "index.html")
+WAVEKB_STANDALONE = (
+    "wavekb-market.html", "wavekb-market.css", "wavekb-market.js", "wavekb-market-controls.js", "wavekb-periods.js", "wavekb-period-menu.js",
+    "academy-city-watermark.png", "wavekb_bridge.js", "wavekb-chart-state.js", "wavekb-vela.bundle.js",
+    "wavekb-reference-markets.js", "wavekb-reference-feeds.js", "wavekb-dxy-feed.js",
+)
 # Desktop-only scripts left out of the web copy (they need the server: order flow, backend log terminal).
 DESKTOP_ONLY = re.compile(r'<script src="(log_panel)\.js"></script>\n?')   # order flow runs in the browser (web/orderflow_web.js)
 STATIC = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:html|js|css|png|svg|ico|woff|woff2)$")
@@ -141,7 +146,7 @@ def build():
     if os.path.isdir(keep):
         shutil.move(keep, link)
     for f in os.listdir(HUB):                          # same allow-list as the desktop server's static files
-        if STATIC.match(f) and ".bak" not in f and os.path.isfile(os.path.join(HUB, f)):
+        if STATIC.match(f) and f not in WAVEKB_STANDALONE and ".bak" not in f and os.path.isfile(os.path.join(HUB, f)):
             shutil.copy2(os.path.join(HUB, f), OUT)
     for f in os.listdir(os.path.join(HUB, "vendor")):
         if STATIC.match(f):
@@ -259,7 +264,7 @@ def root_signin():
     return s
 
 
-def build_wavekb(output, parent_origin=None, release=False):
+def build_wavekb(output, parent_origin=None, release=False, public_sources_only=False):
     """Separate static application without desktop or the upstream web account shell."""
     if parent_origin and not re.fullmatch(r"https://[a-z0-9.-]+(?::[0-9]{1,5})?", parent_origin):
         raise SystemExit("WaveKB parent origin must be an exact HTTPS origin")
@@ -271,7 +276,7 @@ def build_wavekb(output, parent_origin=None, release=False):
     if release and (not parent_origin or dirty):
         raise SystemExit("WaveKB release requires an exact parent origin and a clean committed source tree")
     out.mkdir(parents=True, exist_ok=True)
-    for name in ["wavekb-market.html", "wavekb-market.css", "wavekb-market.js", "wavekb_bridge.js", "vela.bundle.js", "drawing_favbar.js", "web/feeds_web.js"]:
+    for name in (*WAVEKB_STANDALONE, "drawing_favbar.js", "web/feeds_web.js"):
         target = out / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(Path(HUB) / name, target)
@@ -280,7 +285,21 @@ def build_wavekb(output, parent_origin=None, release=False):
     (out / "licenses").mkdir()
     for name in ["Apache-2.0.txt", "MIT-lightweight-charts-drawing.txt", "NOTICE-vela.txt", "NOTICE-klinecharts.txt"]:
         shutil.copy2(Path(ROOT) / "licenses" / name, out / "licenses" / name)
-    (out / "wavekb-config.js").write_text(f"window.WaveKBParentOrigin = {json.dumps(parent_origin)};\n", encoding="utf-8")
+    public_sources_only = release or public_sources_only
+    if public_sources_only:
+        entry = out / "wavekb-market.html"
+        html, policies = re.subn(r"\bconnect-src [^;]+;", "connect-src https://fapi.binance.com wss://fstream.binance.com "
+                                "wss://api.derivws.com https://biquote.io;", entry.read_text(encoding="utf-8"))
+        if policies != 1:
+            raise SystemExit("Expected one WaveKB market connection policy")
+        if release:
+            # Refresh the assets together when replacing the release at the same URL.
+            html = re.sub(r'(<script src="([^"?]+\.js)|<link rel="stylesheet" href="([^"?]+\.css))"',
+                          lambda asset: f'{asset[1]}?v={sha[:12]}"', html)
+        entry.write_text(html, encoding="utf-8", newline="\n")
+    (out / "wavekb-config.js").write_text(
+        f"window.WaveKBParentOrigin = {json.dumps(parent_origin)};\n"
+        f"window.WaveKBPublicSourcesOnly = {json.dumps(public_sources_only)};\n", encoding="utf-8")
     ancestors = parent_origin or "'none'"
     (out / "_headers").write_text(f"/*\n  Content-Security-Policy: frame-ancestors {ancestors}\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n", encoding="utf-8")
     if release:
@@ -302,7 +321,8 @@ if __name__ == "__main__":
         args.add_argument("--output", required=True)
         args.add_argument("--parent-origin")
         args.add_argument("--release", action="store_true")
+        args.add_argument("--public-sources-only", action="store_true", help="preview the source policy used for every release")
         opts = args.parse_args()
-        build_wavekb(opts.output, opts.parent_origin, opts.release)
+        build_wavekb(opts.output, opts.parent_origin, opts.release, opts.public_sources_only)
     else:
         refresh_lists() if "--refresh-lists" in sys.argv else build()

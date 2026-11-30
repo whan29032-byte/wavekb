@@ -80,9 +80,10 @@
   function makeBar(host) {
     bar = document.createElement("div");
     bar.className = "tx-favbar" + (pos && pos.vert ? " tx-vert" : ""); bar.hidden = true;
-    bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", "Favourite drawing tools");
+    const chinese = ws?.i18n?.locale === "zh-Hans";
+    bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", chinese ? "常用画线工具" : "Favourite drawing tools");
     const grip = document.createElement("div");
-    grip.className = "tx-grip"; grip.title = "Drag to move. Double-click to turn.";
+    grip.className = "tx-grip"; grip.title = chinese ? "拖动移动，双击切换排列方向" : "Drag to move. Double-click to turn.";
     grip.innerHTML = '<svg width="6" height="14" viewBox="0 0 6 14" fill="currentColor"><circle cx="1.5" cy="2" r="1.2"/><circle cx="4.5" cy="2" r="1.2"/><circle cx="1.5" cy="7" r="1.2"/><circle cx="4.5" cy="7" r="1.2"/><circle cx="1.5" cy="12" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/></svg>';
     bar.appendChild(grip);
     // Keep pointer and wheel events off the chart (else dragging the bar pans the chart).

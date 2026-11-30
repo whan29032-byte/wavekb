@@ -14,7 +14,7 @@ function frame(t, close = 104, overrides = {}) {
   } };
 }
 
-function fixture() {
+function fixture(tf = 'M1', initial = 0) {
   const sockets = [], timers = new Map(), reads = [], emitted = [], statuses = [];
   let seq = 0;
   class Wire {
@@ -29,13 +29,39 @@ function fixture() {
     clearTimeout: (id) => timers.delete(id), clearInterval: (id) => timers.delete(id), Date,
     fetch: (url) => new Promise((resolve) => reads.push({ url, resolve })) });
   vm.runInContext(script, context);
-  const stop = window.TXWebFeeds.feeds.binance.live(contract, 'M1', (candle) => emitted.push(candle), (state) => statuses.push(state));
+  const stop = window.TXWebFeeds.feeds.binance.live(contract, tf, (candle) => emitted.push(candle), (state) => statuses.push(state), initial);
   return { sockets, reads, emitted, statuses, stop, runNext() {
     const entry = [...timers].sort((a, b) => a[1].ms - b[1].ms)[0];
     assert.ok(entry, 'a reconnect or stale timer was scheduled');
     timers.delete(entry[0]); entry[1].fn();
   } };
 }
+
+test('repairs monthly gaps by actual UTC month boundaries, including leap February', async () => {
+  const feb = Date.UTC(2024, 1, 1), mar = Date.UTC(2024, 2, 1), apr = Date.UTC(2024, 3, 1);
+  const f = fixture('MN1', feb / 1000), wire = f.sockets[0];
+  assert.ok(wire, 'there is a monthly stream');
+  assert.match(wire.url, /@kline_1M$/);
+  wire.open(); wire.tick(frame(apr, 102, { i: '1M' }));
+  assert.equal(f.statuses.at(-1), 'backfilling');
+  const url = new URL(f.reads[0].url);
+  assert.equal(url.searchParams.get('limit'), '2');
+  assert.equal(url.searchParams.get('endTime'), String(apr - 1));
+  f.reads[0].resolve({ ok:true, json:async () => [[feb,'100','110','90','101','20'],[mar,'100','110','90','104','20']] });
+  await new Promise(setImmediate);
+  assert.deepEqual(f.emitted.map(({time}) => time * 1000), [feb, mar, apr]);
+  assert.equal(f.statuses.at(-1), 'live');
+  f.stop();
+});
+
+test('accepts Monday as Binance weekly open without accepting a Thursday-aligned candle', () => {
+  const mon = Date.UTC(2026, 10, 23), thu = Date.UTC(2026, 10, 26);
+  const f = fixture('W1'), wire = f.sockets[0];
+  assert.ok(wire, 'there is a weekly stream'); wire.open();
+  wire.tick(frame(thu, 101, { i:'1w' })); wire.tick(frame(mon, 103, { i:'1w' }));
+  assert.deepEqual(f.emitted.map(({time}) => time * 1000), [mon]);
+  f.stop();
+});
 
 test('marks the stream live only after a valid candle for the subscribed contract and interval', () => {
   const f = fixture(), wire = f.sockets[0];

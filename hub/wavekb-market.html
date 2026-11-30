@@ -4,30 +4,85 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src https://fapi.binance.com wss://fstream.binance.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src https://fapi.binance.com wss://fstream.binance.com https://data-api.binance.vision wss://data-stream.binance.vision https://api.bybit.com wss://stream.bybit.com https://www.okx.com https://api.exchange.coinbase.com https://api.kraken.com wss://api.derivws.com https://biquote.io; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>WaveKB 实时行情</title>
   <link rel="stylesheet" href="wavekb-market.css">
 </head>
 <body>
-  <header>
-    <form id="market-controls">
-      <label>币安 U 本位 <input id="contract" name="contract" value="BTCUSDT" maxlength="30" pattern="[A-Za-z0-9]{1,24}[Uu][Ss][Dd][Tt]" autocomplete="off" spellcheck="false" required></label>
-      <label>周期 <select id="period" name="period">
-        <option value="1m">1 分钟</option><option value="5m">5 分钟</option><option value="15m">15 分钟</option>
-        <option value="30m">30 分钟</option><option value="1h">1 小时</option><option value="4h">4 小时</option><option value="1d">1 天</option>
-      </select></label>
-      <button type="submit">打开行情</button>
-    </form>
-    <output id="market-status" role="status" aria-live="polite" data-state="loading">正在加载历史行情</output>
-    <output id="market-latest" aria-label="最新成交价" aria-live="off">— USDT</output>
+  <header class="market-header">
+    <nav class="market-controls" aria-label="图表工具">
+      <button type="button" id="market-symbol" aria-haspopup="dialog" aria-label="搜索商品代码，当前 BTCUSDT">BTCUSDT</button>
+      <div class="period-control">
+        <button type="button" id="period" aria-controls="period-menu" aria-expanded="false" aria-label="周期：1 分钟"><span>1分</span></button>
+        <section id="period-menu" aria-label="选择 K 线周期" hidden>
+          <div id="period-options"></div>
+          <p id="period-source-note" class="period-unavailable" hidden>灰色周期当前来源不提供。</p>
+          <p class="period-unavailable">秒级和范围 K 线暂未接入。</p>
+        </section>
+      </div>
+      <div id="period-favorites" aria-label="已收藏周期" role="group" hidden></div>
+    </nav>
+    <div class="market-meta">
+      <span id="market-venue">币安 · U 本位永续</span>
+      <output id="market-status" role="status" aria-live="polite" data-state="loading">正在加载历史行情</output>
+      <output id="market-latest" aria-label="最新行情价格" aria-live="off">— USDT</output>
+    </div>
+    <button type="button" id="watchlist-toggle" aria-controls="watchlist" aria-expanded="false">自选</button>
   </header>
-  <main id="chart-container" aria-label="币安实时 K 线"><div id="chart"></div><div id="fill-choices" role="group" aria-label="重合成交" hidden></div></main>
-  <footer><a href="SOURCE.txt">源码与许可</a><span>Based on TradeX by Saifullah Shafin</span> <a href="THIRD_PARTY_NOTICES.md">Vela 与第三方许可</a></footer>
+  <main id="chart-container">
+    <section id="chart-plot" aria-label="市场 K 线">
+      <div id="chart"></div>
+      <img id="community-watermark" src="academy-city-watermark.png" alt="" aria-hidden="true" width="1983" height="793" draggable="false">
+      <div id="fill-choices" role="group" aria-label="重合成交" hidden></div>
+    </section>
+    <aside id="watchlist" aria-labelledby="watchlist-title" hidden>
+      <div class="watchlist-heading">
+        <div><h2 id="watchlist-title">自选</h2><p>按品种和行情来源保存</p></div>
+        <button type="button" id="watchlist-add">添加商品</button>
+      </div>
+      <div id="watchlist-rows"></div>
+    </aside>
+  </main>
+  <dialog id="market-search" aria-labelledby="market-search-title">
+    <div class="search-heading">
+      <h2 id="market-search-title">搜索商品代码</h2>
+      <button type="button" id="market-search-close">关闭</button>
+    </div>
+    <input id="market-query" type="search" aria-label="商品代码或名称" placeholder="例如 标普、DXY、EUR/USD、黄金、BTC" maxlength="48" autocomplete="off" spellcheck="false">
+    <div id="market-filters" aria-label="商品类型" role="group"></div>
+    <div class="market-search-meta">
+      <label for="market-source-filter">数据来源</label>
+      <select id="market-source-filter"><option value="all">全部来源</option></select>
+    </div>
+    <p id="market-search-status" role="status"></p>
+    <div id="market-results" aria-label="商品搜索结果"></div>
+  </dialog>
+  <dialog id="pane-removal" aria-labelledby="pane-removal-title" aria-describedby="pane-removal-detail">
+    <h2 id="pane-removal-title">移除副图上的画线？</h2>
+    <p id="pane-removal-detail">这个操作会关闭副图，并一同移除这张副图的画线和标注。</p>
+    <form method="dialog">
+      <button type="submit" value="cancel" autofocus>取消</button>
+      <button type="submit" value="remove">确认移除</button>
+    </form>
+  </dialog>
+  <footer>
+    <span>图表引擎：<a href="https://velacharts.dev/" target="_blank" rel="noopener noreferrer">Vela</a></span>
+    <a href="SOURCE.txt">源码与许可</a>
+    <span>Based on TradeX by Saifullah Shafin</span>
+    <a href="THIRD_PARTY_NOTICES.md">第三方许可</a>
+  </footer>
   <script src="wavekb-config.js"></script>
   <script src="web/feeds_web.js"></script>
-  <script src="vela.bundle.js"></script>
+  <script src="wavekb-periods.js"></script>
+  <script src="wavekb-reference-markets.js"></script>
+  <script src="wavekb-reference-feeds.js"></script>
+  <script src="wavekb-dxy-feed.js"></script>
+  <script src="wavekb-vela.bundle.js"></script>
   <script src="drawing_favbar.js"></script>
+  <script src="wavekb-chart-state.js"></script>
   <script src="wavekb_bridge.js"></script>
+  <script src="wavekb-market-controls.js"></script>
+  <script src="wavekb-period-menu.js"></script>
   <script src="wavekb-market.js"></script>
 </body>
 </html>

@@ -125,6 +125,30 @@ and set `LOCAL_MT5=1` in `.env`. A "Local MT5" feed appears.
 install, run and check steps for every setup (free feeds, local MT5, VPS MT5), the expected outputs, and the
 security rules. Point your agent at it: *"Read AGENTS.md and set this up for me."*
 
+## WaveKB standalone chart (local)
+
+Run `npm --prefix build ci --ignore-scripts`, then `npm --prefix build run build:wavekb` to
+regenerate `hub/wavekb-vela.bundle.js` without replacing the upstream chart bundle.
+The build reads Vela v0.9.3 at the pinned upstream
+commit and applies [the local Vela source patch](build/vela-wavekb.patch).
+It does not change the upstream repository or any running deployment.
+For an offline rebuild, set `WAVEKB_VELA_SOURCE` to a local Git checkout that
+contains the same `v0.9.3` tag. Uncommitted changes in that checkout are not used.
+
+Build a new preview directory with `python scripts/build_web.py --wavekb --output <new-directory>`.
+Serve that generated directory locally and open `wavekb-market.html`. Run
+`node --test hub/tests/*.test.mjs` to check packaging, search and the existing live
+feed and trade marker behavior.
+
+The public market picker works without an exchange connection. It lists Binance USD-M and the
+reference catalog by source: Binance Spot, Bybit, OKX, Coinbase, Kraken, Deriv, and Biquote.
+Derivative indices, FX and metals are broker reference quotes; DXY is not the official ICE index.
+Keep the chart catalog and the WaveKB private-layout key allowlist in sync when enabling new instruments.
+
+Production `--release` builds expose only the approved launch sources: existing Binance USD-M,
+Deriv, and Biquote. The browser connection policy also excludes other venue hosts. Use
+`--public-sources-only` to test this profile locally; the wider preview is not for distribution.
+
 ## Project layout
 
 ```

@@ -2,6 +2,9 @@
 
 This project is AGPL-3.0-only. It bundles or ships the following open-source components, each under its own licence.
 
+The separate WaveKB bundle (`hub/wavekb-vela.bundle.js`) uses the Vela and Vela-pinets
+licences below. Vela modifications are in `build/vela-wavekb.patch`.
+
 | Component | Version | Licence | Where | Project |
 |---|---|---|---|---|
 | Vela (`@luxalgo/vela`) | 0.9.3 | Apache-2.0 + NOTICE (attribution) | `hub/vela.bundle.js` | https://github.com/luxalgo/vela |
@@ -20,7 +23,7 @@ Notice files: [licenses/NOTICE-vela.txt](licenses/NOTICE-vela.txt), [licenses/NO
 
 - **Vela:** every screen that shows a Vela chart must show a visible Vela attribution. The library draws its
   logomark on the chart by default. Do not hide it unless you show "Vela" with a link to https://velacharts.dev
-  on the same screen.
+  on the same screen. The WaveKB standalone page shows this link in its visible footer.
 - **Lightweight Charts:** *TradingView Lightweight Charts, Copyright (c) 2019 TradingView, Inc.,
   https://www.tradingview.com*. A link to https://www.tradingview.com must be available to users. The chart's
   `attributionLogo` option (on by default, and left on here) satisfies this.

@@ -1,0 +1,686 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 51193d09d73a32d14371b0c8b1d141c4242abf58..e55b80992934c1c007bd796957f620d464692cb7 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,19 @@
+ 
+ All notable changes to Vela, newest first.
+ 
++## [Unreleased]
++
++### Added
++
++- **Additional chart patterns and wave degrees.** Draw four-point triangle patterns,
++  three drives, Elliott triangles, and double or triple Elliott combinations. Set a
++  wave degree in the drawing settings to change its labels.
++
++### Fixed
++
++- **Complete Elliott impulse and correction legs.** Start both tools at a separate
++  origin, then place all five impulse or three correction pivots.
++
+ ## [0.9.3]
+ 
+ ### Added
+diff --git a/docs/user/drawing-tools.md b/docs/user/drawing-tools.md
+index 51c7cc4f27cedf57c0b12f9dc498f1f6a0df2fd4..2a01ac8b5fb4c76c3f1853dbbd8fb812a6e6aebd 100644
+--- a/docs/user/drawing-tools.md
++++ b/docs/user/drawing-tools.md
+@@ -334,8 +334,13 @@ panel, marking where it happened.
+ |---|---|---|
+ | XABCD Pattern | `xabcd` | A 5-point labelled pattern with leg ratios. |
+ | ABCD Pattern | `abcd` | A 4-point ABCD pattern. |
+-| Elliott Impulse Wave (1-5) | `elliottimpulse` | A 5-wave impulse labelled 1–5. |
+-| Elliott Correction Wave (ABC) | `elliottcorrection` | A 3-wave correction labelled A–B–C. |
++| Triangle Pattern | `trianglepattern` | Four pivots connected by two boundary guides. |
++| Three Drives | `threedrives` | Three drive extremes and two retracements, with leg ratios. |
++| Elliott Impulse Wave (1-5) | `elliottimpulse` | Six anchors: an origin and five labelled wave pivots. |
++| Elliott Correction Wave (ABC) | `elliottcorrection` | Four anchors: an origin and three labelled wave pivots. |
++| Elliott Triangle Wave (ABCDE) | `elliotttriangle` | An origin and five correction pivots. |
++| Elliott Double Three (WXY) | `elliottdoublethree` | An origin followed by W, X and Y. |
++| Elliott Triple Three (WXYXZ) | `elliotttriplethree` | An origin followed by W, X, Y, X and Z. |
+ | Head & Shoulders | `headshoulders` | A labelled head-and-shoulders with a neckline. |
+ | Gartley | `gartley` | Harmonic pattern; legs validated against Gartley's Fib bands. |
+ | Bat | `bat` | Harmonic pattern validated against Bat ratios. |
+diff --git a/src/core/drawings/Drawing.ts b/src/core/drawings/Drawing.ts
+index 13fe0ee769e9e3441ae801d12d809006888c0f01..a5442a651e590ec5b75143a444ee013b2cabefbf 100644
+--- a/src/core/drawings/Drawing.ts
++++ b/src/core/drawings/Drawing.ts
+@@ -79,6 +79,11 @@ export type DrawingTypeKey =
+     | 'abcd'
+     | 'elliottimpulse'
+     | 'elliottcorrection'
++    | 'elliotttriangle'
++    | 'elliottdoublethree'
++    | 'elliotttriplethree'
++    | 'trianglepattern'
++    | 'threedrives'
+     | 'headshoulders'
+     | 'gartley'
+     | 'bat'
+diff --git a/src/core/drawings/registry.ts b/src/core/drawings/registry.ts
+index 5d55f8bf3155c0ca653391e18ba6663a89c34680..208eb4fe556e8c1d879d2bf7c008a23fd390a52e 100644
+--- a/src/core/drawings/registry.ts
++++ b/src/core/drawings/registry.ts
+@@ -68,6 +68,8 @@ import { XABCD } from './types/XABCD';
+ import { ABCDPattern } from './types/ABCDPattern';
+ import { ElliottImpulse } from './types/ElliottImpulse';
+ import { ElliottCorrection } from './types/ElliottCorrection';
++import { ElliottTriangle, ElliottDoubleThree, ElliottTripleThree } from './types/ElliottWave';
++import { TrianglePattern, ThreeDrives } from './types/AdditionalPatterns';
+ import { HeadShoulders } from './types/HeadShoulders';
+ import { Gartley } from './types/Gartley';
+ import { Bat } from './types/Bat';
+@@ -873,8 +875,8 @@ registerDrawingType({
+ // ── patterns ──
+ const XABCD_ICON = svg24('<path d="M3 18 7 8 11 14 15 6 20 16"/>');
+ const ABCD_ICON = svg24('<path d="M4 17 9 7 14 15 20 5"/>');
+-const ELLIOTT_IMPULSE_ICON = svg24('<path d="M3 19 8 9 12 13 17 5 21 9"/>');
+-const ELLIOTT_CORRECTION_ICON = svg24('<path d="M4 7 11 16 20 9"/>');
++const ELLIOTT_IMPULSE_ICON = svg24('<path d="M2 21 6 11 9 16 14 5 18 11 22 2"/>');
++const ELLIOTT_CORRECTION_ICON = svg24('<path d="M2 5 9 17 15 9 22 20"/>');
+ const HEAD_SHOULDERS_ICON = svg24('<path d="M3 18 6 12 9 16 12 5 15 16 18 12 21 18"/>');
+ 
+ registerDrawingType({
+@@ -922,6 +924,32 @@ registerDrawingType({
+     create: (init) => new HeadShoulders(init),
+ });
+ 
++const waveStyle = { group: 'patterns', defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' as const } };
++registerDrawingType({
++    ...waveStyle, type: 'trianglepattern', label: msg('drawing.trianglepattern.label', 'Triangle Pattern'),
++    icon: svg24('<path d="M3 19 7 5 14 14 20 9M3 19 14 14M7 5 20 9"/>'),
++    create: (init) => new TrianglePattern(init),
++});
++registerDrawingType({
++    ...waveStyle, type: 'threedrives', label: msg('drawing.threedrives.label', 'Three Drives'),
++    icon: svg24('<path d="M3 16 8 21 12 10 16 15 21 4"/>'),
++    create: (init) => new ThreeDrives(init),
++});
++registerDrawingType({
++    ...waveStyle, type: 'elliotttriangle', label: msg('drawing.elliotttriangle.label', 'Elliott Triangle Wave (ABCDE)'),
++    icon: svg24('<path d="M2 4 6 20 10 7 14 16 18 10 22 13"/>'),
++    create: (init) => new ElliottTriangle(init),
++});
++registerDrawingType({
++    ...waveStyle, type: 'elliottdoublethree', label: msg('drawing.elliottdoublethree.label', 'Elliott Double Three (WXY)'),
++    icon: ELLIOTT_CORRECTION_ICON, create: (init) => new ElliottDoubleThree(init),
++});
++registerDrawingType({
++    ...waveStyle, type: 'elliotttriplethree', label: msg('drawing.elliotttriplethree.label', 'Elliott Triple Three (WXYXZ)'),
++    icon: svg24('<path d="M2 5 6 11 10 6 14 17 18 10 22 20"/>'),
++    create: (init) => new ElliottTripleThree(init),
++});
++
+ // Named harmonics (XABCD with validated Fibonacci bands) — share an XABCD-shaped icon; the label names them.
+ const HARMONIC_ICON = svg24('<path d="M3 17 7 6 12 14 17 5 21 16"/><path d="M3 17 21 16" opacity="0.45"/>');
+ const harmonic = { group: 'patterns' as const, icon: HARMONIC_ICON, defaultStyle: { lineColor: DEFAULT_DRAWING_COLOR, lineWidth: 1, lineStyle: 'solid' as const } };
+diff --git a/src/core/drawings/toolbar.ts b/src/core/drawings/toolbar.ts
+index 4f94a478e9b3b299b12e5219a4b4d906a573c5fd..ba8a35dd0fe90e92cae910a0552f5a13bcc43433 100644
+--- a/src/core/drawings/toolbar.ts
++++ b/src/core/drawings/toolbar.ts
+@@ -83,9 +83,9 @@ const GANN_TYPES: DrawingTypeKey[] = ['gannfan', 'gannbox', 'gannsquare'];
+ 
+ const GEOMETRY_TYPES: DrawingTypeKey[] = ['dedekind', 'sonic', 'supersonic', 'goldensonic', 'goldensupersonic'];
+ 
+-const PATTERN_TYPES: DrawingTypeKey[] = ['xabcd', 'abcd', 'headshoulders'];
+-const ELLIOTT_TYPES: DrawingTypeKey[] = ['elliottimpulse', 'elliottcorrection'];
+-const HARMONIC_TYPES: DrawingTypeKey[] = ['gartley', 'bat', 'butterfly', 'crab', 'shark', 'cypher'];
++const PATTERN_TYPES: DrawingTypeKey[] = ['xabcd', 'cypher', 'headshoulders', 'abcd', 'trianglepattern', 'threedrives'];
++const ELLIOTT_TYPES: DrawingTypeKey[] = ['elliottimpulse', 'elliottcorrection', 'elliotttriangle', 'elliottdoublethree', 'elliotttriplethree'];
++const HARMONIC_TYPES: DrawingTypeKey[] = ['gartley', 'bat', 'butterfly', 'crab', 'shark'];
+ 
+ const MEASUREMENT_TYPES: DrawingTypeKey[] = ['position', 'datepricerange', 'magnifier'];
+ const VOLUME_TYPES: DrawingTypeKey[] = ['anchoredvwap', 'fixedrangevp'];
+diff --git a/src/core/drawings/types/AdditionalPatterns.ts b/src/core/drawings/types/AdditionalPatterns.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..e2715cfb23f49a5d7fe9d83f0b8cc15c9df880f7
+--- /dev/null
++++ b/src/core/drawings/types/AdditionalPatterns.ts
+@@ -0,0 +1,15 @@
++import { PatternDrawing } from './PatternDrawing';
++
++/** Four pivots and the two lines through the alternating highs and lows. */
++export class TrianglePattern extends PatternDrawing {
++    readonly type = 'trianglepattern' as const;
++    vertexLabels(): readonly string[] { return ['A', 'B', 'C', 'D']; }
++    override guidePairs(): ReadonlyArray<readonly [number, number]> { return [[0, 2], [1, 3]]; }
++}
++
++/** Three drive extremes and the two retracements between them. */
++export class ThreeDrives extends PatternDrawing {
++    readonly type = 'threedrives' as const;
++    vertexLabels(): readonly string[] { return ['1', 'A', '2', 'B', '3']; }
++    override legRatios(): boolean { return true; }
++}
+diff --git a/src/core/drawings/types/ElliottCorrection.ts b/src/core/drawings/types/ElliottCorrection.ts
+index 54cff809963a01ae4448507fa06ed0c0172aa61b..a858dbbcbaabf1c484c13f2b386922ce115b3fe5 100644
+--- a/src/core/drawings/types/ElliottCorrection.ts
++++ b/src/core/drawings/types/ElliottCorrection.ts
+@@ -1,10 +1,10 @@
+-import { PatternDrawing } from './PatternDrawing';
++import { ElliottWave } from './ElliottWave';
+ 
+-/** Elliott corrective wave — a 3-point polyline labelled A–C. */
+-export class ElliottCorrection extends PatternDrawing {
++/** Elliott correction: three legs from the origin to pivot C. */
++export class ElliottCorrection extends ElliottWave {
+     readonly type = 'elliottcorrection' as const;
+ 
+-    vertexLabels(): readonly string[] {
++    legLabels(): readonly string[] {
+         return ['A', 'B', 'C'];
+     }
+ }
+diff --git a/src/core/drawings/types/ElliottImpulse.ts b/src/core/drawings/types/ElliottImpulse.ts
+index 1d8cca240aa7b0ebc377d56b353d9d119f1aea07..8442113b737672e602db229375361d1a97d65455 100644
+--- a/src/core/drawings/types/ElliottImpulse.ts
++++ b/src/core/drawings/types/ElliottImpulse.ts
+@@ -1,10 +1,10 @@
+-import { PatternDrawing } from './PatternDrawing';
++import { ElliottWave } from './ElliottWave';
+ 
+-/** Elliott impulse wave — a 5-point polyline labelled 1–5. */
+-export class ElliottImpulse extends PatternDrawing {
++/** Elliott impulse: five legs from the origin to the fifth pivot. */
++export class ElliottImpulse extends ElliottWave {
+     readonly type = 'elliottimpulse' as const;
+ 
+-    vertexLabels(): readonly string[] {
++    legLabels(): readonly string[] {
+         return ['1', '2', '3', '4', '5'];
+     }
+ }
+diff --git a/src/core/drawings/types/ElliottWave.ts b/src/core/drawings/types/ElliottWave.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..3b8ffd379a5c8005c26a69c2aa09ee744cbf993a
+--- /dev/null
++++ b/src/core/drawings/types/ElliottWave.ts
+@@ -0,0 +1,75 @@
++import { msg } from '../../i18n/message';
++import type { SettingsSchema } from '../schema';
++import { PatternDrawing } from './PatternDrawing';
++
++const DEGREES = [
++    ['supermillennium', msg('drawing.elliott.degree.supermillennium', 'Supermillennium'), 'upper', '⟦⟧'],
++    ['millennium', msg('drawing.elliott.degree.millennium', 'Millennium'), 'decimal', '⟦⟧'],
++    ['submillennium', msg('drawing.elliott.degree.submillennium', 'Submillennium'), 'upper', '〈〉'],
++    ['grand-supercycle', msg('drawing.elliott.degree.grandSupercycle', 'Grand Supercycle'), 'upper', '[]'],
++    ['supercycle', msg('drawing.elliott.degree.supercycle', 'Supercycle'), 'upper', '()'],
++    ['cycle', msg('drawing.elliott.degree.cycle', 'Cycle'), 'upper', ''],
++    ['primary', msg('drawing.elliott.degree.primary', 'Primary'), 'decimal', '[]'],
++    ['intermediate', msg('drawing.elliott.degree.intermediate', 'Intermediate'), 'decimal', '()'],
++    ['minor', msg('drawing.elliott.degree.minor', 'Minor'), 'decimal', ''],
++    ['minute', msg('drawing.elliott.degree.minute', 'Minute'), 'lower', '[]'],
++    ['minuette', msg('drawing.elliott.degree.minuette', 'Minuette'), 'lower', '()'],
++    ['subminuette', msg('drawing.elliott.degree.subminuette', 'Subminuette'), 'lower', ''],
++    ['micro', msg('drawing.elliott.degree.micro', 'Micro'), 'lower', '〈〉'],
++    ['submicro', msg('drawing.elliott.degree.submicro', 'Submicro'), 'lower', '⟦⟧'],
++    ['minuscule', msg('drawing.elliott.degree.minuscule', 'Minuscule'), 'decimal-lower', ''],
++] as const;
++type Degree = (typeof DEGREES)[number][0];
++const ROMAN: Record<string, string> = { '1': 'I', '2': 'II', '3': 'III', '4': 'IV', '5': 'V' };
++
++/** Elliott tools store every pivot, including the starting point before the first leg. */
++export abstract class ElliottWave extends PatternDrawing {
++    declare private selectedDegree: Degree | undefined;
++    abstract legLabels(): readonly string[];
++
++    get waveDegree(): Degree {
++        return this.selectedDegree ?? 'intermediate';
++    }
++    set waveDegree(value: unknown) {
++        this.selectedDegree = DEGREES.find(([id]) => id === value)?.[0] ?? 'intermediate';
++    }
++
++    override vertexLabels(): readonly string[] {
++        const [, , notation, wrap] = DEGREES.find(([id]) => id === this.waveDegree)!;
++        return ['0', ...this.legLabels()].map((token) => {
++            let label = token;
++            if (notation === 'upper' || notation === 'lower') label = ROMAN[token] ?? token;
++            if (notation === 'lower' || notation === 'decimal-lower') label = label.toLowerCase();
++            return wrap ? `${wrap[0]}${label}${wrap[1]}` : label;
++        });
++    }
++
++    override schema(): SettingsSchema {
++        return { fields: [...super.schema().fields, {
++            path: 'waveDegree', label: msg('drawing.elliott.degree', 'Degree'), kind: 'select',
++            options: DEGREES.map(([value, label]) => ({ value, label })),
++        }] };
++    }
++
++    protected override writeProps(): Record<string, unknown> {
++        return { waveDegree: this.waveDegree };
++    }
++    protected override readProps(props: Record<string, unknown>): void {
++        this.waveDegree = props.waveDegree;
++    }
++}
++
++export class ElliottTriangle extends ElliottWave {
++    readonly type = 'elliotttriangle' as const;
++    legLabels(): readonly string[] { return ['A', 'B', 'C', 'D', 'E']; }
++}
++
++export class ElliottDoubleThree extends ElliottWave {
++    readonly type = 'elliottdoublethree' as const;
++    legLabels(): readonly string[] { return ['W', 'X', 'Y']; }
++}
++
++export class ElliottTripleThree extends ElliottWave {
++    readonly type = 'elliotttriplethree' as const;
++    legLabels(): readonly string[] { return ['W', 'X', 'Y', 'X', 'Z']; }
++}
+diff --git a/src/core/drawings/types/PatternDrawing.ts b/src/core/drawings/types/PatternDrawing.ts
+index 52ca6e4d49d8729223db3beee77f68e6f6f0a7ed..48551e583372a6b7aa9d5d67b19022cd27f3f7bd 100644
+--- a/src/core/drawings/types/PatternDrawing.ts
++++ b/src/core/drawings/types/PatternDrawing.ts
+@@ -26,6 +26,10 @@ export abstract class PatternDrawing extends Drawing {
+     necklineIndices(): readonly [number, number] | null {
+         return null;
+     }
++    /** Pairs of vertices to connect with a guide in addition to the pivot path. */
++    guidePairs(): ReadonlyArray<readonly [number, number]> {
++        return [];
++    }
+ 
+     anchorSchema(): { min: number; max: number; slots: AnchorSlot[] } {
+         const n = this.vertexLabels().length;
+@@ -46,7 +50,12 @@ export abstract class PatternDrawing extends Drawing {
+ 
+     hitTest(px: number, py: number, proj: Projector, tol: number): boolean {
+         const pts = this.handlePoints(proj);
+-        return pts.length >= 2 && distToPolyline(px, py, pts) <= tol;
++        if (pts.length >= 2 && distToPolyline(px, py, pts) <= tol) return true;
++        return this.guidePairs().some(([i, j]) => {
++            const a = pts[i];
++            const b = pts[j];
++            return a != null && b != null && distToPolyline(px, py, [a, b]) <= tol;
++        });
+     }
+ 
+     hitHandle(px: number, py: number, proj: Projector, tol: number): number {
+diff --git a/src/locales/catalog.d.ts b/src/locales/catalog.d.ts
+index 27467c6f9bcbe37bc68d4ae3b1bec18aa78ec083..769a539fa9542996162056d215ec6c3ec18c1c2e 100644
+--- a/src/locales/catalog.d.ts
++++ b/src/locales/catalog.d.ts
+@@ -234,8 +234,27 @@ export interface VelaCoreMessageCatalog {
+     'drawing.dedekind.label': string;
+     'drawing.dedekind.maxCurvature': string;
+     'drawing.disjointchannel.label': string;
++    'drawing.elliott.degree': string;
++    'drawing.elliott.degree.cycle': string;
++    'drawing.elliott.degree.grandSupercycle': string;
++    'drawing.elliott.degree.intermediate': string;
++    'drawing.elliott.degree.micro': string;
++    'drawing.elliott.degree.millennium': string;
++    'drawing.elliott.degree.minor': string;
++    'drawing.elliott.degree.minuette': string;
++    'drawing.elliott.degree.minuscule': string;
++    'drawing.elliott.degree.minute': string;
++    'drawing.elliott.degree.primary': string;
++    'drawing.elliott.degree.submicro': string;
++    'drawing.elliott.degree.submillennium': string;
++    'drawing.elliott.degree.subminuette': string;
++    'drawing.elliott.degree.supercycle': string;
++    'drawing.elliott.degree.supermillennium': string;
+     'drawing.elliottcorrection.label': string;
++    'drawing.elliottdoublethree.label': string;
+     'drawing.elliottimpulse.label': string;
++    'drawing.elliotttriangle.label': string;
++    'drawing.elliotttriplethree.label': string;
+     'drawing.ellipse.label': string;
+     'drawing.extendedline.label': string;
+     'drawing.fairvaluegap.gapBorder': string;
+@@ -572,6 +591,7 @@ export interface VelaCoreMessageCatalog {
+     'drawing.template.support': string;
+     'drawing.text.label': string;
+     'drawing.text.placeholder': string;
++    'drawing.threedrives.label': string;
+     'drawing.toolbar.addFavorite': string;
+     'drawing.toolbar.collapse': string;
+     'drawing.toolbar.cursor': string;
+@@ -621,6 +641,7 @@ export interface VelaCoreMessageCatalog {
+     'drawing.trendline.extendRight': string;
+     'drawing.trendline.label': string;
+     'drawing.triangle.label': string;
++    'drawing.trianglepattern.label': string;
+     'drawing.vline.label': string;
+     'drawing.xabcd.label': string;
+     'indicator.accumulationDistribution.bearColor': string;
+diff --git a/src/locales/en.json b/src/locales/en.json
+index 3c5eae38a97b6bf198694b2a26f61b1c64161634..52304c6d7b04c98e990e597ea14c94acb79532a8 100644
+--- a/src/locales/en.json
++++ b/src/locales/en.json
+@@ -230,8 +230,27 @@
+     "drawing.dedekind.label": "Dedekind Tessellation",
+     "drawing.dedekind.maxCurvature": "Max curvature",
+     "drawing.disjointchannel.label": "Disjoint Channel",
++    "drawing.elliott.degree": "Degree",
++    "drawing.elliott.degree.cycle": "Cycle",
++    "drawing.elliott.degree.grandSupercycle": "Grand Supercycle",
++    "drawing.elliott.degree.intermediate": "Intermediate",
++    "drawing.elliott.degree.micro": "Micro",
++    "drawing.elliott.degree.millennium": "Millennium",
++    "drawing.elliott.degree.minor": "Minor",
++    "drawing.elliott.degree.minuette": "Minuette",
++    "drawing.elliott.degree.minuscule": "Minuscule",
++    "drawing.elliott.degree.minute": "Minute",
++    "drawing.elliott.degree.primary": "Primary",
++    "drawing.elliott.degree.submicro": "Submicro",
++    "drawing.elliott.degree.submillennium": "Submillennium",
++    "drawing.elliott.degree.subminuette": "Subminuette",
++    "drawing.elliott.degree.supercycle": "Supercycle",
++    "drawing.elliott.degree.supermillennium": "Supermillennium",
+     "drawing.elliottcorrection.label": "Elliott Correction Wave (ABC)",
++    "drawing.elliottdoublethree.label": "Elliott Double Three (WXY)",
+     "drawing.elliottimpulse.label": "Elliott Impulse Wave (1-5)",
++    "drawing.elliotttriangle.label": "Elliott Triangle Wave (ABCDE)",
++    "drawing.elliotttriplethree.label": "Elliott Triple Three (WXYXZ)",
+     "drawing.ellipse.label": "Ellipse",
+     "drawing.extendedline.label": "Extended Line",
+     "drawing.fairvaluegap.gapBorder": "Border",
+@@ -568,6 +587,7 @@
+     "drawing.template.support": "Support",
+     "drawing.text.label": "Text",
+     "drawing.text.placeholder": "Text",
++    "drawing.threedrives.label": "Three Drives",
+     "drawing.toolbar.addFavorite": "Add to favorites",
+     "drawing.toolbar.collapse": "Collapse toolbar",
+     "drawing.toolbar.cursor": "Cursor",
+@@ -617,6 +637,7 @@
+     "drawing.trendline.extendRight": "Extend right",
+     "drawing.trendline.label": "Trend Line",
+     "drawing.triangle.label": "Triangle",
++    "drawing.trianglepattern.label": "Triangle Pattern",
+     "drawing.vline.label": "Vertical Line",
+     "drawing.xabcd.label": "XABCD Pattern",
+     "indicator.accumulationDistribution.bearColor": "Falling",
+diff --git a/src/renderers/native/drawings/DrawingPainter.ts b/src/renderers/native/drawings/DrawingPainter.ts
+index 991ddce16d563d60578c4df06460b4aa1383f26a..6439537ddcfe067b309cd109c4cf635ec51f2a06 100644
+--- a/src/renderers/native/drawings/DrawingPainter.ts
++++ b/src/renderers/native/drawings/DrawingPainter.ts
+@@ -1548,6 +1548,15 @@ export class DrawingPainter {
+             ctx.moveTo(pts[0]![0], pts[0]![1]);
+             for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i]![0], pts[i]![1]);
+         });
++        for (const [i, j] of d.guidePairs()) {
++            const a = pts[i];
++            const b = pts[j];
++            if (!a || !b) continue;
++            this.stroke(ctx, { ...d.style, lineStyle: 'dashed' }, () => {
++                ctx.moveTo(a[0], a[1]);
++                ctx.lineTo(b[0], b[1]);
++            });
++        }
+         const nl = d.necklineIndices();
+         if (nl) {
+             const a = pts[nl[0]];
+diff --git a/src/renderers/native/drawings/DrawingSettingsPanel.ts b/src/renderers/native/drawings/DrawingSettingsPanel.ts
+index e0f94e2f8a51c1e7f3d12ea212733b167e4031b0..76643da27afb29bda1d233ed9b36bb93606cf346 100644
+--- a/src/renderers/native/drawings/DrawingSettingsPanel.ts
++++ b/src/renderers/native/drawings/DrawingSettingsPanel.ts
+@@ -311,7 +311,7 @@ export class DrawingSettingsPanel {
+         const first = actions.resolve() ?? drawing;
+         const snapshot: SerializedDrawing = clonePlain(first.serialize());
+         const live = (): Drawing => actions.resolve() ?? first;
+-        const meta = getDrawingType(first.type);
++        const meta = getDrawingType(first.type, this.env.i18n?.());
+ 
+         const scroll = document.createElement('div');
+         scroll.className = 'vela-dsp-scroll';
+diff --git a/src/workspace/VelaWorkspace.ts b/src/workspace/VelaWorkspace.ts
+index f9344ee240ec3b66d3cd614a8b519a385f6e9638..43ffe0e9360f639d04fb0d1c6b00d0d9e64e9db8 100644
+--- a/src/workspace/VelaWorkspace.ts
++++ b/src/workspace/VelaWorkspace.ts
+@@ -111,6 +111,8 @@ export interface VelaWorkspaceOptions extends Omit<VelaOptions, 'height'>, VelaS
+      *  cell (per-cell in-chart bars stay hidden either way; a `drawings` object still
+      *  configures tools/persistence per cell). Default true. */
+     drawingToolbar?: boolean;
++    /** Set false when the host owns all symbol and timeframe navigation. */
++    marketControls?: boolean;
+     /** Sync links between cells: per kind, `true` = all cells, or a `{cellId: group}`
+      *  record (only same-group cells follow each other). `crosshair` mirrors the
+      *  pointer time as ghost crosshairs on the followers (also toggleable from the
+@@ -172,6 +174,7 @@ const ALERT_CAP = 50;
+ const STYLE_ID = 'vela-workspace';
+ const CSS = `
+ .vela-workspace { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; background: var(--vela-bg); }
++.vela-workspace[data-market-controls='external'] :is(.vela-mb-symbol, .vela-mb-tf, .vela-bb-range) { display: none; }
+ .vela-ws-main { position: relative; display: flex; flex-direction: row; flex: 1 1 auto; min-height: 0; }
+ .vela-ws-toolbar { position: relative; flex: none; }
+ .vela-ws-strips { position: relative; flex: none; display: flex; flex-direction: column; min-width: 0; }
+@@ -529,6 +532,7 @@ export class VelaWorkspace {
+         injectStyles(STYLE_ID, CSS, doc);
+         this.root = doc.createElement('div');
+         this.root.className = 'vela-workspace';
++        if (opts.marketControls === false) this.root.dataset.marketControls = 'external';
+         ensureUIHost(this.root, resolveTheme(opts.theme));
+         this.applyRootAttributes();
+ 
+@@ -545,7 +549,9 @@ export class VelaWorkspace {
+             i18n: this.localeState,
+             // Row icons come from each descriptor's OWNING provider (resolveSymbolIcon).
+             iconFor: (d) => this.feed.symbolIconOf(d),
+-            onSelect: (ticker) => this.active.setSymbol(ticker),
++            onSelect: (ticker) => {
++                if (this.opts.marketControls !== false) this.active.setSymbol(ticker);
++            },
+             onOpenChange: (open) => {
+                 // In-chart dialogs (indicator inputs, chart settings) live inside a cell's
+                 // chart container, so opening the search from the topbar never hits their
+@@ -592,7 +598,7 @@ export class VelaWorkspace {
+             // RAW option, not the resolved lists — the bar distinguishes a host-declared
+             // side (list is law) from a default one (an override's `order` may flow).
+             composition: opts.topbar,
+-            onSymbolClick: () => this.symbolPicker.open(),
++            onSymbolClick: () => this.openSymbolSearch(),
+             ...(picker ? { onIndicatorsClick: () => picker.open() } : {}),
+             onUndoClick: () => this.active.history.undo(),
+             onRedoClick: () => this.active.history.redo(),
+@@ -756,6 +762,7 @@ export class VelaWorkspace {
+                       timezone: this.timezone,
+                       clock: this.clock,
+                       onRange: (preset) => {
++                          if (this.opts.marketControls === false) return;
+                           this.active.applyRange(preset);
+                           this.bottombar?.setActiveRange(preset.id);
+                       },
+@@ -776,7 +783,7 @@ export class VelaWorkspace {
+                       i18n: this.localeState,
+                       symbol: '',
+                       timeframe: '60',
+-                      onSymbolClick: () => this.symbolPicker.open(),
++                      onSymbolClick: () => this.openSymbolSearch(),
+                       onTimeframeClick: () => this.openTimeframeDrawer(),
+                       // Same visibility truth as the desktop bar: composition-hidden
+                       // indicators lose their mobile stop too; an override takes it over.
+@@ -1031,7 +1038,7 @@ export class VelaWorkspace {
+             active: () => (this.activeId ? (this.cellsById.get(this.activeId) ?? null) : null),
+             cells: () => this.cells(),
+             setActiveCell: (id) => this.setActiveCell(id),
+-            openSymbolSearch: (query) => this.symbolPicker.open(query ?? ''),
++            openSymbolSearch: (query) => this.openSymbolSearch(query),
+             togglePanel: (id, open) => this.dock.toggle(id, open),
+             dockStrip: (el) => {
+                 this.stripsEl.appendChild(el);
+@@ -2329,6 +2336,7 @@ export class VelaWorkspace {
+ 
+     /** Timeframe changes routed from the topbar menu / quick entry (chip state follows). */
+     private setActiveTimeframe(tf: string): void {
++        if (this.opts.marketControls === false) return;
+         this.bottombar?.setActiveRange(null);
+         this.active.setTimeframe(tf);
+     }
+@@ -2378,7 +2386,12 @@ export class VelaWorkspace {
+ 
+     // ── mobile drawers (built on first open; every read is live and hits the ACTIVE cell) ──
+ 
++    private openSymbolSearch(query?: string): void {
++        if (this.opts.marketControls !== false) this.symbolPicker.open(query ?? '');
++    }
++
+     private openTimeframeDrawer(): void {
++        if (this.opts.marketControls === false) return;
+         this.tfDrawer ??= new TimeframeDrawer({
+             host: this.root,
+             timeframes: this.opts.timeframes ?? DEFAULT_TIMEFRAMES,
+@@ -2623,7 +2636,7 @@ export class VelaWorkspace {
+ 
+     /** Bare-typing router: letters and `0` → symbol search (seeded), digits 1–9 → timeframe entry. */
+     private routeTyping(ev: KeyboardEvent): void {
+-        if (this.destroyed) return;
++        if (this.destroyed || this.opts.marketControls === false) return;
+         if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+         // An input method composing a character (kana, hangul, pinyin) owns its keystrokes.
+         if (ev.isComposing || ev.key === 'Process') return;
+diff --git a/test/drawings-controller.test.ts b/test/drawings-controller.test.ts
+index eb4ad81242cf58ccdafb4962a2f3fb451528282b..e91faca390dc5a6ac9da0ea63b9b374e57ea640d 100644
+--- a/test/drawings-controller.test.ts
++++ b/test/drawings-controller.test.ts
+@@ -544,13 +544,18 @@ describe('buildToolbar grouping', () => {
+ 
+         const patternsGroup = definition.groups.find((g) => g.id === 'patterns-waves-harmonics');
+         expect(patternsGroup?.sections?.map((s) => en(s.label))).toEqual(['Patterns', 'Elliott Waves', 'Harmonics']);
++        expect(patternsGroup?.sections?.[0]?.tools.map((t) => t.type)).toEqual([
++            'xabcd', 'cypher', 'headshoulders', 'abcd', 'trianglepattern', 'threedrives',
++        ]);
++        expect(patternsGroup?.sections?.[1]?.tools.map((t) => t.type)).toEqual([
++            'elliottimpulse', 'elliottcorrection', 'elliotttriangle', 'elliottdoublethree', 'elliotttriplethree',
++        ]);
+         expect(patternsGroup?.sections?.find((s) => en(s.label) === 'Harmonics')?.tools.map((t) => t.type)).toEqual([
+             'gartley',
+             'bat',
+             'butterfly',
+             'crab',
+             'shark',
+-            'cypher',
+         ]);
+ 
+         const shapesGroup = definition.groups.find((g) => g.id === 'brushes-arrows-shapes');
+diff --git a/test/drawings-patterns.test.ts b/test/drawings-patterns.test.ts
+index d6775c7f67e189c95b297114835512aa41debb28..4a1960ef8cb8fbff9665c40696bc1420fc0ffc72 100644
+--- a/test/drawings-patterns.test.ts
++++ b/test/drawings-patterns.test.ts
+@@ -48,13 +48,49 @@ describe('drawings/patterns', () => {
+         expect(d.priceRange()).toEqual({ min: 40, max: 70 });
+     });
+ 
+-    it('Elliott impulse / correction label 1–5 and A–C with no ratios', () => {
++    it('starts the impulse at zero and completes it only on the sixth anchor', () => {
+         const imp = createDrawing('elliottimpulse', { paneId: 'price', anchors: [at(0, 10), at(1, 20), at(2, 15), at(3, 30), at(4, 25)] })! as PatternDrawing;
+-        expect(imp.vertexLabels().map(en)).toEqual(['1', '2', '3', '4', '5']);
++        expect(imp.isComplete()).toBe(false);
++        expect(imp.anchorSchema().max).toBe(6);
++        imp.anchors.push(at(5, 35));
++        expect(imp.isComplete()).toBe(true);
++        expect(imp.vertexLabels().map(en)).toEqual(['(0)', '(1)', '(2)', '(3)', '(4)', '(5)']);
+         expect(imp.legRatios()).toBe(false);
+-        const corr = createDrawing('elliottcorrection', { paneId: 'price', anchors: [at(0, 30), at(1, 20), at(2, 26)] })! as PatternDrawing;
+-        expect(corr.anchorSchema().min).toBe(3);
+-        expect(corr.vertexLabels().map(en)).toEqual(['A', 'B', 'C']);
++    });
++
++    it('changes labels with the wave degree and preserves the degree on reload', () => {
++        const wave = createDrawing('elliottcorrection', { paneId: 'price', anchors: [at(0, 30), at(1, 20), at(2, 26), at(3, 14)] })! as PatternDrawing;
++        expect(wave.anchorSchema().min).toBe(4);
++        const field = wave.schema().fields.find((entry) => en(entry.label) === 'Degree');
++        expect(field?.options).toHaveLength(15);
++        wave.applySettings({ [field!.path]: 'minor' });
++        expect(wave.vertexLabels().map(en)).toEqual(['0', 'A', 'B', 'C']);
++        const restored = deserializeDrawing(wave.serialize())! as PatternDrawing;
++        expect(restored.vertexLabels().map(en)).toEqual(['0', 'A', 'B', 'C']);
++        wave.applySettings({ [field!.path]: 'minute' });
++        expect(wave.vertexLabels().map(en)).toEqual(['[0]', '[a]', '[b]', '[c]']);
++        expect(wave.serialize().props?.waveDegree).toBe('minute');
++    });
++
++    it('constructs all five added native pattern tools with the correct independent anchors', () => {
++        const expected = [
++            ['trianglepattern', ['A', 'B', 'C', 'D']],
++            ['threedrives', ['1', 'A', '2', 'B', '3']],
++            ['elliotttriangle', ['(0)', '(A)', '(B)', '(C)', '(D)', '(E)']],
++            ['elliottdoublethree', ['(0)', '(W)', '(X)', '(Y)']],
++            ['elliotttriplethree', ['(0)', '(W)', '(X)', '(Y)', '(X)', '(Z)']],
++        ] as const;
++        for (const [type, labels] of expected) {
++            const d = createDrawing(type, { paneId: 'price' }) as PatternDrawing | null;
++            expect(d, type).not.toBeNull();
++            expect(d?.anchorSchema().max).toBe(labels.length);
++            expect(d?.vertexLabels().map(en)).toEqual(labels);
++        }
++    });
++
++    it('hits a triangle guide independently of the anchor polyline', () => {
++        const d = createDrawing('trianglepattern', { paneId: 'price', anchors: [at(0, 25), at(10, 85), at(20, 35), at(30, 75)] }) as PatternDrawing | null;
++        expect(d?.hitTest(10, 70, proj, 1)).toBe(true);
+     });
+ 
+     it('Head & shoulders has 7 vertices, peaks labelled, neckline through the troughs', () => {
+diff --git a/test/drawings-settings-panel.test.ts b/test/drawings-settings-panel.test.ts
+index bd66cc686df0bf948e829858d06da0b6b126dfff..1165586a34a8551d06e2e5f95460923bed6012e4 100644
+--- a/test/drawings-settings-panel.test.ts
++++ b/test/drawings-settings-panel.test.ts
+@@ -14,6 +14,7 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+ import { createDrawing, deserializeDrawing, drawingTypes, applyToolDefaults, type Drawing, type FairValueGap, type FibRetracement, type DrawingToolDefaults, type DrawingToolTemplate, type DrawingTypeKey } from '../src/core/drawings';
+ import { DARK_THEME } from '../src/core/theme';
+ import { DrawingSettingsPopup, type SettingsActions } from '../src/renderers/native/drawings/DrawingSettingsPopup';
++import { createTranslator, type Translator } from '../src/plugin';
+ 
+ beforeAll(() => {
+     Element.prototype.animate ??= (() => ({ cancel() {}, finish() {}, addEventListener() {} })) as unknown as Element['animate'];
+@@ -78,10 +79,14 @@ function chart(initial: Drawing) {
+     return { actions, live: () => live, edits, previews, applied };
+ }
+ 
+-function setup(drawing: Drawing, opts: { barMs?: number } = {}) {
++function setup(drawing: Drawing, opts: { barMs?: number; i18n?: Translator } = {}) {
+     const host = document.createElement('div');
+     document.body.append(host);
+-    const popup = new DrawingSettingsPopup(host, DARK_THEME, { chartBarMs: () => opts.barMs ?? 5 * 60_000, timeZone: () => 'UTC' });
++    const { i18n } = opts;
++    const popup = new DrawingSettingsPopup(host, DARK_THEME, {
++        chartBarMs: () => opts.barMs ?? 5 * 60_000, timeZone: () => 'UTC',
++        i18n: i18n ? () => i18n : undefined,
++    });
+     const c = chart(drawing);
+     popup.open([drawing], null, c.actions);
+     const $ = <T extends Element = HTMLElement>(sel: string): T | null => host.querySelector<T>(sel);
+@@ -115,6 +120,15 @@ function type(field: HTMLTextAreaElement, value: string): void {
+ }
+ 
+ describe('the drawing settings panel', () => {
++    it('uses the workspace messages for a drawing settings title', async () => {
++        const i18n = createTranslator({
++            locale: 'zh-Hans', messages: { 'drawing.elliottimpulse.label': '艾略特脉冲波' },
++        });
++        const s = setup(make('elliottimpulse'), { i18n });
++        await s.openPanel();
++        expect(s.panel()?.textContent).toContain('艾略特脉冲波');
++    });
++
+     it("every tool's toolbar has a settings button that opens the tool's full settings", () => {
+         for (const meta of drawingTypes()) {
+             const s = setup(createDrawing(meta.type, { id: meta.type, paneId: 'price', anchors: ANCHORS })!);
+diff --git a/test/workspace-drawing-tools-prefs.test.ts b/test/workspace-drawing-tools-prefs.test.ts
+index e5ccb0df8929254671f2b5f90c782817a57cac60..3b01b06bf699b9d884f8e169cd94cd5f12c10477 100644
+--- a/test/workspace-drawing-tools-prefs.test.ts
++++ b/test/workspace-drawing-tools-prefs.test.ts
+@@ -38,6 +38,16 @@ const ANCHORS = [
+ ];
+ 
+ describe('drawing tool preferences in a workspace', () => {
++    it('leaves bare symbol and timeframe keys to an external market controller', () => {
++        mountWorkspace({ layout: '1', marketControls: false, persist: false });
++        const root = document.querySelector('.vela-workspace')!;
++        for (const key of ['b', '5']) {
++            const keydown = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
++            root.dispatchEvent(keydown);
++            expect(keydown.defaultPrevented).toBe(false);
++        }
++    });
++
+     it('styling a trend line on one chart makes the next one on another chart look the same', () => {
+         const ws = mountWorkspace({ layout: '2h' });
+         const c1 = ws.cell('c1')!.chart.drawings;
