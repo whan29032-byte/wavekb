@@ -38,6 +38,17 @@ test("restore reports the receiver failure even if the encrypted stream breaks, 
   });
 });
 
+test("restore encapsulates role identities without placing arbitrary names in SQL syntax", () => {
+  assert.equal(typeof backupDiagnostics.restoreRolesSql, "function");
+  const names = JSON.stringify(["dashboard_user", 'reporting"); role']);
+  const sql = backupDiagnostics.restoreRolesSql(names);
+  assert.ok(sql.includes(Buffer.from(names, "utf8").toString("hex")));
+  assert.doesNotMatch(sql, /dashboard_user|reporting/);
+  for (const invalid of ["garbled", "null", "[5]", '[""]', JSON.stringify(["a\u0000b"]), JSON.stringify(["评".repeat(22)])]) {
+    assert.throws(() => backupDiagnostics.restoreRolesSql(invalid), /invalid archive role dependencies/);
+  }
+});
+
 test("the backup can reach only the configured production project with authenticated TLS and a read-only default", () => {
   const result = productionBackupConnection(uri, "/etc/ssl/certs/ca-certificates.crt");
   assert.deepEqual(result, {

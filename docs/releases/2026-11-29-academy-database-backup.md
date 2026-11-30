@@ -9,6 +9,8 @@ The production Supabase dashboard is on Free and reports no scheduled backup. Th
 
 This is a pre-migration recovery copy, not an off-host disaster recovery plan. Storage objects and Edge Function source are not part of a logical PostgreSQL archive; the Academy migration must not delete existing Storage objects.
 
+The one-database archive keeps its object owners and grants. PostgreSQL cluster roles are supplied by the managed project and are not part of the archive. To test the original ACLs against a fresh container, the verifier reads only the archive database's referenced role names and creates missing identities as non-login, non-privileged roles inside that isolated container only. It neither changes production roles nor copies role passwords.
+
 The portable operation uses the [official Supabase 2021 PostgreSQL CA](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) in its private temporary filesystem. This public certificate is pinned in the backup module and mounted read-only into the source client. The system trust store is not changed, and libpq must still validate the full certificate chain and match the source hostname (`sslmode=verify-full`).
 
 ## Operator procedure

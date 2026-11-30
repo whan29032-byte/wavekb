@@ -12,6 +12,15 @@ const BACKUPS = "/var/backups/wavekb-database";
 const KEY_DIR = "/var/lib/wavekb-database-backup";
 const ARCHIVE_KEY = `${KEY_DIR}/backup.agekey`;
 const VERIFY_SQL = "select public.wavekb_schema_version() where to_regclass('public.profiles') is not null and to_regclass('public.mentor_orders') is not null and to_regclass('public.membership_orders') is not null";
+const ROLE_DEPENDENCIES_SQL = `
+  select coalesce(json_agg(rolname order by rolname), '[]'::json)
+  from (
+    select distinct r.rolname
+    from pg_catalog.pg_shdepend d
+    join pg_catalog.pg_roles r on r.oid = d.refobjid
+    where d.dbid = (select oid from pg_catalog.pg_database where datname = current_database())
+      and d.refclassid = 'pg_catalog.pg_authid'::regclass and d.deptype in ('o', 'a', 'i', 'r')
+  ) as referenced_roles`;
 const SHA = /^[a-f0-9]{40}$/;
 const IMAGE = /^(?:docker\.io\/)?supabase\/postgres@sha256:[a-f0-9]{64}$/;
 const AGE_RECIPIENT = /^age1[a-z0-9]+$/;
@@ -136,6 +145,30 @@ function sourceEnvironment(dbUrl, caPath) {
   // Avoid libpq fallback/config or inherited variables changing the verified connection target.
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^PG|^WAVEKB_BACKUP_/.test(key)));
   return { ...env, ...productionBackupConnection(dbUrl, caPath) };
+}
+
+export function restoreRolesSql(json) {
+  const invalid = () => new Error("invalid archive role dependencies");
+  let names;
+  try { names = JSON.parse(json); } catch { throw invalid(); }
+  if (!Array.isArray(names) || names.length > 128 || names.some((name) => typeof name !== "string" || !name ||
+      Buffer.byteLength(name, "utf8") > 63 || /[\x00-\x1f\x7f]/.test(name))) throw invalid();
+  // Keep the untrusted identifiers out of SQL literals/syntax. This statement
+  // is executed only inside a network-isolated throwaway restore instance.
+  const encoded = Buffer.from(JSON.stringify([...new Set(names)]), "utf8").toString("hex");
+  return `do $wavekb_restore_roles$
+  declare role_name text;
+  begin
+    for role_name in
+      select value from pg_catalog.jsonb_array_elements_text(
+        pg_catalog.convert_from(pg_catalog.decode('${encoded}', 'hex'), 'UTF8')::jsonb)
+    loop
+      if not exists (select 1 from pg_catalog.pg_roles where rolname = role_name) then
+        execute pg_catalog.format('create role %I nologin nosuperuser nocreatedb nocreaterole noinherit noreplication nobypassrls', role_name);
+      end if;
+    end loop;
+  end
+  $wavekb_restore_roles$;`;
 }
 
 function dockerEnvironment() {
@@ -478,8 +511,9 @@ async function withIsolatedDatabase(image, sourceMajor, use, synthetic = false) 
   }
 }
 
-async function isolatedRestore(archive, image, sourceMajor, identity = ARCHIVE_KEY, check = VERIFY_SQL, synthetic = false) {
+async function isolatedRestore(archive, image, sourceMajor, roleSetupSql, identity = ARCHIVE_KEY, check = VERIFY_SQL, synthetic = false) {
   return withIsolatedDatabase(image, sourceMajor, async (container, exec) => {
+    dockerCommand(exec("psql", "-Xq", "-U", "supabase_admin", "--set=ON_ERROR_STOP=1", "-d", "postgres", "-c", roleSetupSql), true);
     dockerCommand(exec("createdb", "--username=supabase_admin", "--template=template0", "wavekb_restore_check"));
     console.log("Isolated PostgreSQL is ready to verify the encrypted archive.");
     await transferBackupStream("Isolated archive restore", [ageTool("age"), ["--decrypt", "--identity", identity, archive]], dockerInvocation(["exec", "-i", "-u", "postgres", container,
@@ -497,6 +531,7 @@ export async function runSyntheticRestore({ image, major }) {
   try {
     const identity = join(work, "fixture.agekey");
     const archive = join(work, "fixture.pgdump.age");
+    let roleSetupSql;
     command(ageTool("age-keygen"), ["--output", identity], process.env, true);
     const recipient = command(ageTool("age-keygen"), ["-y", identity]);
     await withIsolatedDatabase(image, major, async (_container, exec) => {
@@ -505,9 +540,13 @@ export async function runSyntheticRestore({ image, major }) {
         CREATE TABLE public.profiles (id int PRIMARY KEY);
         CREATE TABLE public.mentor_orders (id int PRIMARY KEY);
         CREATE TABLE public.membership_orders (id int PRIMARY KEY);
+        CREATE ROLE wavekb_fixture_archive_owner NOLOGIN;
+        CREATE ROLE wavekb_fixture_archive_reader NOLOGIN;
         INSERT INTO public.profiles VALUES (5);
         INSERT INTO public.mentor_orders VALUES (7);
         INSERT INTO public.membership_orders VALUES (11);
+        ALTER TABLE public.mentor_orders OWNER TO wavekb_fixture_archive_owner;
+        GRANT SELECT ON public.membership_orders TO wavekb_fixture_archive_reader;
         GRANT SELECT ON public.membership_orders TO postgres;
         ALTER TABLE public.membership_orders ENABLE ROW LEVEL SECURITY;
         CREATE SCHEMA auth AUTHORIZATION supabase_admin;
@@ -515,17 +554,20 @@ export async function runSyntheticRestore({ image, major }) {
         INSERT INTO auth.wavekb_fixture_users VALUES (13);
         CREATE FUNCTION public.wavekb_schema_version() RETURNS text LANGUAGE sql STABLE AS 'select ''202611270005''::text';
       `;
-      // Role names in fixtures must be supplied by both Supabase images.
       dockerCommand(exec("psql", "-Xq", "-U", "supabase_admin", "--set=ON_ERROR_STOP=1", "-d", "wavekb_fixture_source", "-c", fixture), true);
+      roleSetupSql = restoreRolesSql(dockerCommand(exec("psql", "-XAt", "-U", "supabase_admin", "--set=ON_ERROR_STOP=1", "-d", "wavekb_fixture_source", "-c", ROLE_DEPENDENCIES_SQL)));
       await transferBackupStream("Synthetic encrypted archive creation", dockerInvocation(exec("pg_dump", "-U", "supabase_admin", "--format=custom", "wavekb_fixture_source")),
         [ageTool("age"), ["--recipient", recipient, "--output", archive]]);
     }, true);
-    await isolatedRestore(archive, image, major, identity, `${VERIFY_SQL}
+    await isolatedRestore(archive, image, major, roleSetupSql, identity, `${VERIFY_SQL}
       and (select sum(id) from public.profiles) = 5
       and (select sum(id) from public.mentor_orders) = 7
       and (select sum(id) from public.membership_orders) = 11
       and (select sum(id) from auth.wavekb_fixture_users) = 13
       and (select relrowsecurity from pg_class where oid = 'public.membership_orders'::regclass)
+      and (select pg_get_userbyid(relowner) from pg_class where oid = 'public.mentor_orders'::regclass) = 'wavekb_fixture_archive_owner'
+      and has_table_privilege('wavekb_fixture_archive_reader', 'public.membership_orders', 'select')
+      and not (select rolcanlogin from pg_roles where rolname = 'wavekb_fixture_archive_reader')
       and has_table_privilege('postgres', 'public.membership_orders', 'select')`, true);
     console.log("Synthetic dump, authenticated encryption, and isolated recovery passed.");
   } finally {
@@ -547,6 +589,7 @@ async function backup({ releaseSha, image, dbUrl, caPath }) {
   if (query(VERIFY_SQL) !== BEFORE) throw new Error("unexpected source database schema");
   const version = Number(query("show server_version_num"));
   if (!Number.isInteger(version) || version < 150_000) throw new Error("source PostgreSQL version could not be verified");
+  const roleSetupSql = restoreRolesSql(query(ROLE_DEPENDENCIES_SQL));
   if (portable) {
     const size = Number(query("select pg_database_size(current_database())"));
     if (!Number.isSafeInteger(size) || size <= 0 || size > 115 * 1048576) throw new Error("production database exceeds the safe same-host restore capacity");
@@ -571,7 +614,7 @@ async function backup({ releaseSha, image, dbUrl, caPath }) {
     await transferBackupStream("Encrypted archive creation", client("pg_dump", ["--format=custom", "--no-password", "--lock-wait-timeout=5000"]), [ageTool("age"), ["--recipient", recipient, "--output", pending], publicEnv]);
     privateLocation(pending, "file");
     console.log("Encrypted archive written on the production host; verifying it by isolated restore.");
-    const restoredSchema = await isolatedRestore(pending, image, Math.floor(version / 10_000));
+    const restoredSchema = await isolatedRestore(pending, image, Math.floor(version / 10_000), roleSetupSql);
     const receipt = { releaseSha, createdAt, sourceSchema: BEFORE, restoredSchema, archiveDigest: await digest(pending), keyDigest: await digest(ARCHIVE_KEY), recipient, restoreVerified: true, archive };
     if (!verifiedBackupReceipt(receipt, releaseSha, new Date(), recipient)) throw new Error("backup receipt failed verification");
     renameSync(pending, archive);
