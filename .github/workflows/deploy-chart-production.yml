@@ -46,6 +46,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked chart test dependencies
+        run: npm --prefix build ci --ignore-scripts --no-fund --no-audit
       - name: Test and package the approved catalog with corresponding source
         env:
           CHART_SHA: ${{ inputs.chart_sha }}
