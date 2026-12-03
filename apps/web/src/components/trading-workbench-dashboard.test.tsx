@@ -1,9 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TradingWorkbenchDashboard } from "./trading-workbench-dashboard";
 
-vi.mock("./exchange-account-manager", () => ({ ExchangeAccountManager: () => <div>账户管理内容</div> }));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+const auth = vi.hoisted(() => ({ observe: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: auth.refresh }) }));
+vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: { onAuthStateChange: auth.observe } }) }));
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetAllMocks(); });
 
 const body = {
   timezone: "Asia/Shanghai", range: "30d", status: { kind: "partial", messages: ["部分账户缺少美元估值"] },
@@ -28,6 +30,78 @@ const body = {
 function response(value: unknown = body) { return Promise.resolve(new Response(JSON.stringify({ workbench: value }), { status: 200 })); }
 
 describe("TradingWorkbenchDashboard", () => {
+  it("loads account management on first opening and retains edits only for the same actor", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
+    const fetcher = vi.fn((url: string) => url === "/api/exchange/connections"
+      ? Promise.resolve(new Response(JSON.stringify({ connections: [] })))
+      : response());
+    const connectionLoads = () => fetcher.mock.calls.filter(([url]) => url === "/api/exchange/connections").length;
+    vi.stubGlobal("fetch", fetcher);
+    const { rerender } = render(<TradingWorkbenchDashboard actorId="owner" />);
+    await screen.findByText("BTCUSDT");
+    expect(connectionLoads()).toBe(0);
+
+    const summary = screen.getByText("管理交易账户", { exact: true });
+    fireEvent.click(summary);
+    const draft = await screen.findByLabelText("连接名称") as HTMLInputElement;
+    expect(connectionLoads()).toBe(1);
+    fireEvent.change(draft, { target: { value: "未保存的工作台连接" } });
+    fireEvent.click(summary);
+    expect(summary.closest("details")?.open).toBe(false);
+    fireEvent.click(summary);
+    expect(draft.value).toBe("未保存的工作台连接");
+    expect(connectionLoads()).toBe(1);
+
+    rerender(<TradingWorkbenchDashboard actorId="another-owner" />);
+    const nextSummary = screen.getByText("管理交易账户", { exact: true });
+    expect(nextSummary.closest("details")?.open).toBe(false);
+    expect(screen.queryByDisplayValue("未保存的工作台连接")).toBeNull();
+    expect(connectionLoads()).toBe(1);
+    fireEvent.click(nextSummary);
+    expect((await screen.findByLabelText("连接名称") as HTMLInputElement).value).toBe("Binance USD-M 只读账户");
+    expect(connectionLoads()).toBe(2);
+  });
+
+  it("discards a validated account draft when the browser starts a different session for the same actor", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://fixture.invalid");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "fixture-key");
+    const session = (id: string, version: number) => ({
+      user: { id: "owner" },
+      access_token: `fixture.${btoa(JSON.stringify({ session_id: id, version }))}.fixture`,
+    });
+    const fetcher = vi.fn((url: string) => {
+      if (url === "/api/exchange/connections") return Promise.resolve(new Response(JSON.stringify({ connections: [] })));
+      if (url === "/api/exchange/connections/validate") return Promise.resolve(new Response(JSON.stringify({ validation: { accounts: [{
+        external_account_ref: "test-reference", account_label: "测试连接", account_identifier_mask: "••••1001", account_currency: "USDT",
+      }] } })));
+      return response();
+    });
+    auth.observe.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+    vi.stubGlobal("fetch", fetcher);
+    render(<TradingWorkbenchDashboard actorId="owner" />);
+    await screen.findByText("BTCUSDT");
+    const notify = auth.observe.mock.calls[0]?.[0];
+    expect(notify).toBeTypeOf("function");
+    act(() => notify("INITIAL_SESSION", session("session-one", 1)));
+    const summary = screen.getByText("管理交易账户", { exact: true });
+    fireEvent.click(summary);
+    fireEvent.change(await screen.findByLabelText("API Key"), { target: { value: "fixture-api-key" } });
+    fireEvent.change(screen.getByLabelText("Secret Key"), { target: { value: "fixture-secret" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /确认已关闭交易和提现权限/ }));
+    fireEvent.click(screen.getByRole("button", { name: "验证只读权限" }));
+    await screen.findByRole("button", { name: "连接 1 个账户" });
+
+    act(() => notify("TOKEN_REFRESHED", session("session-one", 2)));
+    expect(screen.getByRole("button", { name: "连接 1 个账户" })).toBeTruthy();
+    act(() => notify("SIGNED_IN", session("session-two", 3)));
+    expect(summary.closest("details")?.open).toBe(false);
+    expect(screen.queryByDisplayValue("fixture-api-key")).toBeNull();
+    fireEvent.click(summary);
+    expect((await screen.findByLabelText("API Key") as HTMLInputElement).value).toBe("");
+    expect(screen.queryByRole("button", { name: "连接 1 个账户" })).toBeNull();
+  });
+
   it("shows exactly six headline metrics, coverage warnings, all filters and no 11-step creation CTA", async () => {
     const fetcher = vi.fn((url: string) => { void url; return response(); }); vi.stubGlobal("fetch", fetcher);
     render(<TradingWorkbenchDashboard actorId="owner" />);

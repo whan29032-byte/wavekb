@@ -37,13 +37,20 @@ for (const scenario of ["default-open", "already-closed"] as const) {
   test(`account management completes with the friends panel ${scenario}`, async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 1280, height: 720 });
+    let connectionReads = 0;
+    page.on("request", (request) => {
+      if (request.method() === "GET" && new URL(request.url()).pathname === "/api/exchange/connections") connectionReads += 1;
+    });
     const response = page.waitForResponse((item) =>
       new URL(item.url()).pathname === "/api/trading/workbench" && item.request().method() === "GET",
     );
     await page.goto(`/iframe.html?id=workbench-account-management-with-floating-friends--${scenario}&viewMode=story`);
     expect((await response).ok()).toBe(true);
     await expect(page.getByRole("group", { name: "月度盈亏" })).toBeVisible({ timeout: 10_000 });
+    expect(connectionReads).toBe(0);
     const manage = page.getByText("管理交易账户", { exact: true });
+    const disclosure = page.getByRole("group", { name: "管理交易账户", exact: true });
+    const accountForm = disclosure.getByRole("region", { name: "交易账户连接" });
     if (scenario === "default-open") {
       // Before using the real close control, prove the panel actually owns the hit target.
       await expect.poll(() => manage.evaluate((node) => {
@@ -54,6 +61,18 @@ for (const scenario of ["default-open", "already-closed"] as const) {
     }
 
     await verifyWorkbenchAccountManagement(page);
+    expect(connectionReads).toBe(1);
+    await expect(disclosure).toHaveAttribute("open", "");
+    const draft = accountForm.getByRole("textbox", { name: "连接名称" });
+    await draft.fill("本次会话的测试连接");
+    await manage.focus();
+    await page.keyboard.press("Enter");
+    await expect(disclosure).not.toHaveAttribute("open", "");
+    await expect(accountForm).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(disclosure).toHaveAttribute("open", "");
+    await expect(draft).toHaveValue("本次会话的测试连接");
+    expect(connectionReads).toBe(1);
     await expect(page.getByRole("button", { name: "打开好友面板" })).toBeVisible();
   });
 }

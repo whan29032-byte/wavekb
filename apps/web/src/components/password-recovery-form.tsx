@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Field, FieldMessage, Input, Label } from "@wavekb/ui";
 import { friendlyAuthError, validatePasswordUpdate } from "@/lib/auth/forms";
+import { publicSupabaseConfig } from "@/lib/env";
 import { createClient, onVerifiedAuthCallback } from "@/lib/supabase/client";
 
 type Mode = "request" | "checking" | "update" | "complete";
@@ -22,13 +23,15 @@ function recoveryTokenHash() {
 }
 
 export function PasswordRecoveryForm() {
-  const [mode, setMode] = useState<Mode>("checking");
+  const { configured } = publicSupabaseConfig();
+  const [mode, setMode] = useState<Mode>(configured ? "checking" : "request");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ password?: string; confirmPassword?: string }>({});
 
   useEffect(() => {
+    if (!configured) return;
     const client = createClient();
     let active = true;
     const marked = recoveryMarker();
@@ -71,10 +74,11 @@ export function PasswordRecoveryForm() {
       if (failureTimer !== undefined) window.clearTimeout(failureTimer);
       stopWatchingCallback();
     };
-  }, []);
+  }, [configured]);
 
   async function requestReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!configured) return;
     setError("");
     setSuccess("");
     setPending(true);
@@ -151,7 +155,8 @@ export function PasswordRecoveryForm() {
       </Field>
       {error ? <FieldMessage id="recovery-error" role="alert">{error}</FieldMessage> : null}
       {success ? <p className="rounded-lg bg-muted px-4 py-3 text-sm leading-6" role="status">{success}</p> : null}
-      <Button type="submit" size="large" disabled={pending}>{pending ? "正在发送" : "发送重置链接"}</Button>
+      {!configured ? <p className="text-sm text-muted-foreground" role="status">密码重置服务暂时不可用，请稍后再试。</p> : null}
+      <Button type="submit" size="large" disabled={!configured || pending}>{pending ? "正在发送" : "发送重置链接"}</Button>
     </form>
   );
 }

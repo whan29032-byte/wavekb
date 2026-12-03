@@ -30,8 +30,8 @@ async function locatedPage(page: Page, number: number) {
 
 test("eleventh edition is the main book and the old comparison URL remains available", async ({ page }) => {
   await page.goto("/knowledge/books");
-  const shelf = page.getByRole("region", { name: "知识库图书", exact: true });
-  const entries = shelf.locator(":scope > a");
+  const shelf = page.getByRole("region", { name: "全部图书", exact: true });
+  const entries = shelf.getByRole("list").getByRole("link");
   await expect(entries).toHaveCount(4);
   await expect(entries.nth(0)).toHaveAttribute("href", path);
   await expect(entries.nth(0)).toContainText("核心主书");

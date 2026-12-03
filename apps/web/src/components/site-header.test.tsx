@@ -16,7 +16,7 @@ afterEach(() => {
 it("keeps direct knowledge and community links in the shared desktop navigation", () => {
   render(<SiteHeader />);
 
-  expect(screen.getAllByRole("img", { name: "学园都市 / ACADEMY CITY" }).length).toBeGreaterThan(0);
+  expect(screen.getByRole("link", { name: "学园都市首页" }).textContent).toBe("学园都市");
   const navigation = screen.getByRole("navigation", { name: "主导航" });
   const links = within(navigation).getAllByRole("link");
   expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([

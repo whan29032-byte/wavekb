@@ -1,78 +1,134 @@
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BookOpenText, ChatsCircle, DiscordLogo, XLogo } from "@phosphor-icons/react/dist/ssr";
-import { BOARDS, COMMUNITY_NAV_BOARD_SLUGS } from "@wavekb/domain";
-import { Card } from "@wavekb/ui";
-import { AcademyPageShell } from "@/components/academy-page-shell";
+import { Suspense } from "react";
+import { ArrowRight, ArrowUpRight, DiscordLogo, XLogo } from "@phosphor-icons/react/dist/ssr";
+import { BOARDS } from "@wavekb/domain";
+import { Button, Card } from "@wavekb/ui";
 import { DirectoryAvatar } from "@/components/directory-avatar";
+import { HomeFeatureScenes } from "@/components/home-feature-scenes";
+import { HomeGlyphBadge } from "@/components/home-glyph";
+import { getCurrentUser } from "@/lib/auth/dal";
+import { authContinuationPath } from "@/lib/auth/return-path";
+import { listRecentPublishedPosts } from "@/lib/community/server-repository";
 import { listPublicDirectory, type DirectoryResource } from "@/lib/directory/server-repository";
+import styles from "./home.module.css";
+
+const HERO_ICONS = ["library", "discussion", "analysis"] as const;
+const CLOUDS = [1, 2, 3, 4] as const;
+const discussionDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
 
 function DirectoryGroup({ platform, resources }: { platform: "x" | "discord"; resources: DirectoryResource[] }) {
+  if (resources.length === 0) return null;
+
   const isX = platform === "x";
   return (
-    <section className="grid self-start content-start gap-4" aria-labelledby={`directory-${platform}`}>
-      <header className="flex items-start gap-3 border-b border-border pb-3">
-        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-[var(--radius-control)] bg-surface-subtle text-primary">{isX ? <XLogo aria-hidden size={18} /> : <DiscordLogo aria-hidden size={20} weight="fill" />}</span>
-        <div>
-          <h3 id={`directory-${platform}`} className="text-lg font-semibold">{isX ? "X 波浪理论研究者" : "Discord 波浪理论社区"}</h3>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">{isX ? "关注公开的波浪分析、研究观点与市场图表。" : "进入波浪理论学习、讨论与复盘社区。"}</p>
-        </div>
+    <section className="grid min-w-0 self-start gap-2" aria-labelledby={`directory-${platform}`}>
+      <header className="flex items-center gap-2 border-b border-border-subtle pb-2">
+        {isX ? <XLogo aria-hidden size={17} className="shrink-0 text-primary" /> : <DiscordLogo aria-hidden size={18} className="shrink-0 text-primary" weight="fill" />}
+        <h3 id={`directory-${platform}`} className="min-w-0 font-semibold [overflow-wrap:anywhere]">{isX ? "X 波浪理论研究者" : "Discord 波浪理论社区"}</h3>
       </header>
-      {resources.length ? (
-        <div className="grid gap-px overflow-hidden rounded-[var(--radius-card)] border border-border bg-border shadow-[var(--shadow-xs)] sm:grid-cols-2">
-          {resources.map((resource) => (
-            <a key={resource.id} href={resource.url} target="_blank" rel="noopener noreferrer" className="group grid min-h-[6.5rem] grid-cols-[auto_1fr_auto] content-center items-center gap-3 bg-surface p-4 transition-colors hover:bg-surface-subtle focus-visible:z-10">
+      <ul role="list" className="divide-y divide-border-subtle">
+        {resources.map((resource) => (
+          <li key={resource.id}>
+            <a href={resource.url} target="_blank" rel="noopener noreferrer" className="group grid min-h-11 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-control p-2 hover:bg-surface-sunken focus-visible:outline-offset-[-3px]">
               <DirectoryAvatar src={resource.avatar_url} fallback={isX ? "X" : "D"} name={resource.name} />
-              <span className="min-w-0">
-                <strong className="block truncate text-sm font-semibold">{resource.name}</strong>
-                <span className="mt-1 line-clamp-2 block text-xs leading-5 text-muted-foreground">{resource.description || (isX ? "X 波浪理论研究者" : "Discord 波浪理论社区")}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <strong className="block font-semibold group-hover:underline">{resource.name}</strong>
+                {resource.description ? <span className="block text-sm leading-relaxed text-muted-foreground">{resource.description}</span> : null}
               </span>
-              <ArrowUpRight aria-hidden size={17} className="text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
+              <ArrowUpRight aria-hidden size={16} className="mt-1 text-muted-foreground" />
             </a>
-          ))}
-        </div>
-      ) : <p className="rounded-[var(--radius-card)] border border-dashed border-border bg-surface px-4 py-5 text-sm text-muted-foreground">这一分区暂时没有已上架推荐。</p>}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
-export default async function HomePage() {
+async function PublicDirectory() {
   const directory = await listPublicDirectory();
+  if (directory.length === 0) return <p className="text-sm text-muted-foreground">暂无站外推荐。</p>;
+
+  const researchers = directory.filter((item) => item.platform === "x");
+  const communities = directory.filter((item) => item.platform === "discord");
+  return (
+    <div className={`grid items-start gap-x-6 gap-y-4 ${researchers.length && communities.length ? "sm:grid-cols-2" : "max-w-xl"}`}>
+      <DirectoryGroup platform="x" resources={researchers} />
+      <DirectoryGroup platform="discord" resources={communities} />
+    </div>
+  );
+}
+
+async function RecentDiscussions() {
+  const user = await getCurrentUser().catch(() => undefined);
+  if (user === undefined) return <p className={styles.discussionNote}>暂时读不到帖子，可以先逛板块。</p>;
+  if (!user) return <p className={styles.discussionNote}>登录后可以看帖子。 <Link className="font-medium text-primary underline underline-offset-4" href={authContinuationPath("/login", "/#home-community")} prefetch={false}>登录</Link></p>;
+
+  const posts = await listRecentPublishedPosts().catch(() => null);
+  if (!posts) return <p className={styles.discussionNote}>暂时读不到帖子，可以先逛板块。</p>;
+  if (!posts.length) return <p className={styles.discussionNote}>还没有帖子。</p>;
 
   return (
-    <AcademyPageShell
-      className="academy-home"
-      eyebrow="Wave theory research"
-      title="大约2000年前，有个人说过一些话，其真理响彻了几个世纪："
-      description={<q className="academy-home__quote">一代过去，一代又来。地却永远长存。日头出来，日头落下，急归所出之地。风往南刮，又向北转，不住地旋转，而且返回转行原道。江河都往海里流，海却不满。江河从何处流，仍归还何处……已有的事，后必再有。已行的事，后必再行。日光之下并无新事。</q>}
-    >
-      <aside className="academy-home__boards" aria-labelledby="academy-home-boards">
-        <h2 id="academy-home-boards" className="academy-home__section-title">社区板块</h2>
-        {COMMUNITY_NAV_BOARD_SLUGS.map((slug, index) => (
-          <Card asChild key={slug} variant="interactive" padding="sm" className="group">
-            <Link href={`/community/${slug}`} className="grid grid-cols-[auto_1fr_auto] items-center gap-4">
-              <span className="grid size-10 place-items-center rounded-[var(--radius-control)] bg-primary-selected text-primary">
-                {index % 2 ? <ChatsCircle aria-hidden size={21} weight="duotone" /> : <BookOpenText aria-hidden size={21} weight="duotone" />}
-              </span>
-              <span className="min-w-0">
-                <strong className="block text-sm font-semibold">{BOARDS[slug].title}</strong>
-                <span className="mt-1 block text-xs leading-5 text-muted-foreground">{BOARDS[slug].description}</span>
-              </span>
-              <ArrowRight aria-hidden size={18} className="text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+    <Card asChild padding="none" className={styles.discussions}>
+      <ul role="list" aria-label="最近发布的帖子">
+        {posts.map(({ id, board, title, created_at }) => (
+          <li key={id}>
+            <Link href={`/community/post/${id}`} prefetch={false}>
+              <strong>{title}</strong>
+              <span>{BOARDS[board].title} <time dateTime={created_at}>{discussionDate.format(new Date(created_at))}</time></span>
+              <ArrowRight aria-hidden size={16} />
             </Link>
-          </Card>
+          </li>
         ))}
-      </aside>
-      <section className="academy-home__directory" aria-labelledby="external-directory-title">
-        <header className="grid max-w-2xl gap-2">
-          <span className="eyebrow">External research</span>
-          <h2 id="external-directory-title" className="text-title font-semibold tracking-[-0.03em]">外部研究与交流社区</h2>
-          <p className="text-sm leading-6 text-muted-foreground">收录公开的波浪理论研究账号与交流社群，内容仅供参考，不代表本站观点。</p>
-        </header>
-        <div className="grid items-start gap-8 lg:grid-cols-2">
-          <DirectoryGroup platform="x" resources={directory.filter((item) => item.platform === "x")} />
-          <DirectoryGroup platform="discord" resources={directory.filter((item) => item.platform === "discord")} />
+      </ul>
+    </Card>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <main className={`nyatwa-landing ${styles.home}`}>
+      <section className={styles.hero} aria-labelledby="home-title" data-nyatwa-hero>
+        <div className={styles.icons} aria-hidden="true">
+          {HERO_ICONS.map((kind) => <HomeGlyphBadge key={kind} kind={kind} />)}
+        </div>
+        <div className={styles.cloudField} aria-hidden="true">
+          <div className={styles.cloudTrack}>
+            {[0, 1].map((tile) => (
+              <div key={tile} className={styles.cloudTile}>
+                {CLOUDS.map((cloud) => (
+                  <picture key={cloud}>
+                    <source media="(max-width: 759px)" srcSet={`/images/nyatwa/cloud-${cloud}-mobile.webp`} />
+                    <Image src={`/images/nyatwa/cloud-${cloud}.webp`} alt="" width={800} height={400} unoptimized loading="eager" />
+                  </picture>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className={styles.heroContent}>
+          <h1 id="home-title" className={styles.title}>艾略特波浪理论社区</h1>
+          <p className={styles.lede}>同一张走势图，你从哪儿开始数？来看看别人怎么标，也可以贴一张自己的图，聊聊哪里拿不准。</p>
+          <nav className={styles.heroExplore} aria-label="首页入口">
+            <Button asChild className={styles.heroAction}>
+              <a href="#home-community" data-analytics-event="community_open"><span>逛社区</span></a>
+            </Button>
+            <Button asChild variant="secondary" className={`${styles.heroAction} ${styles.heroSecondary}`}>
+              <Link href="/community/idea_sharing/new" prefetch={false}><span>发帖</span></Link>
+            </Button>
+          </nav>
         </div>
       </section>
-    </AcademyPageShell>
+
+      <HomeFeatureScenes
+        recentDiscussions={<Suspense fallback={null}><RecentDiscussions /></Suspense>}
+        directory={<Suspense fallback={<p className="text-sm text-muted-foreground">正在加载外部资源…</p>}><PublicDirectory /></Suspense>}
+      />
+
+      <details className={styles.epigraph}>
+        <summary>关于市场的循环</summary>
+        <blockquote><q>一代过去，一代又来。地却永远长存。日头出来，日头落下，急归所出之地。风往南刮，又向北转，不住地旋转，而且返回转行原道。江河都往海里流，海却不满。江河从何处流，仍归还何处……已有的事，后必再有。已行的事，后必再行。日光之下并无新事。</q></blockquote>
+      </details>
+    </main>
   );
 }

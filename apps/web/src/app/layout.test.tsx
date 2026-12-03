@@ -19,8 +19,8 @@ function renderLayout(children: ReactNode) {
   return new DOMParser().parseFromString(html, "text/html");
 }
 
-it("renders a dark fallback even before the appearance script runs", () => {
-  expect(renderLayout(<h1>学园都市</h1>).documentElement.dataset.wavekbMode).toBe("dark");
+it("renders a light fallback even before the appearance script runs", () => {
+  expect(renderLayout(<h1>学园都市</h1>).documentElement.dataset.wavekbMode).toBe("light");
 });
 
 it("keeps public navigation usable with no configured social backend", () => {

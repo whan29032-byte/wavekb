@@ -4,9 +4,10 @@ import type { TradeChartProjection, TradeChartTimeframe } from "@wavekb/domain/t
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle, Sparkle, WarningCircle } from "@phosphor-icons/react";
+import { ArrowLeft, CheckCircle, WarningCircle } from "@phosphor-icons/react";
 import { Button, Field, Input, Label, Textarea } from "@wavekb/ui";
 import { tradeXMarketForProjection } from "@/lib/trading/tradex-fill-markers";
+import { SiteGlyph } from "./home-glyph";
 import { TradexTradeReview } from "./trading/tradex-trade-review";
 import { createFillAnnotationDraftScope, hasDraftForStrategyShare } from "./trading/fill-annotation-editor";
 import {
@@ -218,7 +219,7 @@ export function TradingTradeReview({ tradeId, chartEnabled = false, shareEnabled
     <main className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:px-6">
       <Link href="/workbench" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"><ArrowLeft />返回交易工作台</Link>
       <header className="grid gap-3 border-b pb-6">
-        <div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">{providerLabels[trade.provider]}</span><span className="text-xs text-muted-foreground">{trade.account_label} · {trade.account_currency}</span></div>
+        <div className="flex flex-wrap items-center gap-2"><SiteGlyph kind="replay" size={22} className="shrink-0 text-primary" /><span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">{providerLabels[trade.provider]}</span><span className="text-xs text-muted-foreground">{trade.account_label} · {trade.account_currency}</span></div>
         <h1 className="text-3xl font-semibold tracking-[-0.04em] md:text-5xl">{trade.symbol}</h1>
         <p className="text-sm text-muted-foreground">{trade.direction === "long" ? "多头" : "空头"} · {new Date(trade.opened_at).toLocaleString("zh-CN")} 至 {trade.closed_at ? new Date(trade.closed_at).toLocaleString("zh-CN") : "持仓中"}</p>
       </header>
@@ -269,7 +270,7 @@ export function TradingTradeReview({ tradeId, chartEnabled = false, shareEnabled
         <div><span className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">知识库辅助</span><h2 id="ai-review-title" className="mt-2 text-xl font-semibold">AI 复盘建议</h2><p className="mt-1 text-sm text-muted-foreground">只读取本笔交易事实和你的复盘，不会修改上面的内容，也不会给出买卖指令或收益承诺。</p></div>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <Field><Label htmlFor="knowledge-book">知识库范围</Label><select id="knowledge-book" aria-label="知识库范围" className={selectClass} value={knowledgeBook} onChange={(event) => setKnowledgeBook(event.target.value)}>{books.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-          <button type="button" onClick={() => void generateAiReview()} disabled={Boolean(aiStatus && !aiOutput)} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60"><Sparkle size={18} />生成 AI 复盘建议</button>
+          <button type="button" onClick={() => void generateAiReview()} disabled={Boolean(aiStatus && !aiOutput)} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60"><SiteGlyph kind="assistant" size={18} className="shrink-0" />生成 AI 复盘建议</button>
         </div>
         {aiStatus ? <p role="status" className="text-sm text-muted-foreground">{aiStatus}</p> : null}
         {aiError ? <p role="alert" className="text-sm text-danger">{aiError}</p> : null}

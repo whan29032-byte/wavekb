@@ -2,17 +2,22 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { ReadingPriorityLink as Link } from "@/components/reading-priority-link";
-import { ArrowLeft, ArrowRight, ArrowSquareOut, CaretDown, FilePdf } from "@phosphor-icons/react/dist/ssr";
+import { ArrowLeft, ArrowRight, ArrowSquareOut, CaretDown } from "@phosphor-icons/react/dist/ssr";
 import { notFound } from "next/navigation";
 import { knowledgeData } from "@wavekb/knowledge";
+import { Button } from "@wavekb/ui";
 import { BookSearch } from "@/components/book-search";
 import { BookPageNavigation } from "@/components/book-page-navigation";
 import { BookReadingLink } from "@/components/book-reading-link";
+import { SiteGlyph } from "@/components/home-glyph";
 import { KnowledgeBookText } from "@/components/knowledge-book-text";
 import { KnowledgeOriginalPage } from "@/components/knowledge-original-page";
 import { getKnowledgeBook, getKnowledgeBookCatalog } from "@/lib/knowledge/book-catalog";
 import { buildBookReadingModel } from "@/lib/knowledge/book-reading";
 import { publicMetadata } from "@/lib/seo";
+import { BookPreview } from "../book-preview";
+import { getShelfBook } from "../book-preview-data";
+import styles from "../books.module.css";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -38,20 +43,45 @@ export default async function KnowledgeBookDetailPage({ params, searchParams }: 
   const initialQuery = (Array.isArray(rawQuery) ? rawQuery[0] : rawQuery || "").slice(0, 80);
   const requestedSection = Array.isArray(rawSection) ? rawSection[0] : rawSection;
   const activeCoreSection = requestedSection === "themes" || requestedSection === "questions" || requestedSection === "chapters" ? requestedSection : null;
-  const model = buildBookReadingModel(id, knowledgeData());
+  const data = knowledgeData();
+  const model = buildBookReadingModel(id, data);
   if (!model) notFound();
   const { book, content } = model;
   const originalSource = book.kind === "extension" && book.source.source_kind === "original_pdf" ? book.source : null;
   const illustrationCount = content.pages.reduce((count, page) => count + (page.illustrations?.length || 0), 0);
 
   return <main className="mx-auto grid min-w-0 max-w-6xl grid-cols-[minmax(0,1fr)] gap-10 px-4 py-10 md:px-6 md:py-14">
-    <Link href="/knowledge" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"><ArrowLeft aria-hidden size={17} />返回知识库</Link>
-    <header className="grid gap-6 border-b pb-8 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-end">
-      <div className="relative aspect-[.71] w-36 overflow-hidden rounded-lg border bg-muted sm:w-auto"><Image src={assetUrl(book.coverPath)} alt={`${book.title}封面`} fill sizes="10rem" className="object-contain" /></div>
-      <div className="grid gap-4"><span className={`text-sm font-semibold ${book.role === "core" ? "text-primary" : "text-muted-foreground"}`}>{book.label} · {book.edition}</span><h1 className="max-w-[20ch] text-3xl font-semibold leading-tight tracking-[-0.035em] md:text-5xl">{book.title}</h1><p className="max-w-[64ch] text-base leading-7 text-muted-foreground">{book.description}</p><div className="flex flex-wrap gap-3"><BookReadingLink href={model.hero.primaryHref} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{model.hero.primaryLabel}<ArrowRight aria-hidden size={16} /></BookReadingLink>{model.sourceArtifact ? <a href={model.sourceArtifact.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-md border bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-muted"><FilePdf aria-hidden size={18} />查看 {model.sourceArtifact.label}<ArrowSquareOut aria-hidden size={15} /></a> : null}</div></div>
+    <nav aria-label="图书路径" className={styles.breadcrumbs}>
+      <Link href="/knowledge" prefetch={false} className={styles.breadcrumbLink}><ArrowLeft aria-hidden size={17} />返回知识库</Link>
+      <Link href="/knowledge/books" prefetch={false} className={styles.breadcrumbLink}>图书目录</Link>
+    </nav>
+    <header className={styles.detailHeader} data-book-role={book.role} data-book-camera>
+      <div className={styles.detailCopy}>
+        <h1 className={styles.title}>{book.title}</h1>
+        <p className={styles.bookRole}><strong>{book.label}</strong><span>{book.edition}</span></p>
+        <p className={styles.summary}>{book.description}</p>
+        <div className={styles.detailActions}>
+          <Button asChild className={styles.detailAction}>
+            <BookReadingLink href={model.hero.primaryHref}>{model.hero.primaryLabel}<ArrowRight aria-hidden size={16} /></BookReadingLink>
+          </Button>
+          <BookPreview book={getShelfBook(book, data)} variant="outline" />
+          {model.sourceArtifact ? (
+            <Button asChild variant="outline" className={styles.detailAction}>
+              <a href={model.sourceArtifact.href} target="_blank" rel="noopener noreferrer">
+                <SiteGlyph kind="source" size={18} />查看 {model.sourceArtifact.label}<ArrowSquareOut aria-hidden size={15} />
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <div className={styles.plate}>
+        <div className={styles.cover} data-book-origin>
+          <Image src={assetUrl(book.coverPath)} alt={`${book.title}封面`} fill sizes="(max-width: 639px) 10rem, 15rem" />
+        </div>
+      </div>
     </header>
 
-    {book.kind === "core" ? <p className="text-sm tabular-nums text-muted-foreground"><strong className="text-foreground">{book.verifiedUnitCount} 个已核验 Units</strong>；保留第10版与第11版来源条目，实际版次与页码逐条标注。这是补充与版本对照集合，不是第11版全文。</p> : <p className="text-sm text-muted-foreground">{originalSource ? `第${originalSource.edition}版原书共${content.pages.length}个 PDF 页面；文字来自原书文本层，未逐页人工复核。含图表的原页按需展开，本阅读视图不是117个已核验 Units。` : "这是扩展资料的可检索阅读视图，不是已核验 Units 或原书章节。"}</p>}
+    {book.kind === "core" ? <p className={styles.provenance}><strong>{book.verifiedUnitCount} 个已核验 Units</strong>；保留第10版与第11版来源条目，实际版次与页码逐条标注。这是补充与版本对照集合，不是第11版全文。</p> : <p className={styles.provenance}>{originalSource ? `第${originalSource.edition}版原书共${content.pages.length}个 PDF 页面；文字来自原书文本层，未逐页人工复核。含图表的原页按需展开，本阅读视图不是117个已核验 Units。` : "这是扩展资料的可检索阅读视图，不是已核验 Units 或原书章节。"}</p>}
     <BookSearch bookId={book.id} items={model.searchDocuments} initialQuery={initialQuery} />
 
     {book.kind === "core" ? <nav className="grid gap-4" aria-labelledby="core-book-content-title">

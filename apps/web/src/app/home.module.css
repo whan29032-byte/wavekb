@@ -1,0 +1,224 @@
+.home {
+  --nyatwa-scale: .661376vw;
+  background: var(--background);
+}
+
+.hero {
+  --hero-ink: var(--showcase-ink);
+  --hero-action: var(--showcase-action);
+  --hero-backdrop: var(--showcase-surface);
+  --cloud-duration: 40s;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-block-size: 100dvh;
+  overflow: clip;
+  background: var(--hero-cloud-background);
+  padding-block: clamp(8rem, 20vh, 14rem) clamp(5rem, 16vh, 10rem);
+  color: var(--hero-ink);
+  text-align: center;
+}
+
+.icons,
+.cloudField,
+.cloudTrack,
+.cloudTile {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.icons {
+  z-index: -2;
+}
+
+.cloudField {
+  z-index: -1;
+  mask-image: radial-gradient(ellipse 56% 50% at 50% 42%, rgb(0 0 0 / 18%) 73%, black);
+}
+
+.cloudTrack {
+  animation: drift-clouds var(--cloud-duration) linear infinite;
+}
+
+.cloudTile + .cloudTile {
+  translate: 120vw 0;
+}
+
+.icons > svg,
+.cloudTile picture {
+  position: absolute;
+  inset-block-start: calc(var(--art-y) * var(--nyatwa-scale));
+  inset-inline-start: calc(var(--art-start) * var(--nyatwa-scale));
+  inset-inline-end: calc(var(--art-end) * var(--nyatwa-scale));
+  inline-size: calc(var(--art-width) * var(--nyatwa-scale));
+  block-size: auto;
+}
+
+.cloudTile picture img {
+  width: 100%;
+  height: auto;
+}
+
+.icons > svg:nth-child(1) { --art-width: 13.1288; --art-y: 23.9; --art-start: 14.2; }
+.icons > svg:nth-child(2) { --art-width: 18.8281; --art-y: 20.1; --art-end: 12.27; }
+.icons > svg:nth-child(3) { --art-width: 17.5559; --art-y: 61; --art-start: 33.7; }
+.cloudTile picture:nth-child(1) { --art-width: 27.0298; --art-y: 31.3; --art-start: -8.8; }
+.cloudTile picture:nth-child(2) { --art-width: 38.6792; --art-y: 44.4; --art-end: 6.02; }
+.cloudTile picture:nth-child(3) { --art-width: 92.5; --art-y: 61.5; --art-end: 18.1; }
+.cloudTile picture:nth-child(4) { --art-width: 75; --art-y: 77.6; --art-end: -18.6; }
+
+@keyframes drift-clouds {
+  to { transform: translateX(-120vw); }
+}
+
+.heroContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding-inline: 1rem;
+}
+
+.title {
+  max-inline-size: min(100%, 72rem);
+  font-family: var(--font-editorial);
+  font-size: clamp(2rem, calc(1.1rem + 5.5vw), 6.75rem);
+  font-weight: var(--weight-editorial);
+  line-height: var(--leading-editorial);
+  font-synthesis: none;
+  overflow-wrap: anywhere;
+}
+
+.lede {
+  position: relative;
+  isolation: isolate;
+  max-inline-size: min(100%, 24ic);
+  margin-block-start: clamp(1.75rem, 3vw, 2.75rem);
+  color: var(--hero-ink);
+  font-size: clamp(1rem, calc(.92rem + .3vw), 1.1875rem);
+  line-height: 1.6;
+  line-break: strict;
+  text-wrap: balance;
+}
+
+.lede::before {
+  position: absolute;
+  z-index: -1;
+  inset: -2rem -7rem;
+  background: radial-gradient(ellipse closest-side, rgb(56 39 125 / 28%) 72%, transparent);
+  content: "";
+}
+
+.heroAction {
+  --primary: var(--hero-action);
+  --primary-hover: var(--hero-action);
+  --primary-foreground: var(--hero-ink);
+  --ring: var(--hero-ink);
+  --background: var(--hero-backdrop);
+  min-block-size: max(44px, var(--control-height));
+  border-radius: var(--radius-pill);
+  padding: .625em 1.25em;
+  box-shadow: none;
+  font-size: .9375rem;
+}
+
+.heroAction:hover span { text-decoration: underline; text-underline-offset: .2em; }
+
+.heroSecondary {
+  --foreground: var(--hero-action);
+  --surface: var(--hero-ink);
+  --surface-subtle: #f4f0ff;
+  --border-strong: var(--hero-ink);
+}
+
+.heroExplore {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .625rem;
+  margin-block-start: clamp(1.25rem, 2.7vw, 2rem);
+}
+
+.discussions {
+  display: grid;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-align: start;
+}
+
+.discussionNote { color: var(--muted-foreground); font-size: .875rem; }
+.discussions li + li { border-block-start: 1px solid var(--border-subtle); }
+
+.discussions a {
+  display: grid;
+  min-block-size: 44px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .25rem .75rem;
+  padding: .75rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.discussions a span { grid-column: 1; color: var(--muted-foreground); font-size: .875rem; }
+.discussions a time { margin-inline-start: .5em; font-variant-numeric: tabular-nums; }
+.discussions a svg { grid-column: 2; grid-row: 1 / 3; }
+.discussions a:hover { background: var(--surface-subtle); }
+.discussions a:hover strong { text-decoration: underline; }
+.discussions a:focus-visible { outline-offset: -4px; }
+
+.epigraph {
+  max-inline-size: 80rem;
+  margin-inline: auto;
+  padding: 2rem var(--site-gutter);
+}
+
+.epigraph summary {
+  display: list-item;
+  inline-size: fit-content;
+  min-block-size: var(--control-height);
+  align-content: center;
+  cursor: pointer;
+  color: var(--muted-foreground);
+}
+
+.epigraph blockquote {
+  max-inline-size: 40rem;
+  margin-block-start: .75rem;
+  color: var(--muted-foreground);
+  line-height: 1.8;
+}
+
+@media (min-width: 1920px) {
+  .home { --nyatwa-scale: .363636vw; }
+}
+
+@media (max-width: 759px) {
+  .home { --nyatwa-scale: 2.5641vw; }
+
+  .hero {
+    --cloud-duration: 35s;
+    min-block-size: 100svh;
+    padding-block: clamp(6rem, 16svh, 11rem) clamp(4rem, 13svh, 9rem);
+  }
+
+  .title {
+    font-size: clamp(2.25rem, calc(1.35rem + 6.5vw), 4.75rem);
+  }
+
+  .icons > svg:nth-child(1) { --art-width: 8.5; --art-y: 15.66; --art-start: 2.9; }
+  .icons > svg:nth-child(2) { --art-width: 9.1281; --art-y: 36.92; --art-end: -1.43; }
+  .icons > svg:nth-child(3) { --art-width: 11.6; --art-y: 47.96; --art-start: -3.9; }
+  .cloudTile picture:nth-child(1) { --art-width: 15.7; --art-y: 12.76; --art-start: -2.6; }
+  .cloudTile picture:nth-child(2) { --art-width: 28.4792; --art-y: -4.6; --art-end: -8.68; }
+  .cloudTile picture:nth-child(3) { --art-width: 46.2951; --art-y: 54.96; --art-start: 2.9; --art-end: initial; }
+  .cloudTile picture:nth-child(4) { --art-width: 31.3; --art-y: 19.56; --art-end: -11.5; opacity: .5; }
+}
+
+:global(html[data-wavekb-reduce-motion="true"]) .cloudTrack {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloudTrack { animation: none; }
+}

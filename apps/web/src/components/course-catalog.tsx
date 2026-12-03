@@ -35,8 +35,8 @@ function CoursePanel({ course }: { course: CatalogCourse }) {
     <article className="academy-course-panel">
       <div className="academy-course-panel__cover">
         <CourseCover key={course.coverSrc} src={course.coverSrc} title={course.title} />
-        <div className="academy-course-panel__cover-copy text-academy-text [color-scheme:only_dark]">
-          <h2 className="w-fit rounded-control bg-academy-canvas/70 px-2 py-1">{course.title}</h2>
+        <div className="academy-course-panel__cover-copy">
+          <h2>{course.title}</h2>
         </div>
       </div>
       <div className="academy-course-panel__content">
@@ -71,7 +71,7 @@ function CoursePanel({ course }: { course: CatalogCourse }) {
           )}
           <footer className="academy-course-panel__purchase">
             <strong>{price}</strong>
-            <Button asChild size="large" className="rounded-full">
+            <Button asChild size="large">
               <Link href={`/mentors/${encodeURIComponent(instructor.mentor_id)}?offer=${encodeURIComponent(instructor.offer_id)}${courseQuery}`}>立即查看并购买</Link>
             </Button>
           </footer>

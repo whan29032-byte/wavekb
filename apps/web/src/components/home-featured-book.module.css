@@ -1,0 +1,97 @@
+.stage {
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+  inline-size: min(100%, 22rem);
+  grid-template-columns: minmax(0, 1fr);
+  align-self: center;
+  justify-items: center;
+  gap: .5rem;
+  border-radius: var(--radius-panel);
+  color: var(--showcase-action);
+  text-decoration: none;
+}
+
+.stage:focus-visible {
+  outline-offset: 4px;
+}
+
+.plate {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-inline-size: 0;
+  inline-size: 100%;
+  place-items: center;
+  perspective: 56rem;
+  padding: 1rem 0 .875rem;
+}
+
+.plate::before {
+  position: absolute;
+  z-index: -1;
+  inset: auto 8% 0;
+  block-size: 2.5rem;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--showcase-surface) 38%, transparent), transparent 68%);
+  content: "";
+}
+
+.book {
+  --page-depth: .5rem;
+  position: relative;
+  inline-size: min(100%, 44vw, clamp(150px, 17vw, 208px));
+  aspect-ratio: .707;
+  border-radius: 2px;
+  background: var(--surface-sunken);
+  box-shadow: var(--shadow-floating);
+  transform: rotateY(-20deg) rotateZ(-4deg);
+  transform-style: preserve-3d;
+}
+
+.book::after {
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: 100%;
+  inline-size: var(--page-depth);
+  border-block: 2px solid var(--showcase-action);
+  background: repeating-linear-gradient(90deg, var(--border) 0 1px, var(--surface) 1px 2px);
+  transform: rotateY(90deg);
+  transform-origin: left center;
+  content: "";
+}
+
+.book img { border-radius: inherit; object-fit: contain; }
+
+.caption {
+  display: inline-flex;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .125rem .625rem;
+  border: 1px solid var(--showcase-border);
+  border-radius: var(--radius-pill);
+  background: var(--showcase-panel);
+  padding: .375rem .75rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.source {
+  color: color-mix(in srgb, var(--showcase-action) 80%, var(--showcase-surface));
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.stage:is(:hover, :focus-visible) .action { text-decoration: underline; text-underline-offset: .2em; }

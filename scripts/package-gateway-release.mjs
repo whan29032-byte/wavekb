@@ -26,7 +26,7 @@ try {
   // the workspace package's self-contained runtime entry points at build time.
   const domainDir = path.join(stage, "node_modules/@wavekb/domain");
   fs.mkdirSync(domainDir, { recursive: true });
-  const domainEntries = ["community", "trading-review"];
+  const domainEntries = ["analytics", "community", "trading-review"];
   const exports = { ".": "./index.js" };
   for (const entry of domainEntries) {
     const source = fs.readFileSync(path.join(root, "packages/domain/src", `${entry}.ts`), "utf8");

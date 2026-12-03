@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button, Field, FieldMessage, Input, Label } from "@wavekb/ui";
+import { trackAnalytics } from "@/lib/analytics/client";
 import { safeReturnPath } from "@/lib/auth/forms";
 import { replaceAuthLocation } from "@/lib/auth/return-path";
 
@@ -31,6 +32,7 @@ export function LoginForm() {
     const destination = payload.needsUidActivation
       ? `/activate-uid?next=${encodeURIComponent(next)}`
       : next;
+    trackAnalytics("login_completed", "account", true);
     replaceAuthLocation(destination);
   }
 

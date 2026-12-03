@@ -1,18 +1,18 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { APPEARANCE_BOOTSTRAP } from "./appearance-bootstrap";
-import { applyAppearance, normalizeAppearance } from "./appearance";
+import { applyAppearance, DEFAULT_APPEARANCE, normalizeAppearance } from "./appearance";
 import { installBrowserStorage } from "@/test/browser-storage";
 afterEach(() => { vi.unstubAllGlobals(); document.documentElement.removeAttribute("style"); });
-it.each([null, "{", '{"theme":"constructor","mode":"invalid"}'])("paints dark before hydration for missing or invalid saved appearance (%j)", (raw) => {
+it.each([null, "{", '{"theme":"constructor","mode":"invalid"}'])("paints light before hydration for missing or invalid saved appearance (%j)", (raw) => {
   installBrowserStorage();
   if (raw !== null) localStorage.setItem("wavekb:appearance:v1", raw);
   Function(APPEARANCE_BOOTSTRAP)();
-  expect(document.documentElement.dataset).toMatchObject({ wavekbMode: "dark", wavekbTheme: "wave" });
+  expect(document.documentElement.dataset).toMatchObject({ wavekbMode: "light", wavekbTheme: DEFAULT_APPEARANCE.theme });
 });
-it("paints dark before hydration when storage access throws", () => {
+it("paints light before hydration when storage access throws", () => {
   vi.stubGlobal("localStorage", { getItem() { throw new Error("Blocked"); } });
   Function(APPEARANCE_BOOTSTRAP)();
-  expect(document.documentElement.dataset.wavekbMode).toBe("dark");
+  expect(document.documentElement.dataset.wavekbMode).toBe("light");
 });
 it.each(["light", "dark", "system"] as const)("preserves %s before hydration", (mode) => {
   installBrowserStorage();

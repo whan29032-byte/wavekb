@@ -1,3 +1,26 @@
+import { PageHeader } from "@wavekb/ui";
+import { SiteGlyph } from "@/components/home-glyph";
+
 export default function WorkbenchLoading() {
-  return <main className="mx-auto grid max-w-6xl gap-5 px-4 py-12 md:px-6"><div className="h-10 w-56 rounded-lg bg-muted" /><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{Array.from({ length: 4 }, (_, index) => <div key={index} className="h-11 rounded-lg bg-muted" />)}</div><div className="grid gap-3">{Array.from({ length: 3 }, (_, index) => <div key={index} className="h-32 rounded-xl border bg-surface" />)}</div></main>;
+  return (
+    <main className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:px-8">
+      <PageHeader
+        title="交易工作台"
+        icon={<SiteGlyph kind="analysis" className="text-primary" />}
+        description={<span role="status">正在读取工作台，请稍候…</span>}
+      />
+      <div aria-hidden="true" className="grid min-w-0 gap-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[0, 1, 2].map((filter) => (
+            <div key={filter} className="h-11 rounded-control border border-border bg-surface-subtle" />
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((metric) => (
+            <div key={metric} className="h-24 rounded-card border border-border bg-surface" />
+          ))}
+        </div>
+      </div>
+    </main>
+  );
 }

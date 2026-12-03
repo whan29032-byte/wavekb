@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ShieldCheck, TrendUp } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import { ExchangeConnectionPanel } from "@/components/exchange-connection";
+import { SiteGlyph } from "@/components/home-glyph";
 import { IdentityName, Nameplate } from "@/components/nameplate";
 import { getOptionalActiveMember } from "@/lib/auth/dal";
 import { listTradingLeaderboard } from "@/lib/trading/server-repository";
@@ -54,7 +55,7 @@ export default async function TradingLeaderboardPage() {
     <main className="mx-auto grid max-w-6xl gap-9 px-4 py-10 md:px-6 md:py-14">
       <header className="grid gap-4 border-b pb-8">
         <span className="flex items-center gap-2 text-sm font-semibold text-primary">
-          <TrendUp aria-hidden size={19} weight="duotone" />真实账户实时观察排行
+          <SiteGlyph kind="leaderboard" size={19} className="shrink-0" />真实账户实时观察排行
         </span>
         <h1 className="max-w-[18ch] text-3xl font-semibold leading-tight tracking-[-0.04em] md:text-5xl">交易收益排行榜</h1>
         <p className="max-w-[70ch] text-sm leading-7 text-muted-foreground">按账户绑定以来的最新时间加权收益率排序。公开当前账户权益和累计盈利；不公开仓位、订单、交易明细、资金流水或 API 信息。排行榜是实时观察，不构成业绩承诺或跟单建议。</p>
@@ -88,7 +89,7 @@ export default async function TradingLeaderboardPage() {
       </section>
 
       <section className="grid gap-4 border-t pt-7" aria-labelledby="method-title">
-        <h2 id="method-title" className="flex items-center gap-2 text-lg font-semibold"><ShieldCheck aria-hidden size={20} className="text-primary" />计算与风控边界</h2>
+        <h2 id="method-title" className="flex items-center gap-2 text-lg font-semibold"><SiteGlyph kind="security" size={20} className="shrink-0 text-primary" />计算与风控边界</h2>
         <div className="grid gap-x-8 gap-y-4 text-sm leading-6 text-muted-foreground sm:grid-cols-2">
           <p>从绑定时的基准快照开始，每个同步区间使用（期末权益 − 净转入转出 − 期初权益）÷ 期初权益，再连乘得到绑定至今收益率。</p>
           <p>累计盈利 = 当前权益 − 绑定时权益 − 绑定后的净转入转出。它是绝对金额，与时间加权收益率不是简单相乘关系。</p>

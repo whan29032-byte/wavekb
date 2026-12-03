@@ -13,7 +13,7 @@ export function safeReturnPath(value: string | null | undefined, fallback = "/co
   try {
     const base = new URL("https://wavekb.invalid");
     const destination = new URL(value, base);
-    return destination.origin === base.origin && destination.pathname.startsWith("/")
+    return destination.origin === base.origin && !destination.pathname.startsWith("//")
       ? `${destination.pathname}${destination.search}${destination.hash}`
       : fallback;
   } catch {

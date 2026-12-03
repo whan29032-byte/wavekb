@@ -1,0 +1,308 @@
+.tools {
+  --scene-paper: #feeacd;
+  --scene-accent: #b85d00;
+}
+
+.learning {
+  --scene-paper: #f6dbd4;
+  --scene-accent: #6149e7;
+}
+
+.external {
+  --scene-paper: #f6f5fa;
+  --scene-accent: #6951e5;
+}
+
+.frame {
+  gap: clamp(1.25rem, 3svh, 2.25rem);
+}
+
+.copy {
+  min-block-size: min(29svh, 17rem);
+  align-content: start;
+}
+
+.copy a {
+  --primary-button: var(--showcase-action);
+  --primary-button-hover: var(--showcase-action-hover);
+}
+
+.art {
+  inline-size: min(100%, 70rem);
+  min-block-size: clamp(18rem, 40svh, 28rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.52fr) minmax(0, 1fr);
+  place-items: center;
+  gap: clamp(.75rem, 2vw, 2rem);
+  margin-inline: auto;
+}
+
+.left {
+  grid-area: 1 / 1;
+  translate: 0 -26%;
+}
+
+.right {
+  grid-area: 1 / 3;
+  translate: 0 36%;
+}
+
+.bubble,
+.workbookLink {
+  display: grid;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: start;
+  gap: .625rem;
+  overflow-wrap: anywhere;
+}
+
+.bubble {
+  z-index: 1;
+  inline-size: min(100%, 17rem);
+  border-radius: .875rem;
+  padding: .75rem 1rem;
+  background: light-dark(rgb(255 255 255 / 86%), var(--surface));
+  color: var(--scene-ink);
+}
+
+.bubble svg,
+.workbookLink svg {
+  margin-block-start: .125rem;
+}
+
+.bubble svg {
+  color: light-dark(var(--scene-accent), var(--primary));
+}
+
+.bubble > span,
+.workbookLink > span {
+  display: grid;
+  min-inline-size: 0;
+  gap: .2rem;
+}
+
+.bubble > span > span,
+.workbookLink > span > span {
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
+.bubble > span > span {
+  color: var(--scene-muted);
+}
+
+.bubble:hover strong,
+.workbookLink:hover strong {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.bubble:focus-visible,
+.directory a:focus-visible {
+  outline-color: light-dark(var(--scene-accent), var(--showcase-ring));
+}
+
+.toolEmblem {
+  display: grid;
+  inline-size: min(100%, 15.75rem);
+  aspect-ratio: 1;
+  grid-area: 1 / 2;
+  place-items: center;
+  clip-path: polygon(50% 0, 88% 20%, 96% 33%, 96% 67%, 88% 80%, 50% 100%, 12% 80%, 4% 67%, 4% 33%, 12% 20%);
+  background: light-dark(#ffd898, color-mix(in srgb, var(--scene-accent) 36%, var(--background)));
+}
+
+.toolEmblem > span {
+  display: grid;
+  inline-size: 43%;
+  aspect-ratio: 1;
+  place-items: center;
+  clip-path: inherit;
+  background: #fb9716;
+  color: #fff;
+}
+
+.learningArt {
+  container-type: inline-size;
+}
+
+.workbook {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  inline-size: min(100%, 28rem);
+  min-block-size: 15rem;
+  grid-area: 1 / 2;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .375rem;
+  padding: .625rem .75rem 1.125rem;
+  border-radius: .875rem .875rem .75rem .75rem;
+  background: linear-gradient(105deg, #7356f5, #4b2cb5);
+  color: #302149;
+  box-shadow: 0 .75rem 2rem rgb(73 48 173 / 26%);
+  transform: rotate(9deg);
+}
+
+.workbook::before,
+.workbook::after {
+  position: absolute;
+  pointer-events: none;
+  content: "";
+}
+
+.workbook::before {
+  z-index: -1;
+  inset: .5rem .5rem 1.125rem;
+  border-radius: .65rem .65rem .5rem .5rem;
+  background:
+    linear-gradient(90deg, transparent 44%, #eee5f9 48%, #c8b4e6 50%, #eee5f9 52%, transparent 56%),
+    repeating-linear-gradient(#fbf8ff 0 1.2rem, #eee6fa 1.2rem calc(1.2rem + 1px));
+  box-shadow: 0 .25rem #e8dcfc, 0 .5rem #cabbef;
+}
+
+.workbook::after {
+  inset-block-start: .5rem;
+  inset-inline-end: 14%;
+  inline-size: .75rem;
+  block-size: 2.125rem;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  background: #7556ea;
+}
+
+.workbookLink {
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: var(--radius-control);
+  padding: 1.25rem clamp(.5rem, 1.5vw, 1.25rem);
+  color: inherit;
+}
+
+.workbookLink svg {
+  color: #5834bd;
+}
+
+.workbookLink:hover {
+  background: rgb(80 49 168 / 8%);
+}
+
+.workbookLink:focus-visible {
+  outline-color: #5834bd;
+  outline-offset: -.125rem;
+}
+
+.communityDevice {
+  display: grid;
+  inline-size: min(100%, 17.25rem);
+  min-inline-size: 0;
+  grid-area: 1 / 2;
+  overflow: hidden;
+  border: .25rem solid #211b2c;
+  border-radius: 1.25rem;
+  background: #211b2c;
+  color: #fff;
+  box-shadow: 0 .75rem 2rem rgb(45 32 74 / 20%);
+}
+
+.communityPicture {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #38285e;
+}
+
+.communityPicture img {
+  object-fit: cover;
+}
+
+.communityDevice > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .75rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.platform {
+  display: grid;
+  inline-size: clamp(2.5rem, 5.6vw, 5rem);
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  background: #fdddab;
+  color: #292929;
+}
+
+.platform.right {
+  background: #d5ceff;
+  color: #4032a1;
+}
+
+.directory {
+  inline-size: min(100%, 42rem);
+  min-inline-size: 0;
+}
+
+.directory > div {
+  text-align: start;
+}
+
+@media (max-width: 47.5rem) {
+  .copy { min-block-size: 0; }
+
+  .art {
+    min-block-size: clamp(16rem, 39svh, 23rem);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem .625rem;
+  }
+
+  .toolEmblem,
+  .workbook,
+  .communityDevice { grid-area: 1 / 1 / 2 / -1; }
+
+  .toolEmblem { inline-size: min(48vw, 12rem); }
+
+  .workbook {
+    inline-size: min(88%, 24rem);
+    min-block-size: 10rem;
+    transform: rotate(4deg);
+  }
+
+  .left,
+  .right { translate: none; }
+
+  .left { grid-area: 2 / 1; }
+  .right { grid-area: 2 / 2; }
+
+  .communityDevice { inline-size: min(47vw, 10.5rem); }
+  .externalArt .left,
+  .externalArt .right { grid-row: 1; }
+  .externalArt .left { justify-self: start; translate: 0 -100%; }
+  .externalArt .right { justify-self: end; translate: 0 100%; }
+}
+
+@container (max-width: 10rem) {
+  .workbook {
+    inline-size: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    transform: none;
+  }
+
+  .workbook::before { background: #fbf8ff; }
+}
+
+@media (max-width: 25rem) {
+  .bubble {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .375rem;
+    padding: .625rem .75rem;
+  }
+
+  .bubble svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+}

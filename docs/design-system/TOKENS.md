@@ -1,18 +1,36 @@
-# 学园都市 Token 体系
+# WaveKB Token 体系
 
 代码位置：`apps/web/src/app/globals.css`。颜色通过 Tailwind v4 `@theme inline` 暴露为 `bg-*`、`text-*`、`border-*`、`ring-*`。
+
+## 新版首页主视觉
+
+首页、社区、知识、工具和商业页面使用从 Hero 延伸的紫色品牌与明暗纸面。页级标题使用同一套衬线字型，主要按钮使用胶囊形状。
+
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| `--hero-cloud-background`、`--showcase-surface`、`--showcase-ink` | 紫到白渐变、`#826ee6`、`#ffffff` | 首页、图书馆、翻页和重点展示。 |
+| `--showcase-action`、`--showcase-on-action` | `#292929`、`#ffffff` | 云景上的实心按钮与默认明亮主题主按钮。 |
+| `--site-header-height`、`--site-gutter` | 64px／72px（标准字号）；`clamp(1rem, 4vw, 3rem)` | 共享站点页头和主要内容边距。 |
+| `--font-display` | 本地 Fraunces Soft 600、Georgia | 全屏菜单的英文展示字体。 |
+| `--font-ui`、`--font-heading` | 系统无衬线、苹方、微软雅黑、思源黑体 | 正文、控件和次级标题。 |
+| `--font-editorial` | 宋体、思源宋体、Georgia | 中文页级与长文标题，通过 `type-editorial` 应用 500 字重及 1.2 行高。 |
+| `--leading-prose` | 1.85 | 长文段落的默认行高。 |
+
+首页主操作通过展示角色复用 Button 契约。云景上的正文与控件按实际渲染像素验收。离线回退也使用深紫纸面、衬线标题与胶囊按钮。
+
+展示字体来源为 Google Fonts 固定版本 `ac502d8eff76ef4d9477cdcc8ef7d0c84fde5372` 的 Fraunces 可变字体。使用 FontTools 固定 `opsz=90, wght=600, SOFT=60, WONK=0`，保留 `U+0020-007E` 后生成本地 WOFF2。项目随字体分发 SIL OFL 1.1。 [固定来源](https://github.com/google/fonts/tree/ac502d8eff76ef4d9477cdcc8ef7d0c84fde5372/ofl/fraunces)
 
 ## 1. Primitive → Semantic → Component
 
 ```text
-Primitive        #3f6f9f, #18212c, #596574, 8px, 12px, 120ms ...
+Primitive        #826ee6, #272136, #615674, 8px, 12px, 120ms ...
       │
       ▼
 Semantic         --primary, --foreground, --muted-foreground, --border,
                  --success, --warning, --info, --radius-control, --motion-fast
       │
       ▼
-Component        Button = primary + radius-control + motion-fast
+Component        Button = primary + radius-pill + motion-fast
                  Card = surface + border + radius-card + shadow-card
                  Input = surface + border-strong + radius-control + ring
 ```
@@ -23,17 +41,17 @@ Component        Button = primary + radius-control + motion-fast
 
 | Token | Light | Dark | 用途 |
 |---|---|---|---|
-| `--background` | `#f7f8fa` | `#111923` + 主题混色 | 页面底色 |
-| `--surface` | `#ffffff` | `#19232f` | 卡片、面板 |
-| `--surface-subtle` | `#f2f4f7` | `#151f2a` | 次级面板、悬停底 |
-| `--surface-sunken` | `#e9edf2` | `#111923` | 输入/代码/凹陷区域 |
-| `--surface-inverse` | `#18212c` | `#f0f4f8` | 反色面板 |
-| `--foreground` | `#18212c` | `#f0f4f8` | 主文本 |
-| `--foreground-secondary` | `#3d4855` | `#d5dde7` | 强次文本 |
-| `--muted-foreground` | `#596574` | `#aeb9c7` | 辅助文本 |
-| `--border` | `#d8dee7` | `#354354` | 默认边框 |
-| `--border-subtle` | `#e6ebf1` | `#2b3847` | 分割线 |
-| `--border-strong` | `#8491a1` | `#6f8094` | 控件边框，满足 3:1 非文字对比 |
+| `--background` | `#faf8ff` | `#1a1527` | 页面底色 |
+| `--surface` | `#ffffff` | `#251d34` | 卡片、面板 |
+| `--surface-subtle` | `#f3effb` | `#20192e` | 次级面板、悬停底 |
+| `--surface-sunken` | `#ece6f8` | `#161121` | 输入/代码/凹陷区域 |
+| `--surface-inverse` | `#2b223d` | `#f5f0fc` | 反色面板 |
+| `--foreground` | `#272136` | `#f5f0fc` | 主文本 |
+| `--foreground-secondary` | `#443955` | `#dfd5ed` | 强次文本 |
+| `--muted-foreground` | `#615674` | `#c3b8d5` | 辅助文本 |
+| `--border` | `#ddd4ed` | `#453957` | 默认边框 |
+| `--border-subtle` | `#ebe4f6` | `#392e49` | 分割线 |
+| `--border-strong` | `#887a9f` | `#9384a8` | 控件边框 |
 | `--primary` | 主题强调色 | 主题强调色可读变体 | 主操作 |
 | `--primary-selected` | 主题色 14% + 白 | 主题色 22% + 深色面板 | 选中/激活底 |
 | `--success` | `#1d6e4e` | `#6dd3a8` | 成功、确认、目标命中 |
@@ -48,10 +66,10 @@ Component        Button = primary + radius-control + motion-fast
 
 | Token | 值 | 用途 |
 |---|---|---|
-| `--radius-control` | 8px | 按钮、输入、导航项 |
+| `--radius-control` | 8px | 输入、导航项 |
 | `--radius-card` | 12px | 卡片、列表容器 |
 | `--radius-panel` | 16px | 大面板、空态、浮层 |
-| `--radius-pill` | 9999px | 徽章、药丸 |
+| `--radius-pill` | 999px | 按钮、徽章 |
 | `--control-height` | 44px | 控件最小高度 |
 | `--shadow-xs` | 0 1px 2px | 静态卡片 |
 | `--shadow-card` | 0 8px 24px | 面板 |
@@ -83,7 +101,7 @@ text-display  text-title  text-heading  text-caption
 
 | 组件 | 关键 Token |
 |---|---|
-| Button primary | `bg-primary`, `text-primary-foreground`, `radius-control`, `motion-fast` |
+| Button primary | `--primary-button` 或 `--primary`, `text-primary-foreground`, `radius-pill`, `motion-fast` |
 | Button secondary | `bg-surface`, `border-strong`, hover `surface-subtle` |
 | Button soft | `bg-primary-selected`, `text-primary`, border primary/15 |
 | Input | `bg-surface`, `border-strong`, focus `ring`, invalid `destructive` |
@@ -99,13 +117,13 @@ text-display  text-title  text-heading  text-caption
 - 修改主题强调色时，必须同时验证 light/dark 按钮前景、焦点环和选中底色。
 - 不覆盖 Tailwind 默认的 `rounded-lg`、`shadow-sm` 等尺度；使用项目命名，避免全站意外漂移。
 
-## 7. Academy 局部语义
+## 7. 商业页面的兼容映射
 
 | 角色 | Token | 用途 |
 | --- | --- | --- |
-| 蓝黑底与凸起底 | `--academy-canvas`、`--academy-canvas-raised` | 全景下方与缺省封面 |
-| 潜蓝面板 | `--academy-surface`、`--academy-surface-strong` | 导师、课程、订阅交互面板；半透明时实测后景 |
-| 主文与次文 | `--academy-text`、`--academy-muted` | 页面正文、权益与辅助信息 |
-| 边框与强调 | `--academy-border`、`--academy-accent` | 卡片、导航、焦点、SVIP 推荐 |
+| 页面底色 | `--academy-canvas` 映射 `--background` | 页面外壳 |
+| 面板 | `--academy-surface` 映射 `--surface` | 导师、课程、订阅卡片 |
+| 主文与次文 | `--academy-text`、`--academy-muted` 映射通用文字角色 | 页面正文、权益与辅助信息 |
+| 边框与强调 | `--academy-border`、`--academy-accent` 映射通用边框和主操作 | 卡片、导航、焦点、SVIP 推荐 |
 
-`.academy-page-shell` 与导航局部映射共享语义。插画渐变为登记的品牌图层例外；权益文字的可读性以渲染像素验收，不从透明色值推算。
+课程侧栏、导师和订阅页随全站外观切换。会员等级插画保留各自的资产，权益文字以渲染像素验收。

@@ -1,5 +1,6 @@
 export const APPEARANCE_STORAGE_KEY = "wavekb:appearance:v1";
 export const APPEARANCE_THEMES = {
+  violet: { label: "云景紫", note: "首页配色", swatch: "#826ee6" },
   wave: { label: "深海波纹", note: "原站冷蓝", swatch: "#557fb8" },
   sakura: { label: "樱庭", note: "柔粉点色", swatch: "#b24f78" },
   aurora: { label: "极光机甲", note: "青绿高光", swatch: "#208f8a" },
@@ -11,7 +12,7 @@ export type AppearanceTheme = keyof typeof APPEARANCE_THEMES;
 export const APPEARANCE_MODES = ["system", "light", "dark"] as const;
 export type AppearanceMode = typeof APPEARANCE_MODES[number];
 export type AppearanceSettings = { theme: AppearanceTheme; mode: AppearanceMode; customColor: string; reduceMotion?: boolean };
-export const DEFAULT_APPEARANCE: AppearanceSettings = { theme: "wave", mode: "dark", customColor: "#557fb8" };
+export const DEFAULT_APPEARANCE: AppearanceSettings = { theme: "violet", mode: "light", customColor: "#557fb8" };
 export const APPEARANCE_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
 export function normalizeAppearance(value: unknown): AppearanceSettings {

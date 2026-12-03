@@ -13,7 +13,11 @@ vi.mock("@/lib/env", () => ({
 }));
 vi.mock("@/lib/auth/dal", () => ({ getCurrentUser: auth.user, getOptionalActiveMember: async () => null }));
 vi.mock("@/lib/community/server-repository", () => ({
-  listPosts: async (_board: string, _size?: number, page?: number) => page ? { items: [{ ...data.post, title: `板块第 ${page} 页` }], hasNext: true, total: 100 } : [data.post],
+  listPosts: async (_board: string, _size?: number, page?: number) => {
+    if (page === 6) return { items: [], hasNext: false, total: 100 };
+    if (page === 7) throw Object.assign(new Error("Requested range not satisfiable"), { code: "PGRST103" });
+    return { items: [{ ...data.post, title: `板块第 ${page} 页` }], hasNext: true, total: 100 };
+  },
   listPostsByAuthor: async (_author: string, _size?: number, page?: number) => page ? { items: [{ ...data.post, title: `作者第 ${page} 页` }], hasNext: true, total: 1205, boardCount: 4 } : [data.post],
   listPostComments: async (_post: string, page?: number) => page ? { items: [{ id: "comment", post_id: "post", author_id: "author", body: `评论第 ${page} 页`, created_at: "2026-09-01", profiles: null }], hasNext: true, total: 251 } : [],
   getPost: async () => data.post,
@@ -24,8 +28,17 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it("navigates board results with the requested server page", async () => {
   render(await BoardPage({ params: Promise.resolve({ board: "idea_sharing" }), searchParams: Promise.resolve({ page: "2" }) }));
-  expect(screen.getByRole("link", { name: "板块第 2 页" })).toBeDefined();
+  const feed = within(screen.getByRole("region", { name: "最新帖子" }));
+  expect(feed.getByText("100 篇帖子")).toBeDefined();
+  expect(feed.getByRole("link", { name: "板块第 2 页" })).toBeDefined();
   expect(screen.getByRole("link", { name: "下一页" }).getAttribute("href")).toBe("/community/idea_sharing?page=3");
+});
+
+it.each(["6", "7"])("returns from exhausted page %s to the newest board posts", async (page) => {
+  render(await BoardPage({ params: Promise.resolve({ board: "idea_sharing" }), searchParams: Promise.resolve({ page }) }));
+  expect(screen.getByRole("heading", { name: "这一页没有帖子" })).toBeDefined();
+  expect(screen.getByRole("link", { name: "返回最新帖子" }).getAttribute("href")).toBe("/community/idea_sharing");
+  expect(screen.queryByRole("heading", { name: "这个板块还没有内容" })).toBeNull();
 });
 
 it("lists the four approved boards and keeps the original URL for 公开复盘", async () => {
@@ -33,6 +46,8 @@ it("lists the four approved boards and keeps the original URL for 公开复盘",
   expect(screen.getByRole("heading", { name: "公开复盘" })).toBeDefined();
   const links = within(screen.getByRole("navigation", { name: "社区板块" }));
   expect(links.getAllByRole("link").map((link) => link.textContent)).toEqual(["提交案例", "思路分享", "公开复盘", "问题解答"]);
+  expect(links.getAllByRole("link").map((link) => link.querySelector('svg[aria-hidden="true"]')?.getAttribute("data-home-glyph")))
+    .toEqual(["analysis", "discussion", "replay", "question"]);
   expect(links.getByRole("link", { name: "公开复盘" }).getAttribute("href")).toBe("/community/video_sharing");
 });
 
@@ -55,7 +70,10 @@ it("pages comments while leaving the full post detail readable", async () => {
   auth.user.mockResolvedValue({ id: "reader" });
   render(await PostPage({ params: Promise.resolve({ id: "post" }), searchParams: Promise.resolve({ page: "5" }) }));
   expect(screen.getByText("正文")).toBeDefined(); expect(screen.getByText("评论第 5 页")).toBeDefined();
-  expect(screen.getByRole("link", { name: "下一页" }).getAttribute("href")).toBe("/community/post/post?page=6");
+  const discussionLink = screen.getByRole("link", { name: "查看评论" });
+  expect(discussionLink.getAttribute("href")).toBe("#post-discussion");
+  expect(document.getElementById("post-discussion")?.contains(screen.getByRole("heading", { name: "评论" }))).toBe(true);
+  expect(screen.getByRole("link", { name: "下一页" }).getAttribute("href")).toBe("/community/post/post?page=6#post-discussion");
 });
 
 it("keeps ordinary post detail behind login for guests", async () => {

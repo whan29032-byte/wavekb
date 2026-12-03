@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { gatewayRequestOrigin } from "@/lib/auth/gateway-origin";
 import { isUidAction, isValidUid } from "@/lib/auth/uid-selection";
+import { publicSupabaseConfig } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -31,6 +32,7 @@ async function proxy(request: NextRequest, actionValue: string) {
 
   const requestOrigin = gatewayRequestOrigin(request.headers, request.nextUrl.origin);
   if (!requestOrigin) return json({ error: "请求来源无效，请刷新页面后重试。" }, 403);
+  if (!publicSupabaseConfig().configured) return json({ error: ERROR_MESSAGES.authentication_required }, 401);
 
   const supabase = await createClient();
   const [{ data: userData }, { data: sessionData }] = await Promise.all([

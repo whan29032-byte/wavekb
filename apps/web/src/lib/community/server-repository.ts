@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { BOARD_SLUGS, isStrategyMarkerKey, type BoardSlug, type CommunityPost, type ExternalReference, type PostComment, type ResearchTimelineNode } from "@wavekb/domain";
+import { BOARD_SLUGS, COMMUNITY_NAV_BOARD_SLUGS, isStrategyMarkerKey, type BoardSlug, type CommunityPost, type ExternalReference, type PostComment, type ResearchTimelineNode } from "@wavekb/domain";
+import { getCurrentUser } from "@/lib/auth/dal";
 import { publicSupabaseConfig } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { pageRange, parsePage } from "@/lib/pagination";
@@ -99,6 +100,18 @@ export function listPosts(board: BoardSlug, limit: number, page: number): Promis
 export async function listPosts(board: BoardSlug, limit = 20, page?: number): Promise<CommunityPost[] | PageResult<CommunityPost>> {
   const result = await postsPage("board", board, Math.min(Math.max(limit, 1), 40), page ?? 1);
   return page === undefined ? result.items : result;
+}
+
+export async function listRecentPublishedPosts(): Promise<Pick<CommunityPost, "id" | "board" | "title" | "created_at">[]> {
+  // Community routes require a session. Keep homepage previews inside that boundary.
+  if (!await getCurrentUser()) return [];
+  const client = await createClient();
+  const result = await client.from("posts").select("id,board,title,created_at")
+    .eq("status", "published").in("board", COMMUNITY_NAV_BOARD_SLUGS)
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .limit(3).abortSignal(AbortSignal.timeout(2_000));
+  if (result.error) throw result.error;
+  return (result.data ?? []) as Pick<CommunityPost, "id" | "board" | "title" | "created_at">[];
 }
 
 export function listPostsByAuthor(authorId: string, limit?: number): Promise<CommunityPost[]>;

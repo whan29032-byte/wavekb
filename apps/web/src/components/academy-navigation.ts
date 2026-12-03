@@ -1,3 +1,5 @@
+import type { SiteGlyphKind } from "./home-glyph";
+
 export const ACADEMY_NAVIGATION = [
   { href: "/membership/plans", label: "订阅", section: "plans" },
   { href: "/courses", label: "课程", section: "courses" },
@@ -15,6 +17,17 @@ export const PUBLIC_ACADEMY_NAVIGATION = [
 
 export type AcademyNavigationItem = (typeof ACADEMY_NAVIGATION | typeof PUBLIC_ACADEMY_NAVIGATION)[number];
 export type AcademyNavigationSection = AcademyNavigationItem["section"];
+
+export const ACADEMY_NAVIGATION_GLYPHS = {
+  academy: "course",
+  plans: "membership",
+  courses: "course",
+  mentors: "mentor",
+  knowledge: "library",
+  community: "discussion",
+  tools: "tools",
+  membership: "account",
+} satisfies Record<AcademyNavigationSection, SiteGlyphKind>;
 
 const TOOL_ROUTES = ["/tools", "/workbench", "/leaderboard", "/rewards", "/research"];
 

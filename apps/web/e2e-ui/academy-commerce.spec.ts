@@ -28,19 +28,21 @@ for (const viewport of viewports) {
     test(`${entry.screen} Academy storefront at ${viewport.width}×${viewport.height}`, async ({ page }, testInfo) => {
       const errors: string[] = [];
       const externalRequests: string[] = [];
+      const legacyLandscapeRequests: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
       page.on("request", (request) => {
         if (/^https?:/.test(request.url()) && new URL(request.url()).hostname !== "127.0.0.1") externalRequests.push(request.url());
+        if (request.url().includes("academy-city-landscape.png")) legacyLandscapeRequests.push(request.url());
       });
       await page.setViewportSize(viewport);
       await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
       await page.goto(`/iframe.html?id=${entry.story}&viewMode=story`);
       await expect(page.getByRole("heading", { level: 1, name: entry.heading })).toBeVisible();
-      const shell = page.locator(".academy-page-shell");
-      const landscape = shell.locator(".academy-page-shell__landscape");
-      await expect(landscape).toHaveCSS("background-image", /academy-city-landscape\.png/);
-      expect((await landscape.boundingBox())?.height).toBeLessThanOrEqual(viewport.height);
+      const shell = page.locator("main.academy-page-shell");
+      await expect(shell).toHaveAttribute("data-academy-variant", "display");
+      await expect(shell.locator(".academy-page-shell__landscape")).toHaveCount(0);
+      await expect(shell).not.toHaveCSS("background-image", /academy-city-landscape\.png/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
       await expect(shell.locator(".academy-page-shell__footer").getByRole("listitem").filter({ hasText: /^USDT (TRC20|BEP20)$/ })).toHaveCount(2);
       await page.evaluate(async () => {
@@ -115,6 +117,7 @@ for (const viewport of viewports) {
       }
       expect(errors).toEqual([]);
       expect(externalRequests).toEqual([]);
+      expect(legacyLandscapeRequests).toEqual([]);
     });
   }
 }

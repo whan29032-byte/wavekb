@@ -369,7 +369,7 @@ it("bundles the exact public helpers without serial importScripts requests", asy
   expect(importScripts).not.toHaveBeenCalled();
 });
 
-it("shows a fixed Academy dark offline page with a native retry link", async () => {
+it("shows the shared plum offline page with a native retry link", async () => {
   const html = await readFile(join(process.cwd(), "public", "offline.html"), "utf8");
   const frame = document.body.appendChild(document.createElement("iframe"));
   try {
@@ -380,17 +380,17 @@ it("shows a fixed Academy dark offline page with a native retry link", async () 
 
     expect(offline.documentElement.lang).toBe("zh-CN");
     expect(offline.title).toBe("暂时离线 | 学园都市");
-    expect(offline.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe("#03172a");
+    expect(offline.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe("#1a1527");
     const canvas = offline.defaultView!.getComputedStyle(offline.documentElement);
     expect(canvas.colorScheme).toBe("dark");
-    expect(canvas.backgroundColor).toBe("rgb(3, 23, 42)");
+    expect(canvas.getPropertyValue("--background").trim()).toBe("#1a1527");
     expect(offline.querySelector("style")?.textContent).not.toMatch(/prefers-color-scheme/i);
     const main = getByRole(offline.body, "main");
     expect(getByRole(main, "heading", { level: 1, name: "当前网络不可用" })).toBeTruthy();
     expect(main.textContent).toContain("学园都市 / ACADEMY CITY");
     const retry = getByRole(main, "link", { name: "重新打开知识库" });
     expect(retry.getAttribute("href")).toBe("/knowledge");
-    expect(retry.tabIndex).toBe(0);
+    expect(retry.getAttribute("tabindex")).toBe("0");
   } finally {
     frame.remove();
   }

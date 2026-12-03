@@ -13,6 +13,11 @@ export default function PrivacyPage() {
     <section id="retention"><h2>保留、刷新与删除</h2><p>已同步视频的元数据会分批复核。视频变为私有、不公开列出或已删除时，对应生成帖子会在确认后移除；临时网络失败不会被当作视频已删除。超过 30 天没有成功刷新的视频元数据会停止公开读取并由清理任务移除，任务执行时间受服务运行和队列影响。</p><p>你在站内删除同步帖后，本站会保留不含视频标题、说明和原始视频 ID 的最小去重摘要，防止后台再次生成同一帖子。普通手工帖子不属于这项自动清理范围。</p></section>
     <section id="disconnect"><h2>暂停、解绑与撤销 Google 授权</h2><p>在个人资料的 YouTube 区域，可以暂停新视频同步；暂停不取消已单独请求的历史导入。选择“解绑并移除同步帖子”会停止全部同步、移除该连接生成的帖子和频道元数据、删除连接凭据，保留最小连接及删除意图摘要，避免内容重新生成。手工发布的帖子不受影响。</p><p>本站会将 Google 授权撤销提交到后台处理。为完成撤销重试，仅在独立撤销队列中保留加密凭据，重试窗口最多 7 天，过期后由清理任务删除；任务执行时间受服务运行和队列影响。不能完成时页面会提示你手工撤销。因此站内解绑完成不代表 Google 已回执撤销成功。</p><p>你也可以随时前往 <a className={policyLinkClass} href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google 第三方连接／安全设置</a> 移除学园都市授权。在 Google 撤销后，本功能发现授权不能续期时会停止同步并清理相关数据；已有 API 数据也受上方最长 30 天未刷新的停止展示与清理限制。需要协助或提出删除请求，可联系本站邮箱。</p><p><Link className={policyLinkClass} href="/member/profile">前往个人资料管理频道</Link></p></section>
     <section id="third-parties"><h2>Google、YouTube 与外部服务</h2><p>Google 接收 OAuth 授权请求及本功能的 API 请求，YouTube 提供视频播放和外部链接。打开 Google 授权页、YouTube 链接或使用嵌入播放器时，对应第三方可能接收 IP、设备信息并使用 Cookie 等技术；其处理规则由第三方政策说明。</p><p>请参阅 <a className={policyLinkClass} href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google 隐私政策</a>、<a className={policyLinkClass} href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube 服务条款</a>及 <Link className={policyLinkClass} href="/terms">学园都市服务条款</Link>。其他功能实际使用的账号、数据托管或你主动调用的模型服务，会按功能请求处理必要数据；不要通过分析或公开发帖提交不必要的个人秘密。</p></section>
+    <section id="operations-analytics">
+      <h2>站内使用统计</h2>
+      <p>启用站内统计时，本站按板块记录浏览、阅读入口、社区互动等事件及其时间，同时将访问来源归为直接访问、搜索、社交或其他来源。浏览器生成的随机标识用于估算独立浏览器，30 天后更新。同一标签页无活动达到 30 分钟后会开始新的统计会话。</p>
+      <p>统计服务仅发送站内请求，不收集姓名、邮箱、UID、搜索词、帖子内容、完整页面地址或付款信息。运营看板只汇总最近 90 个 UTC 日的数据，每天收到新事件时清除更早记录，只有管理员可查看汇总。浏览器发送 Global Privacy Control（GPC）或 Do Not Track（DNT）信号时，本站跳过统计。</p>
+    </section>
     <section id="changes"><h2>政策与用途变化</h2><p>本站会在本页标注版本与更新日期。YouTube 功能若增加读取类型、改变数据用途或扩大公开发布范围，会先更新说明并要求重新确认，不以旧的同意替代新用途授权。</p></section>
   </SitePolicyPage>;
 }

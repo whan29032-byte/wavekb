@@ -41,8 +41,8 @@ export function MembershipPlansCatalog({ catalog, error = "", walletCatalog, wal
         const checkout = membershipCheckoutPath(plan.key);
         return <article key={price.id}>
           <MembershipPlanCard plan={plan} price={price} action={walletOpen
-            ? <Link href={signedIn ? checkout : authContinuationPath("/login", checkout)} aria-label={`立即订阅 ${plan.title}`}
-              className={`${membershipPlanActionClass} hover:bg-academy-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-academy-accent`}><MembershipPlanAction>立即订阅</MembershipPlanAction></Link>
+            ? <Link href={signedIn ? checkout : authContinuationPath("/login", checkout)} aria-label={`立即订阅 ${plan.title}`} data-analytics-event="checkout_open"
+              className={`${membershipPlanActionClass} focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-academy-accent`}><MembershipPlanAction>立即订阅</MembershipPlanAction></Link>
             : <span className="inline-flex min-h-11 items-center justify-center rounded-pill border border-academy-border bg-academy-canvas/75 px-4 text-sm text-academy-muted">仅供查看</span>} />
         </article>;
       })}</div> : <p className="text-sm text-academy-muted">暂无已发布的年度会员方案。</p>}

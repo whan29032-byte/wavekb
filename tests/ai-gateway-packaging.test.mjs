@@ -74,7 +74,7 @@ test("the backend archive starts outside checkout with all four books and no PDF
   fs.symlinkSync(charts, path.join(gateway, "node_modules/openalgo-charts"), process.platform === "win32" ? "junction" : "dir");
   const domain = path.join(directory, "packages/domain/src");
   fs.mkdirSync(domain, { recursive: true });
-  for (const entry of ["community.ts", "trading-review.ts"]) {
+  for (const entry of ["analytics.ts", "community.ts", "trading-review.ts"]) {
     fs.copyFileSync(path.join(repoRoot, "packages/domain/src", entry), path.join(domain, entry));
   }
   fs.mkdirSync(path.join(directory, "scripts"));

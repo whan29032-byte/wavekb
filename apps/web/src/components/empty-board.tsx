@@ -1,19 +1,27 @@
 import Link from "next/link";
-import { NotePencil } from "@phosphor-icons/react/dist/ssr";
 import type { BoardSlug } from "@wavekb/domain";
 import { Button } from "@wavekb/ui";
+import { HomeGlyph } from "@/components/home-glyph";
 
-export function EmptyBoard({ board, configured }: { board: BoardSlug; configured: boolean }) {
-  return (
-    <section className="grid justify-items-start gap-4 rounded-[var(--radius-panel)] border border-dashed border-border bg-surface p-8 shadow-[var(--shadow-xs)] md:p-12">
-      <NotePencil aria-hidden size={34} weight="duotone" className="text-primary" />
-      <div className="grid gap-2">
-        <h2 className="text-xl font-semibold">{configured ? "这个板块还没有内容" : "新应用尚未连接 Supabase"}</h2>
-        <p className="max-w-[60ch] text-sm leading-6 text-muted-foreground">
-          {configured ? "你可以发布第一篇内容。旧站和新站会读取同一份数据。" : "复制 .env.example 为 .env.local 并填入当前项目的公开配置即可预览真实数据。"}
-        </p>
+export function EmptyBoard({ board, configured, pastEnd = false }: { board: BoardSlug; configured: boolean; pastEnd?: boolean }) {
+  const boardPath = `/community/${board}`;
+  if (pastEnd) {
+    return (
+      <div className="grid justify-items-start gap-3 border-y border-border py-5">
+        <h3 className="text-lg font-semibold">这一页没有帖子</h3>
+        <Button asChild variant="secondary"><Link href={boardPath}>返回最新帖子</Link></Button>
       </div>
-      {configured ? <Button asChild><Link href={`/community/${board}/new`}>发布内容</Link></Button> : null}
-    </section>
+    );
+  }
+
+  return (
+    <div className="grid justify-items-start gap-3 border-y border-border py-5">
+      <h3 className="text-lg font-semibold">{configured ? "这个板块还没有内容" : "暂无板块数据"}</h3>
+      {!configured ? (
+        <p className="max-w-[60ch] text-sm leading-6 text-muted-foreground">
+          当前环境尚未连接社区数据服务。
+        </p>
+      ) : <Button asChild><Link href={`${boardPath}/new`}><HomeGlyph kind="discussion" size={18} />发帖</Link></Button>}
+    </div>
   );
 }

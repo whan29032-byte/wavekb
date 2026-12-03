@@ -1,4 +1,5 @@
 import { validateUid } from "./auth/uid.ts";
+import { analyticsSecret } from "@wavekb/domain/analytics";
 
 const splitHosts = (value: string): string[] =>
   value.split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
@@ -8,6 +9,7 @@ export type GatewayConfig = {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
   SUPABASE_PUBLISHABLE_KEY: string;
+  ANALYTICS_INGEST_SECRET?: string;
   AI_SECRET_MASTER_KEY: Buffer;
   ALLOWED_PROVIDER_HOSTS: string[];
   ALLOWED_LOCAL_PROVIDER_HOSTS: string[];
@@ -88,6 +90,7 @@ export function loadConfig(env: Record<string, string | undefined>): GatewayConf
   if (tradingAccountHmacKey.length !== 32) {
     throw new Error("TRADING_ACCOUNT_HMAC_KEY must decode to 32-byte key");
   }
+  const ingestSecret = analyticsSecret(env.ANALYTICS_INGEST_SECRET);
   const binanceFuturesApiUrl = env.BINANCE_FUTURES_API_URL ?? "https://fapi.binance.com";
   try {
     const parsed = new URL(binanceFuturesApiUrl);
@@ -100,6 +103,7 @@ export function loadConfig(env: Record<string, string | undefined>): GatewayConf
     SUPABASE_URL: supabaseUrl,
     SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY as string,
     SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY as string,
+    ...(ingestSecret ? { ANALYTICS_INGEST_SECRET: ingestSecret } : {}),
     AI_SECRET_MASTER_KEY: masterKey,
     ALLOWED_PROVIDER_HOSTS: splitHosts(env.ALLOWED_PROVIDER_HOSTS ?? ""),
     ALLOWED_LOCAL_PROVIDER_HOSTS: splitHosts(env.ALLOWED_LOCAL_PROVIDER_HOSTS ?? ""),

@@ -4,11 +4,11 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "./cn";
 
 const buttonVariants = cva(
-  "inline-flex min-h-[var(--control-height)] shrink-0 items-center justify-center whitespace-nowrap rounded-[var(--radius-control)] px-4 text-sm font-semibold outline-none transition-[background-color,color,border-color,box-shadow,transform] duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-55 active:translate-y-px",
+  "inline-flex min-h-[var(--control-height)] max-w-full shrink-0 items-center justify-center gap-2 rounded-[var(--radius-pill)] px-4 py-2 text-center text-sm leading-normal font-semibold [overflow-wrap:anywhere] outline-none transition-[background-color,color,border-color,box-shadow,transform] duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-55 active:translate-y-px [&>svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground shadow-[var(--shadow-xs)] hover:bg-primary-hover",
+        primary: "bg-[var(--primary-button,var(--primary))] text-primary-foreground shadow-[var(--shadow-xs)] hover:bg-[var(--primary-button-hover,var(--primary-hover))]",
         secondary: "border border-border-strong bg-surface text-foreground hover:border-primary/35 hover:bg-surface-subtle",
         soft: "border border-primary/15 bg-primary-selected text-primary hover:bg-primary/15",
         outline: "border border-border-strong bg-transparent text-foreground hover:border-primary/35 hover:bg-surface-subtle",

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./analytics": "./src/analytics.ts",
     "./community": "./src/community.ts",
     "./trading-review": "./src/trading-review.ts"
   },

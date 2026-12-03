@@ -1,6 +1,6 @@
-import type { ComponentType } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
+import { AcademyBrand } from "./academy-brand";
 
 async function optionalModule<T>(path: string): Promise<T | null> {
   return import(/* @vite-ignore */ path).catch(() => null) as Promise<T | null>;
@@ -8,18 +8,13 @@ async function optionalModule<T>(path: string): Promise<T | null> {
 
 afterEach(cleanup);
 
-it("renders the new neon lockup with the permanent bilingual accessible name", async () => {
-  const brandModule = await optionalModule<{ AcademyBrand: ComponentType }>("./academy-brand");
-
-  expect(brandModule).not.toBeNull();
-  if (!brandModule) return;
-
-  render(<brandModule.AcademyBrand />);
-  const logo = screen.getByRole("img", { name: "学园都市 / ACADEMY CITY" });
-  const renderedSource = logo.getAttribute("src") ?? "";
-  const assetSource = new URL(renderedSource, "https://wavekb.com").searchParams.get("url") ?? renderedSource;
-  expect(assetSource).toBe("/images/brand/academy-city-neon-logo.png");
-  expect(screen.getByRole("link", { name: "学园都市首页" }).getAttribute("href")).toBe("/");
+it("renders a text wordmark with a decorative wave and keeps the accessible home link", () => {
+  render(<AcademyBrand />);
+  const brand = screen.getByRole("link", { name: "学园都市首页" });
+  expect(brand.getAttribute("href")).toBe("/");
+  expect(brand.textContent).toBe("学园都市");
+  expect(brand.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expect(brand.querySelector("img")).toBeNull();
 });
 
 it("keeps the five section destinations in the Academy course workspace", async () => {

@@ -542,6 +542,19 @@ test("backend deployment migrates only the exact predecessor schema before uploa
   assert.doesNotMatch(backendSteps[activation].run, /gateway\.env.*(?:cat|sed|awk)/);
 });
 
+test("the additive analytics migration keeps the verified marker and gates the first gateway upload", () => {
+  const coreSchema = backendSteps.findIndex((step) => step.id === "database_schema");
+  const publicSchema = backendSteps.findIndex((step) => /Verify the public schema marker/.test(step.name));
+  const analytics = backendSteps.findIndex((step) => step.id === "analytics_schema");
+  const upload = backendSteps.findIndex((step) => /Upload gateway archive/.test(step.name));
+  assert.ok(coreSchema >= 0 && coreSchema < publicSchema && publicSchema < analytics && analytics < upload);
+  assert.equal(backendSteps[analytics].env.EXPECTED_SCHEMA_VERSION, "${{ steps.database_schema.outputs.marker }}");
+  const run = backendSteps[analytics].run;
+  assert.match(run, /test "\$\(read_schema_marker\)" = "\$EXPECTED_SCHEMA_VERSION"[\s\S]*-f supabase\/migrations\/202612030001_site_analytics\.sql[\s\S]*test "\$analytics_schema_ready" = t[\s\S]*test "\$\(read_schema_marker\)" = "\$EXPECTED_SCHEMA_VERSION"/);
+  assert.match(backendSteps.find((step) => /Verify gateway and deployment contracts/.test(step.name)).run, /tests\/site-analytics-postgres\.test\.mjs/);
+  assert.doesNotMatch(backendSteps[coreSchema].run, /202612030001/);
+});
+
 test("wallet schema cutover pauses the old verifier and restores its exact active state on success or failure", () => {
   const pause = backendSteps.findIndex((step) => step.id === "pause_wallet_worker");
   const migration = backendSteps.findIndex((step) => /Apply exact production migrations/.test(step.name));

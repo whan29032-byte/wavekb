@@ -1,10 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isBoardSlug } from "@wavekb/domain";
+import { SOCIAL_CALLBACK_PATH, SOCIAL_EMAIL_PATH, SOCIAL_START_PATH } from "@/lib/auth/social";
 import { updateSession } from "@/lib/supabase/proxy";
 import { strategySnapshotIdPattern } from "@/lib/trading/public-strategy-contract";
 
 export async function proxy(request: NextRequest) {
-  if (/^\/api\/public-strategies\/[^/]+\/?$/.test(request.nextUrl.pathname)) {
+  if ([SOCIAL_START_PATH, SOCIAL_CALLBACK_PATH, SOCIAL_EMAIL_PATH].includes(request.nextUrl.pathname)) {
+    // The OAuth routes own session and PKCE cookie writes.
+    const response = NextResponse.next();
+    response.headers.set("x-robots-tag", "noindex, nofollow");
+    return response;
+  }
+  if (request.nextUrl.pathname === "/api/knowledge/library-index"
+    || request.nextUrl.pathname === "/api/analytics/events"
+    || /^\/api\/knowledge\/books\/[a-z0-9-]+\/spread\/\d+\/?$/.test(request.nextUrl.pathname)
+    || /^\/api\/public-strategies\/[^/]+\/?$/.test(request.nextUrl.pathname)) {
     // Keep public cache responses independent from Supabase cookie refresh.
     const response = NextResponse.next();
     response.headers.set("x-robots-tag", "noindex, nofollow");
@@ -46,5 +56,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon(?:/|$)|apple-icon|opengraph-image|manifest.webmanifest|robots.txt|sitemap.xml|offline.html|sw.js|sw-policy.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon(?:/|$)|apple-icon|opengraph-image|manifest.webmanifest|robots.txt|sitemap.xml|offline.html|sw.js|sw-policy.js|site-analytics.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

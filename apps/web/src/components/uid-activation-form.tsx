@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button, FieldMessage } from "@wavekb/ui";
+import { trackAnalytics } from "@/lib/analytics/client";
 import { friendlyAuthError, safeReturnPath } from "@/lib/auth/forms";
 import { replaceAuthLocation } from "@/lib/auth/return-path";
 import type { UidSelectionState } from "@/lib/auth/uid-selection";
@@ -99,6 +100,7 @@ export function UidActivationForm() {
       await uidRequest("select", { uid: chosenUid });
       const completed = await uidRequest("complete");
       const publicUid = completed.publicUid ?? chosenUid;
+      trackAnalytics("uid_activated", "account", true);
       replaceAuthLocation(searchParams.has("next") ? destination : `/member/${publicUid}`);
     } catch (confirmError) {
       setError(friendlyAuthError(confirmError));

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Field, FieldMessage, Input, Label } from "@wavekb/ui";
 import { createClient, onVerifiedAuthCallback } from "@/lib/supabase/client";
+import { trackAnalytics } from "@/lib/analytics/client";
 import { authContinuationPath, registrationCallbackPath, replaceAuthLocation } from "@/lib/auth/return-path";
 import {
   friendlyAuthError,
@@ -154,6 +155,7 @@ export function RegistrationForm({ returnPath }: { returnPath?: string | null } 
       setMessage(friendlyAuthError(updated.error));
       return;
     }
+    trackAnalytics("sign_up_completed", "account", true);
     replaceAuthLocation(authContinuationPath("/activate-uid", returnPath));
   }
 
@@ -175,6 +177,7 @@ export function RegistrationForm({ returnPath }: { returnPath?: string | null } 
       setMessage(friendlyAuthError(updated.error));
       return;
     }
+    trackAnalytics("sign_up_completed", "account", true);
     replaceAuthLocation(authContinuationPath("/activate-uid", returnPath));
   }
 

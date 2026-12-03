@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowSquareOut } from "@phosphor-icons/react/dist/ssr";
 import type { ResearchView } from "@/lib/tline/presentation";
+import { SiteGlyph } from "./home-glyph";
 
 export function ResearchDate({ date }: { date: string | null }) {
   return date ? <time dateTime={date}>{new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Shanghai" }).format(new Date(date))}</time> : <span>未提供发布日期</span>;
@@ -18,7 +19,13 @@ export function ResearchList({ items }: { items: ResearchView[] }) {
 
 export function ResearchArticle({ item }: { item: ResearchView }) {
   return <article className="min-w-0">
-    <header className="border-b pb-7"><div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground"><strong className="text-primary">{item.institution}</strong><ResearchDate date={item.date} /></div><h1 className="mt-4 break-words text-2xl font-semibold leading-snug tracking-tight sm:text-3xl">{item.title}</h1></header>
+    <header className="border-b pb-7">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <span className="inline-flex min-w-0 items-center gap-2 text-primary"><SiteGlyph kind="report" size={20} className="shrink-0" /><strong className="[overflow-wrap:anywhere]">{item.institution}</strong></span>
+        <ResearchDate date={item.date} />
+      </div>
+      <h1 className="mt-4 break-words text-2xl font-semibold leading-snug tracking-tight sm:text-3xl">{item.title}</h1>
+    </header>
     <div className="grid gap-8 py-8 text-sm leading-8">
       {item.summary ? <section><h2 className="mb-2 text-lg font-semibold">研报摘要</h2><p className="whitespace-pre-wrap break-words">{item.summary}</p></section> : <p className="text-muted-foreground">数据源未提供摘要。</p>}
       {[["核心论点", item.arguments], ["风险提示", item.risks]].map(([title, points]) => (points as string[]).length ? <section key={title as string}><h2 className="mb-2 text-lg font-semibold">{title}</h2><ul className="list-disc space-y-2 pl-5">{(points as string[]).map((point, index) => <li key={index} className="break-words">{point}</li>)}</ul></section> : null)}

@@ -32,23 +32,25 @@ execution:
     - production_deployment
 
 brand:
-  character: '冷静、精确、可信，面向长期研究与阅读'
-  references: []
+  character: 'Nyatwa 紫色云景 Hero 统一全站配色、衬线标题和按钮。图书馆沿用 Stripe Press 书架布局与动作'
+  references:
+    - 'https://nyatwa.com/'
+    - 'https://stripe.press/'
   logo_path: ''
   preserve_existing_brand: true
   core_colors:
-    primary: '#3f6f9f'
-    secondary: '#167f79'
-    tertiary: '#a94770'
-  neutral_family: 'slate'
+    primary: '#826ee6'
+    secondary: '#ffffff'
+    tertiary: '#292929'
+  neutral_family: 'violet'
   allow_custom_palette: true
 
 design:
   themes: both
   density: adaptive
-  radius_character: '克制：控件 8px、卡片 12px、面板 16px'
+  radius_character: '胶囊按钮、8px 输入、12px 卡片、16px 面板'
   motion_character: restrained
-  typography_family: 'PingFang SC / Microsoft YaHei / Noto Sans CJK SC / Helvetica Neue / Arial'
+  typography_family: '系统宋体用于中文页级标题，系统无衬线用于正文与控件，Fraunces Soft 用于英文展示'
   accessibility_target: WCAG_2_2_AA
   minimum_viewports: [320, 390, 768, 1280, 1440]
   states:
@@ -71,11 +73,23 @@ quality:
   require_real_contrast_measurement: true
   require_manual_keyboard_review: true
   do_not_fabricate_product_data: true
+  performance:
+    homepage_hero_desktop_max_kib: 360
+    homepage_hero_mobile_max_kib: 90
+    homepage_hero_image_requests: 7
+    homepage_local_display_font_max_kib: 15
+    homepage_external_font_requests: 0
+    homepage_scene_script_requests: 0
+    field_p75_lcp_ms: 2500
+    field_p75_inp_ms: 200
+    field_p75_cls: 0.1
 
 notes:
   confirmed_decisions:
-    - '保留现有冷蓝灰品牌、五套主题与自定义强调色'
-    - '浅色优先；深色跟随系统或用户选择，不做机械反相'
+    - '首页使用授权的 Nyatwa 云景、本地优化素材、中文社区文案和现有业务入口'
+    - '首页前四屏依次呈现社区介绍、最近讨论、问答和图书馆；首页推荐书来自现有可扩充书目'
+    - '沿用站点名称、五套主题与自定义强调色'
+    - '无偏好时默认明亮，沿用已保存的亮色、深色或跟随系统偏好'
     - '单一主操作色；成功、警告、危险、信息使用独立状态色'
     - '阅读页优先保证正文行宽、行高与数字稳定性'
     - '虚拟浏览/点赞只影响展示，不改变真实积分和账本'

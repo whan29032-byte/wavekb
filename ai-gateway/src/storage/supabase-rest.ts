@@ -4,6 +4,7 @@ type RequestOptions = {
   method?: string;
   body?: unknown;
   headers?: Record<string, string>;
+  signal?: AbortSignal;
 };
 
 export class SupabaseRest {
@@ -15,6 +16,7 @@ export class SupabaseRest {
   async request(path: string, options: RequestOptions = {}): Promise<any> {
     const response = await fetch(`${this.config.SUPABASE_URL}${path}`, {
       method: options.method ?? "GET",
+      ...(options.signal ? { signal: options.signal } : {}),
       headers: {
         apikey: this.config.SUPABASE_SERVICE_ROLE_KEY,
         authorization: `Bearer ${this.config.SUPABASE_SERVICE_ROLE_KEY}`,

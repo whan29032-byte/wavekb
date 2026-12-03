@@ -2,10 +2,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { PublicStrategySnapshot } from "@wavekb/domain/trading-review";
+import { ANALYTICS_BATCH_BYTES, ANALYTICS_FORWARD_PATH } from "@wavekb/domain/analytics";
 import { UserAdministrationApi } from "./admin/user-administration.ts";
 import { AuthApi } from "./auth/auth-api.ts";
 import { loadConfig, type GatewayConfig } from "./config.ts";
 import { SupabaseGatewayApi } from "./routes/gateway-api.ts";
+import { ingestSiteAnalytics } from "./routes/site-analytics.ts";
 import { AuthRateLimiter } from "./security/auth-rate-limit.ts";
 import { SupabaseRest } from "./storage/supabase-rest.ts";
 import { ChartSharingService, readPublicStrategySnapshot, SupabaseChartSharingStore } from "./trading/chart-sharing-service.ts";
@@ -554,6 +556,10 @@ async function route(
   if (method === "GET" && path === "/health") {
     return { statusCode: 200, body: healthPayload(deps) };
   }
+  if (method === "POST" && path === ANALYTICS_FORWARD_PATH) {
+    const status = await ingestSiteAnalytics(deps.config, deps.authRateLimiter, bearer(headers), headers["x-analytics-ip"], payload, (deps.now?.() ?? new Date()).getTime());
+    return authResult(status, {});
+  }
   const snapshotId = path.match(publicSnapshotPath)?.[1];
   if (snapshotId) {
     if (method !== "GET" || !deps.config.TRADING_PUBLIC_STRATEGIES_ENABLED || requestUrl.search) {
@@ -1014,7 +1020,9 @@ export function buildServer(deps: ServerDeps): GatewayServer {
           /^\/v1\/user\/trading-trades\/[0-9a-f-]+\/chart-state$/i.test(requestPath)
           || /^\/v1\/user\/trading-trades\/[0-9a-f-]+\/fills\/[1-9]\d{0,29}\/annotation$/i.test(requestPath)
         );
-        const requestLimit = request.method === "POST" && shareWritePath.test(requestPath)
+        const requestLimit = requestPath === ANALYTICS_FORWARD_PATH
+          ? ANALYTICS_BATCH_BYTES
+          : request.method === "POST" && shareWritePath.test(requestPath)
           ? shareRequestLimit
           : isTradeChartWrite
           ? 32 * 1024

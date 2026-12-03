@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { ChartLine, LinkSimple, Plus, Trash, UploadSimple } from "@phosphor-icons/react";
+import { LinkSimple, Plus, Trash, UploadSimple } from "@phosphor-icons/react";
 import { MAX_EXTERNAL_REFERENCES, MAX_IMAGES, parseExternalReference, validateImages, validatePost, type BoardSlug, type CommunityPost, type PrivateEntry } from "@wavekb/domain";
 import { Button, Field, FieldMessage, Input, Label, Textarea } from "@wavekb/ui";
+import { HomeGlyph } from "@/components/home-glyph";
+import { trackAnalytics } from "@/lib/analytics/client";
 import { createPost, updatePost, type PostPublishingProgress } from "@/lib/community/client-repository";
 import { compileStructuredPost, DIRECTIONS, MARKET_GROUPS, parseEditableStructuredPost, RESEARCH_TIMEFRAMES, WAVE_PATTERNS, WAVE_POSITIONS, type StructuredPost } from "@/lib/community/research-catalog";
 import { useComposerDraft } from "@/hooks/use-composer-draft";
@@ -257,6 +259,7 @@ function PostComposerForm({ board, userId, post, source }: ComposerProps) {
       publishedRef.current = true;
       draft.complete();
       setSavedPostId(postId);
+      if (!post) trackAnalytics("post_published", "community", true);
       // Server writes have succeeded. Navigation/local storage are not part of
       // that transaction and must never turn success into a retryable failure.
       try { window.location.assign(new URL(`/community/post/${postId}`, window.location.origin)); }
@@ -315,7 +318,7 @@ function PostComposerForm({ board, userId, post, source }: ComposerProps) {
       {source ? <div className="rounded-lg border border-primary/25 bg-primary/8 p-3 text-sm leading-6"><strong>正在整理私人记录的公开副本。</strong><span className="text-muted-foreground"> 只有标题、正文和本页新增的公开图片会进入帖子，复盘核验字段与私密图片不会公开。</span></div> : null}
       <div id="post-editor-panel" className="grid min-w-0 gap-5">
       <Field>
-        <div className="flex flex-wrap items-center gap-3"><Label htmlFor="post-title">标题</Label><Button type="button" variant="ghost" className="min-h-11 scroll-mt-28 text-muted-foreground" aria-label="专业分析" aria-pressed={mode === "professional"} aria-controls="post-editor-panel" onClick={() => changeMode(mode === "professional" ? "simple" : "professional")}>{mode === "professional" ? "返回简易发布" : "专业分析"}</Button></div>
+        <div className="flex flex-wrap items-center gap-3"><Label htmlFor="post-title">标题</Label><Button type="button" variant="ghost" className="min-h-11 scroll-mt-28 text-muted-foreground" aria-label="专业分析" aria-pressed={mode === "professional"} aria-controls="post-editor-panel" onClick={() => changeMode(mode === "professional" ? "simple" : "professional")}><HomeGlyph kind="analysis" size={16} />{mode === "professional" ? "返回简易发布" : "专业分析"}</Button></div>
         <Input id="post-title" value={title} onChange={(event) => { setTitle(event.target.value); setErrors((current) => ({ ...current, title: undefined })); }} placeholder="这次想分享什么？" minLength={5} maxLength={120} required aria-invalid={Boolean(errors.title)} aria-describedby={errors.title ? "post-title-error" : "post-title-help"} />
         {errors.title ? <FieldMessage id="post-title-error" role="alert">{errors.title}</FieldMessage> : <p id="post-title-help" className="flex justify-between gap-3 text-xs text-muted-foreground"><span>5–120 个字符</span><span className="tabular-nums">{Array.from(title).length}/120</span></p>}
       </Field>
@@ -356,7 +359,7 @@ function PostComposerForm({ board, userId, post, source }: ComposerProps) {
             <UploadSimple aria-hidden size={16} />图片
           </Button>
           <Button type="button" variant="ghost" className="min-h-11" aria-label={`添加链接${referenceCount ? ` · ${referenceCount}` : ""}`} aria-expanded={showReferences} aria-controls="post-media-fields" onClick={() => setShowReferences((current) => !current)}><LinkSimple aria-hidden size={16} />链接{referenceCount ? ` · ${referenceCount}` : ""}</Button>
-          <Button type="button" variant="ghost" className="min-h-11" aria-label={`添加图表${chartSource.trim() || chartSymbol.trim() ? " · 1" : ""}`} aria-expanded={showChart} aria-controls="post-chart-fields" onClick={() => setShowChart((current) => !current)}><ChartLine aria-hidden size={16} />图表{chartSource.trim() || chartSymbol.trim() ? " · 1" : ""}</Button>
+          <Button type="button" variant="ghost" className="min-h-11" aria-label={`添加图表${chartSource.trim() || chartSymbol.trim() ? " · 1" : ""}`} aria-expanded={showChart} aria-controls="post-chart-fields" onClick={() => setShowChart((current) => !current)}><HomeGlyph kind="analysis" size={16} />图表{chartSource.trim() || chartSymbol.trim() ? " · 1" : ""}</Button>
           </div>
           <p id="post-images-help" className="text-xs leading-5 text-muted-foreground">支持拖入或粘贴图片 · JPG / PNG / WebP · 单张 10 MiB · {images.length + existingImages.length}/{MAX_IMAGES}</p>
           <input ref={fileInputRef} id="post-images" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(event) => {

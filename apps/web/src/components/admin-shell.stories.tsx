@@ -13,4 +13,5 @@ const meta = {
 export default meta;
 type Story=StoryObj<typeof meta>;
 export const Authorized:Story={};
+export const LongActor:Story={args:{actorName:"WaveKBResearchGovernanceAdministratorForCommunityAndKnowledgeBase"}};
 export const Denied:Story={render:()=> <main className="p-4"><h1>没有后台访问权限</h1></main>};

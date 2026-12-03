@@ -14,8 +14,21 @@ test("Next homepage reads the managed X and Discord directory without demo recor
   assert.match(repository, /cache: "no-store"/);
 });
 
+test("Next homepage exposes core research links outside the directory fetch boundary", async () => {
+  const [page, scenes] = await Promise.all([
+    read("apps/web/src/app/page.tsx"),
+    read("apps/web/src/components/home-feature-scenes.tsx"),
+  ]);
+  assert.match(page, /href="#home-community"/);
+  assert.match(page, /href="\/community\/idea_sharing\/new"/);
+  assert.match(`${page}\n${scenes}`, /href="\/knowledge#knowledge-search"/);
+  assert.match(scenes, /href="\/community\/question_answers\/new"/);
+  assert.match(page, /<Suspense\b[\s\S]*?<PublicDirectory\s*\/>\s*<\/Suspense>/);
+  assert.doesNotMatch(page, /export default async function HomePage/);
+});
+
 test("knowledge images and extension books are locally published and audited", async () => {
-  const [page, books, detail, readingModel, viewer, sync, audit, library] = await Promise.all([
+  const [page, books, detail, readingModel, viewer, sync, audit, library, bookCatalog] = await Promise.all([
     read("apps/web/src/app/knowledge/[id]/page.tsx"),
     read("apps/web/src/app/knowledge/books/page.tsx"),
     read("apps/web/src/app/knowledge/books/[id]/page.tsx"),
@@ -24,6 +37,7 @@ test("knowledge images and extension books are locally published and audited", a
     read("apps/web/scripts/sync-legacy-assets.mjs"),
     read("apps/web/scripts/check-knowledge-assets.mjs"),
     read("knowledge/source/library.json"),
+    read("apps/web/src/lib/knowledge/book-catalog.ts"),
   ]);
   assert.match(page, /NEXT_PUBLIC_KNOWLEDGE_ASSET_BASE_URL/);
   assert.doesNotMatch(page, /legacySiteUrl/);
@@ -35,7 +49,8 @@ test("knowledge images and extension books are locally published and audited", a
   assert.match(audit, /content-type/);
   assert.match(audit, /application\/pdf/);
   assert.match(books, /知识库图书/);
-  assert.match(books, /以第11版原书为主，保留第10版补充与版本对照/);
+  assert.match(books, /getKnowledgeBookCatalog\(data\)/);
+  assert.match(bookCatalog, /第\s*10\s*版补充与版本对照/);
   assert.match(detail, /buildBookReadingModel/);
   assert.match(detail, /model\.hero\.primaryLabel/);
   assert.match(readingModel, /开始网页阅读/);

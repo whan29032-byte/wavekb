@@ -2,9 +2,9 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { MagnifyingGlass } from "@phosphor-icons/react";
 import { Input, Label } from "@wavekb/ui";
 import { BookReadingLink } from "./book-reading-link";
+import { SiteGlyph } from "./home-glyph";
 
 export type BookSearchItem = {
   id: string;
@@ -69,7 +69,7 @@ export function BookSearch({ bookId, items, placeholder = "搜索本书章节、
         <div className="grid gap-2">
           <Label id={`${bookId}-search-title`} htmlFor={`${bookId}-search`} className="text-sm font-semibold">搜索本书</Label>
           <div className="relative max-w-2xl">
-            <MagnifyingGlass aria-hidden size={19} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <SiteGlyph kind="search" size={19} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input id={`${bookId}-search`} type="search" disabled={!hydrated} aria-describedby={`${bookId}-search-hint`} value={query} onChange={(event) => updateQuery(event.target.value)} placeholder={placeholder} className="pl-10" />
           </div>
         </div>
@@ -83,7 +83,7 @@ export function BookSearch({ bookId, items, placeholder = "搜索本书章节、
             const bookPath = `/knowledge/books/${bookId}`;
             const href = item.href.startsWith(`${bookPath}#`) ? item.href.slice(bookPath.length) : item.href;
             return (
-              <BookReadingLink key={item.id} href={href} className="grid min-h-11 gap-1 px-4 py-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary">
+              <BookReadingLink key={item.id} href={href} data-analytics-event="reading_search" data-analytics-area="library" className="grid min-h-11 gap-1 px-4 py-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary">
                 <span className="flex flex-wrap items-baseline justify-between gap-2"><strong className="text-sm"><Highlight text={item.title} query={query.trim()} /></strong><span className="text-xs text-muted-foreground">{item.meta}</span></span>
                 <span className="text-xs leading-5 text-muted-foreground"><Highlight text={snippet} query={query.trim()} /></span>
               </BookReadingLink>

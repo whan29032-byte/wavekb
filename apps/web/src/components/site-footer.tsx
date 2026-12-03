@@ -3,12 +3,12 @@ import { AcademyBrand } from "./academy-brand";
 
 export function SiteFooter() {
   return (
-    <footer className="academy-site-footer border-t border-border bg-surface-subtle/55">
+    <footer className="academy-site-footer border-t border-border bg-surface">
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 md:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div className="grid gap-3">
-          <AcademyBrand compact />
+          <AcademyBrand />
           <p className="max-w-[58ch] text-sm leading-6 text-muted-foreground">
-            学园都市汇集知识、规则、证据、讨论、课程与导师服务，并保持同一套账户和安全边界。
+            艾略特波浪理论社区、图书馆和研究工具。
           </p>
         </div>
         <nav aria-label="网站数据与服务说明" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">

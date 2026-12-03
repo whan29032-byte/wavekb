@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL?.replace(/\/$/, "");
 const localBaseUrl = "http://127.0.0.1:3100";
 const acceptanceClientIp = process.env.E2E_POSTING_CLIENT_IP;
+const crossBrowser = process.env.WAVEKB_CROSS_BROWSER === "1";
 const fixture = process.env.TLINE_E2E_FIXTURE === "1";
 if (fixture && (externalBaseUrl || process.env.TLINE_LIVE_ACCEPTANCE === "1")) throw new Error("Fixture mode cannot use an external or live server");
 if (fixture && !process.env.TLINE_E2E_OWNER) process.env.TLINE_E2E_OWNER = randomUUID();
@@ -30,6 +31,10 @@ export default defineConfig({
   projects: [
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+    ...(crossBrowser ? [
+      { name: "desktop-firefox", use: { ...devices["Desktop Firefox"] } },
+      { name: "desktop-webkit", use: { ...devices["Desktop Safari"] } },
+    ] : []),
   ],
   webServer: externalBaseUrl ? undefined : {
     command: fixture ? `node scripts/start-tline-e2e.mjs ${process.env.TLINE_E2E_STANDALONE === "1" ? "standalone" : "dev"} --hostname 127.0.0.1 --port 3100` : "pnpm dev --hostname 127.0.0.1 --port 3100",

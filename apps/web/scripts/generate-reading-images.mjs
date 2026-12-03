@@ -75,7 +75,14 @@ const helperProjection = /\/\* BEGIN BUNDLED PUBLIC WORKER HELPERS \*\/[\s\S]*?\
 if ([...workerSource.matchAll(helperProjection)].length !== 1) throw new Error("Missing or duplicate public worker helper projection");
 const helpers = ["sw-policy.js", "sw-reading-images.js"].map((name) => fs.readFileSync(path.join(appRoot, "public", name), "utf8")).join("\n");
 const helperBundle = `/* BEGIN BUNDLED PUBLIC WORKER HELPERS */\n${helpers}\n/* END BUNDLED PUBLIC WORKER HELPERS */`;
-fs.writeFileSync(workerPath, workerSource.replace(sizeProjection, readingImageSizeScript(results)).replace(helperProjection, () => helperBundle));
+const offlineProjection = /\/\* BEGIN BUNDLED OFFLINE DOCUMENT \*\/[\s\S]*?\/\* END BUNDLED OFFLINE DOCUMENT \*\//g;
+if ([...workerSource.matchAll(offlineProjection)].length !== 1) throw new Error("Missing or duplicate offline document projection");
+const offlineDocument = fs.readFileSync(path.join(appRoot, "public/offline.html"), "utf8");
+const offlineBundle = `/* BEGIN BUNDLED OFFLINE DOCUMENT */\nvar OFFLINE_DOCUMENT = ${JSON.stringify(offlineDocument)};\n/* END BUNDLED OFFLINE DOCUMENT */`;
+fs.writeFileSync(workerPath, workerSource
+  .replace(sizeProjection, readingImageSizeScript(results))
+  .replace(helperProjection, () => helperBundle)
+  .replace(offlineProjection, () => offlineBundle));
 const originalBytes = results.reduce((sum, asset) => sum + asset.source_bytes, 0);
 const derivedBytes = results.reduce((sum, asset) => sum + asset.webp_bytes, 0);
 console.log(`Verified ${results.length} native-size, pixel-identical WebP reading images: ${originalBytes} -> ${derivedBytes} bytes (${((1 - derivedBytes / originalBytes) * 100).toFixed(2)}% less); originals unchanged; ${(performance.now() - start).toFixed(0)} ms.`);

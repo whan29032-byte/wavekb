@@ -5,10 +5,34 @@
   display: none;
 }
 
+.academy-admin-shell__nav {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+
+:where(.academy-admin-shell__workspace main) h1 {
+  font-family: var(--font-editorial);
+  font-weight: var(--weight-editorial);
+  letter-spacing: normal;
+  line-height: var(--leading-editorial);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
 @media (min-width: 64rem) {
-  .academy-admin-shell__workspace > aside {
+  .academy-admin-shell__workspace {
+    grid-template-columns: clamp(12rem, 22%, 15rem) minmax(0, 1fr);
+  }
+
+  .academy-admin-shell__rail {
+    position: sticky;
+    inset-block-start: 0;
+    align-self: start;
+    max-block-size: 100dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  #academy-admin-content { scroll-margin-top: 4rem; }
+
+  .academy-admin-shell__nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

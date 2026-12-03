@@ -3,25 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#03172a">
+<meta name="theme-color" content="#1a1527">
 <title>暂时离线 | 学园都市</title>
 <style>
-:root{color-scheme:dark;background:#03172a;color:#f4f9ff}
-body{margin:0;font:16px/1.7 system-ui,sans-serif}
-main{box-sizing:border-box;max-width:38rem;margin:clamp(3rem,18vh,10rem) auto;padding:1.5rem}
-.brand,a{color:#68dcf5}
-h1{font-size:1.75rem;line-height:1.3}
-p{color:#bed0df}
-a{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:.25em}
-a:focus-visible{outline:2px solid #68dcf5;outline-offset:4px;border-radius:.25rem}
+:root {
+  /* Local copies of the homepage tokens keep this document standalone. */
+  --background: #1a1527;
+  --foreground: #f5f0fc;
+  --showcase-surface: #826ee6;
+  --showcase-panel: #fff;
+  --showcase-glow: #efeaff;
+  --showcase-action: #292929;
+  color-scheme: dark;
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--showcase-surface) 35%, var(--background)), transparent 72%), var(--background);
+  color: var(--foreground);
+}
+
+body {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  font: 1rem/1.7 "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+}
+
+main {
+  box-sizing: border-box;
+  width: min(100%, 42rem);
+  margin: auto;
+  padding: clamp(3rem, 10vh, 6rem) 1rem;
+  text-align: center;
+}
+
+.brand {
+  margin: 0 0 1.5rem;
+  font-size: .875rem;
+}
+
+h1 {
+  margin: 0;
+  font-family: "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", SimSun, Georgia, serif;
+  font-size: clamp(2.25rem, 8vw, 4.5rem);
+  font-weight: 500;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.lead { margin: 1rem auto 1.75rem; }
+
+a {
+  display: inline-flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  padding: .5rem 1.25rem;
+  background: var(--showcase-panel);
+  color: var(--showcase-action);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+a:hover { background: var(--showcase-glow); }
+a:focus-visible { outline: 2px solid var(--showcase-panel); outline-offset: 4px; }
 </style>
 </head>
 <body>
 <main>
-<div class="brand"><strong>学园都市</strong> / <span lang="en">ACADEMY CITY</span></div>
+<p class="brand"><strong>学园都市</strong> / <span lang="en">ACADEMY CITY</span></p>
 <h1>当前网络不可用</h1>
-<p>恢复连接后，可继续阅读波浪理论知识库。</p>
-<a href="/knowledge">重新打开知识库</a>
+<p class="lead">恢复连接后，可继续阅读波浪理论知识库。</p>
+<a href="/knowledge" tabindex="0">重新打开知识库</a>
 </main>
 </body>
 </html>

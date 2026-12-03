@@ -1,0 +1,85 @@
+.scene {
+  --scene-ink: light-dark(#202020, var(--foreground));
+  --scene-muted: light-dark(#514b5c, var(--muted-foreground));
+  position: relative;
+  scroll-margin-block-start: 1rem;
+  background: light-dark(var(--scene-paper), color-mix(in srgb, var(--background) 84%, var(--scene-accent)));
+  color: var(--scene-ink);
+}
+
+.frame {
+  display: grid;
+  min-block-size: 100svh;
+  max-inline-size: 90rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: clamp(1.5rem, 4svh, 2.75rem);
+  margin-inline: auto;
+  padding: clamp(2.5rem, 8svh, 5rem) var(--site-gutter) clamp(2rem, 6svh, 4rem);
+}
+
+.art {
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+  align-content: center;
+  justify-items: center;
+}
+
+.copy {
+  display: grid;
+  min-inline-size: 0;
+  justify-items: center;
+  gap: clamp(.5rem, 1.65svh, 1.125rem);
+  text-align: center;
+}
+
+.copy h2 {
+  max-inline-size: 100%;
+  font-family: var(--font-editorial);
+  font-size: clamp(2.125rem, calc(.5rem + 5.75vw), 5.75rem);
+  font-weight: var(--weight-editorial);
+  line-height: var(--leading-editorial);
+  overflow-wrap: anywhere;
+}
+
+.copy p {
+  max-inline-size: min(100%, 30ic);
+  color: var(--scene-muted);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+.copy a {
+  --background: var(--scene-paper);
+  --primary: var(--showcase-action);
+  --primary-hover: var(--showcase-action-hover);
+  --primary-foreground: var(--showcase-on-action);
+  --ring: light-dark(var(--scene-accent), var(--showcase-ring));
+}
+
+@media (max-width: 47.5rem) {
+  .frame {
+    grid-template-rows: auto auto;
+    align-content: start;
+    gap: 1.75rem;
+    padding-block: clamp(3.5rem, 11svh, 6rem) 3rem;
+  }
+
+  .art { min-block-size: 50svh; }
+  .copy h2 { font-size: clamp(2.25rem, 13vw, 3.75rem); }
+}
+
+@media (min-width: 58rem) and (min-height: 42rem) {
+  .copy { min-block-size: 29svh; align-content: start; }
+  .copy h2 { display: grid; min-block-size: min(17svh, 10rem); align-items: center; }
+}
+
+@media (min-width: 58rem) and (min-height: 42rem) and (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-wavekb-reduce-motion="true"])) .scene[data-nyatwa-scene]:has(> .frame) { min-block-size: 118svh; }
+  :global(html:not([data-wavekb-reduce-motion="true"])) .scene[data-nyatwa-scene] .frame {
+    position: sticky;
+    inset-block-start: 0;
+  }
+}

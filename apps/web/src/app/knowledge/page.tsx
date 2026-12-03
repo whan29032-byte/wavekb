@@ -2,18 +2,17 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { ReadingPriorityLink as Link } from "@/components/reading-priority-link";
-import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
+import { ArrowDown, ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import { knowledgeData } from "@wavekb/knowledge";
-import { Badge, Card, PageHeader } from "@wavekb/ui";
+import { Button, PageHeader } from "@wavekb/ui";
+import { SiteGlyph } from "@/components/home-glyph";
 import { KnowledgeExplorer } from "@/components/knowledge-explorer";
-import { getKnowledgeBookCatalog } from "@/lib/knowledge/book-catalog";
-import { buildLibrarySearchDocuments } from "@/lib/knowledge/book-reading";
-import { knowledgePageSourceLabels, sourceEditionLabel } from "@/lib/knowledge/source-labels";
+import { getKnowledgeBookCatalog, UNIT_BOOK_ID } from "@/lib/knowledge/book-catalog";
 import { publicMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = publicMetadata({
   title: "知识库",
-  description: "选择图书并通过书内搜索、主题、问题和章节阅读已核验的波浪理论知识。",
+  description: "搜索波浪理论的规则和整理条目，或按书查阅原页、图表与扩展资料。",
   path: "/knowledge",
 });
 
@@ -23,82 +22,49 @@ function assetUrl(assetPath: string) {
 }
 
 export default function KnowledgePage() {
-  const data = knowledgeData();
-  const books = getKnowledgeBookCatalog(data);
-  const coreCount = data.pages.filter((page) => page.kind === "core").length;
-  const pageItems = data.pages.map(({ id, title, kind, parent, sections, search_terms, source_refs }) => ({
-      id,
-      title,
-      kind,
-      parent,
-      label: kind === "core" ? `补充与版本对照 · ${knowledgePageSourceLabels({ source_refs }).join(" / ")}` : "辅助资料",
-      searchText: [
-        ...sections.flatMap((section) => [...section.paragraphs, ...section.items]),
-        ...search_terms,
-        ...source_refs.flatMap((source) => [source.chapter, source.section, source.source_id, ...source.figures]),
-      ].join(" "),
-    }));
-  const documents = buildLibrarySearchDocuments(data);
-  const listItems = [
-    ...books.flatMap((book) => [{
-      id: `book-${book.id}`,
-      title: book.title,
-      kind: book.role === "core" ? "core" as const : "candidate" as const,
-      parent: null,
-      href: book.href,
-      label: `${book.label} · ${book.edition}`,
-      searchText: [book.edition, book.description, ...book.topics].join(" "),
-    }, ...(book.kind === "core" ? pageItems.filter((item) => item.kind === "core") : documents.filter((document) => document.bookId === book.id).map((document) => ({
-      id: document.id,
-      title: `${document.bookTitle} · ${document.title}`,
-      kind: "generated" as const,
-      parent: null,
-      href: document.href,
-      label: book.source.source_kind === "original_pdf" ? `${sourceEditionLabel(book.source.source_id, book.source.edition)}原书文字层提取 · 未逐页核验` : "蒸馏生成页面",
-      searchText: document.text,
-    })))]),
-    ...pageItems.filter((item) => item.kind !== "core"),
-  ];
+  const books = getKnowledgeBookCatalog(knowledgeData());
+  const unitBook = `/knowledge/books/${UNIT_BOOK_ID}`;
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-12 px-4 py-10 md:px-6 md:py-14">
+    <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 md:px-6 md:py-12">
       <PageHeader
-        eyebrow="Knowledge library"
         title="知识库"
-        description="选择一本书，再通过书内搜索、主题、问题或原书章节定位内容。所有核心结论都保留来源与失效边界。"
-        actions={<p className="text-sm tabular-nums text-muted-foreground"><strong className="text-foreground">{coreCount}</strong> 个已整理知识条目</p>}
+        description="检索波浪理论的规则与案例，按原书版次和页码核对证据。"
+        className="pb-4 md:pb-5"
       />
 
-      <KnowledgeExplorer items={listItems} />
+      <nav aria-label="知识库索引" className="-mt-3 flex flex-wrap gap-x-2">
+        <Button asChild variant="ghost"><a href="#book-shelf">按书查阅 <ArrowDown aria-hidden size={16} /></a></Button>
+        <Button asChild variant="ghost"><a href={`${unitBook}?section=questions#core-questions`}><SiteGlyph kind="question" size={17} />按问题查阅</a></Button>
+        <Button asChild variant="ghost"><a href={`${unitBook}?section=chapters#core-chapters`}><SiteGlyph kind="source" size={17} />按章节查阅</a></Button>
+      </nav>
 
-      <section className="grid gap-5" aria-labelledby="book-shelf-title">
-        <header className="grid gap-1">
-          <span className="eyebrow">Reading sources</span>
-          <h2 id="book-shelf-title" className="text-2xl font-semibold tracking-tight">选择一本书</h2>
-          <p className="text-sm leading-6 text-muted-foreground">第11版原书为主；第10版补充与版本对照保留现有整理条目，其他资料用于交叉阅读。文字、图表和页码均保留真实来源版次。</p>
+      <KnowledgeExplorer />
+
+      <section id="book-shelf" tabIndex={-1} className="grid min-w-0 scroll-mt-24 gap-3" aria-labelledby="book-shelf-title">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="book-shelf-title" className="type-editorial text-heading">选择一本书</h2>
+          <Button asChild variant="outline"><Link href="/knowledge/books"><SiteGlyph kind="library" size={17} />浏览图书馆</Link></Button>
         </header>
-        <div className="grid gap-4 lg:grid-cols-3">
+        <ul role="list" className="divide-y divide-border border-y border-border">
           {books.map((book) => (
-            <Card asChild key={book.id} variant="interactive" padding="sm" className="group">
-              <Link href={book.href} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-4">
-                <div className="relative aspect-[.71] overflow-hidden rounded-[var(--radius-control)] border border-border bg-surface-subtle">
-                  <Image src={assetUrl(book.coverPath)} alt={`${book.title}封面`} fill sizes="6.5rem" className="object-contain" />
+            <li key={book.id}>
+              <Link href={book.href} className="group grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[clamp(.5rem,2vw,1rem)] rounded-control px-2 py-3 hover:bg-surface-subtle">
+                <div className="relative aspect-[.71] w-[min(3rem,15vw)] overflow-hidden rounded-control border border-border bg-surface-subtle">
+                  <Image src={assetUrl(book.coverPath)} alt={`${book.title}封面`} fill sizes="(max-width: 319px) 15vw, 3rem" className="object-contain" />
                 </div>
-                <span className="grid min-w-0 content-start gap-2">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <Badge variant={book.role === "core" ? "primary" : "neutral"} size="sm">{book.label}</Badge>
-                    <span className="text-xs text-muted-foreground">{book.edition}</span>
-                  </span>
-                  <strong className="text-lg leading-6 group-hover:text-primary">{book.title}</strong>
-                  <span className="line-clamp-3 text-sm leading-6 text-muted-foreground">{book.description}</span>
-                  <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-foreground">{book.itemCount} {book.itemLabel}<ArrowRight aria-hidden size={14} className="transition-transform group-hover:translate-x-0.5" /></span>
-                </span>
+                <div className="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
+                  <h3 className="type-editorial text-base group-hover:text-primary sm:text-lg">{book.title}</h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground tabular-nums">
+                    {book.edition} · {book.itemCount} {book.itemLabel}
+                  </p>
+                </div>
+                <ArrowRight aria-hidden size={16} className="text-muted-foreground group-hover:text-primary" />
               </Link>
-            </Card>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
-
     </main>
   );
 }

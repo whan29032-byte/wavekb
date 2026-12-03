@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ChartLineUp, LockKey, Plus, Robot } from "@phosphor-icons/react/dist/ssr";
+import { Plus } from "@phosphor-icons/react/dist/ssr";
 import { PRIVATE_ENTRY_KINDS, plainTextExcerpt, type PrivateEntryKind } from "@wavekb/domain";
 import { Button } from "@wavekb/ui";
+import { SiteGlyph } from "@/components/home-glyph";
 import { Pagination } from "@/components/pagination";
 import { paginationHref, parsePage } from "@/lib/pagination";
 import { listPrivateEntries, listWorkbenchAnalyses } from "@/lib/workbench/server-repository";
@@ -43,13 +44,13 @@ export async function LegacyWorkbenchHome({ actorId, searchParams }: LegacyWorkb
     <main className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:px-6 md:py-14">
       <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="grid gap-2">
-          <span className="flex items-center gap-2 text-sm font-semibold text-primary"><LockKey aria-hidden size={18} weight="duotone" />仅当前账号可见</span>
+          <span className="flex items-center gap-2 text-sm font-semibold text-primary"><SiteGlyph kind="security" size={18} className="shrink-0" />仅当前账号可见</span>
           <h1 className="text-3xl font-semibold tracking-[-0.035em] md:text-4xl">交易工作台</h1>
           <p className="max-w-[65ch] text-sm leading-6 text-muted-foreground">集中保存分析流程、复盘、交易日记和研究草稿。公开发布会生成独立副本，不会暴露私人核验字段。</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="secondary"><Link href="/workbench/ai"><Robot aria-hidden size={18} />AI 模型</Link></Button>
-          <Button asChild><Link href="/workbench/analysis/new?step=0"><ChartLineUp aria-hidden size={18} />新建分析</Link></Button>
+          <Button asChild variant="secondary"><Link href="/workbench/ai"><SiteGlyph kind="assistant" size={18} />AI 模型</Link></Button>
+          <Button asChild><Link href="/workbench/analysis/new?step=0"><SiteGlyph kind="analysis" size={18} />新建分析</Link></Button>
           <Button asChild size="large"><Link href="/workbench/entries/new?kind=review"><Plus aria-hidden size={18} />新建记录</Link></Button>
         </div>
       </header>
@@ -91,7 +92,7 @@ export async function LegacyWorkbenchHome({ actorId, searchParams }: LegacyWorkb
         </section>
       ) : (
         <section className="grid place-items-center gap-4 rounded-xl border border-dashed bg-surface px-5 py-14 text-center">
-          <div className="grid size-12 place-items-center rounded-xl bg-muted text-primary"><LockKey aria-hidden size={24} weight="duotone" /></div>
+          <div className="grid size-12 place-items-center rounded-xl bg-muted text-primary"><SiteGlyph kind="security" /></div>
           <div><h2 className="font-semibold">{entryPage > 1 ? "本页没有私人记录" : `还没有${kind ? kindLabels[kind] : "私人记录"}`}</h2><p className="mt-1 text-sm text-muted-foreground">{entryPage > 1 ? "请返回上一页查看较新的记录。" : "从一次真实判断开始，之后可以继续编辑或整理成公开副本。"}</p></div>
           <Button asChild variant="secondary"><Link href={`/workbench/entries/new?kind=${kind || "review"}`}>{entryPage > 1 ? "创建记录" : "创建第一条记录"}</Link></Button>
         </section>

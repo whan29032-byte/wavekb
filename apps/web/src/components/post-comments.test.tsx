@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PostComment } from "@wavekb/domain";
@@ -11,6 +11,11 @@ const props = {
   actorProfile: null,
   commentsEnabled: true,
   activeMember: true,
+};
+const replyableComment: PostComment = {
+  id: "33333333-3333-4333-8333-333333333333", post_id: props.postId, author_id: props.actorId,
+  parent_id: null, marker_key: null, body: "这一浪的失效点在哪里？", status: "visible",
+  created_at: "2026-11-26T00:00:00.000Z", updated_at: "2026-11-26T00:00:00.000Z", profiles: null,
 };
 
 describe("PostComments hydration guard", () => {
@@ -66,5 +71,45 @@ describe("PostComments hydration guard", () => {
     view.rerender(<PostComments {...props} comments={[comment]} markerKey={markerKey} />);
     expect(screen.getByRole("heading", { name: "这笔成交的讨论" })).toBeDefined();
     expect(screen.getByRole("link", { name: "查看全部评论" }).getAttribute("href")).toBe(`/community/post/${props.postId}#comments-title`);
+  });
+
+  it("offers the comment composer and moves focus between a reply and its trigger", () => {
+    render(<PostComments {...props} comments={[replyableComment]} />);
+    const composer = screen.getByRole("textbox", { name: "发表评论" });
+    expect(screen.getByRole("link", { name: "参与讨论" }).getAttribute("href")).toBe(`#${composer.id}`);
+    fireEvent.change(composer, { target: { value: "我的草稿" } });
+
+    const reply = screen.getByRole("button", { name: "回复" });
+    fireEvent.click(reply);
+    expect(document.activeElement).toBe(composer);
+    expect(composer.getAttribute("aria-describedby")).toContain("comment-reply-context");
+    expect(screen.getByRole("button", { name: "发布回复" })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "取消回复" }));
+    expect(document.activeElement).toBe(reply);
+    expect((composer as HTMLTextAreaElement).value).toBe("我的草稿");
+  });
+
+  it("keeps owner deletion when comments are closed without offering a reply action", () => {
+    render(<PostComments {...props} comments={[replyableComment]} commentsEnabled={false} />);
+    expect(screen.queryByRole("button", { name: "回复" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "参与讨论" })).toBeNull();
+    expect(screen.getByRole("button", { name: "删除" })).toBeDefined();
+  });
+
+  it("keeps a paginated fill discussion as the return destination for activation", () => {
+    const markerKey = "ab".repeat(16);
+    render(<PostComments {...props} activeMember={false} markerKey={markerKey} page={2} comments={[replyableComment]} />);
+    const href = screen.getByRole("link", { name: "激活 UID 后发表评论" }).getAttribute("href");
+    const activation = new URL(href!, "https://wavekb.test");
+    expect(activation.pathname).toBe("/activate-uid");
+    expect(activation.searchParams.get("next")).toBe(`/community/post/${props.postId}?marker=${markerKey}&page=2#post-discussion`);
+    expect(screen.queryByRole("button", { name: "回复" })).toBeNull();
+  });
+
+  it("offers the discussion's first page from an empty later page", () => {
+    render(<PostComments {...props} page={4} />);
+    expect(screen.getByText("这一页没有评论。")).toBeDefined();
+    expect(screen.getByRole("link", { name: "返回评论首页" }).getAttribute("href")).toBe(`/community/post/${props.postId}#post-discussion`);
   });
 });

@@ -408,34 +408,9 @@ var ASSET_CACHE = "wavekb-assets-" + CACHE_VERSION;
 var OFFLINE_URL = "/offline.html";
 // Keep the account-free fallback identical to public/offline.html. Bundling it
 // avoids an extra network request before this worker can control a first visit.
-var OFFLINE_DOCUMENT = `<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#03172a">
-<title>暂时离线 | 学园都市</title>
-<style>
-:root{color-scheme:dark;background:#03172a;color:#f4f9ff}
-body{margin:0;font:16px/1.7 system-ui,sans-serif}
-main{box-sizing:border-box;max-width:38rem;margin:clamp(3rem,18vh,10rem) auto;padding:1.5rem}
-.brand,a{color:#68dcf5}
-h1{font-size:1.75rem;line-height:1.3}
-p{color:#bed0df}
-a{display:inline-flex;min-height:44px;align-items:center;text-underline-offset:.25em}
-a:focus-visible{outline:2px solid #68dcf5;outline-offset:4px;border-radius:.25rem}
-</style>
-</head>
-<body>
-<main>
-<div class="brand"><strong>学园都市</strong> / <span lang="en">ACADEMY CITY</span></div>
-<h1>当前网络不可用</h1>
-<p>恢复连接后，可继续阅读波浪理论知识库。</p>
-<a href="/knowledge">重新打开知识库</a>
-</main>
-</body>
-</html>
-`;
+/* BEGIN BUNDLED OFFLINE DOCUMENT */
+var OFFLINE_DOCUMENT = "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<meta name=\"theme-color\" content=\"#1a1527\">\n<title>暂时离线 | 学园都市</title>\n<style>\n:root {\n  /* Local copies of the homepage tokens keep this document standalone. */\n  --background: #1a1527;\n  --foreground: #f5f0fc;\n  --showcase-surface: #826ee6;\n  --showcase-panel: #fff;\n  --showcase-glow: #efeaff;\n  --showcase-action: #292929;\n  color-scheme: dark;\n  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--showcase-surface) 35%, var(--background)), transparent 72%), var(--background);\n  color: var(--foreground);\n}\n\nbody {\n  display: grid;\n  min-height: 100vh;\n  min-height: 100svh;\n  margin: 0;\n  font: 1rem/1.7 \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", system-ui, sans-serif;\n}\n\nmain {\n  box-sizing: border-box;\n  width: min(100%, 42rem);\n  margin: auto;\n  padding: clamp(3rem, 10vh, 6rem) 1rem;\n  text-align: center;\n}\n\n.brand {\n  margin: 0 0 1.5rem;\n  font-size: .875rem;\n}\n\nh1 {\n  margin: 0;\n  font-family: \"Songti SC\", \"Noto Serif CJK SC\", \"Noto Serif SC\", SimSun, Georgia, serif;\n  font-size: clamp(2.25rem, 8vw, 4.5rem);\n  font-weight: 500;\n  line-height: 1.2;\n  text-wrap: balance;\n}\n\n.lead { margin: 1rem auto 1.75rem; }\n\na {\n  display: inline-flex;\n  box-sizing: border-box;\n  max-width: 100%;\n  min-height: 44px;\n  align-items: center;\n  justify-content: center;\n  border-radius: 9999px;\n  padding: .5rem 1.25rem;\n  background: var(--showcase-panel);\n  color: var(--showcase-action);\n  font-weight: 700;\n  text-decoration: none;\n}\n\na:hover { background: var(--showcase-glow); }\na:focus-visible { outline: 2px solid var(--showcase-panel); outline-offset: 4px; }\n</style>\n</head>\n<body>\n<main>\n<p class=\"brand\"><strong>学园都市</strong> / <span lang=\"en\">ACADEMY CITY</span></p>\n<h1>当前网络不可用</h1>\n<p class=\"lead\">恢复连接后，可继续阅读波浪理论知识库。</p>\n<a href=\"/knowledge\" tabindex=\"0\">重新打开知识库</a>\n</main>\n</body>\n</html>\n";
+/* END BUNDLED OFFLINE DOCUMENT */
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(SHELL_CACHE).then(function (cache) {

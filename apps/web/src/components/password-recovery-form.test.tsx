@@ -30,6 +30,8 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://local-preview.test");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "local-preview-public-key");
   window.history.replaceState({}, "", "/recover");
   mocks.verifyOtp.mockResolvedValue({ data: { session: null }, error: null });
   mocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
@@ -46,8 +48,21 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
   mocks.verifiedCallback = null;
   mocks.capturedSession = null;
+});
+
+it("keeps the recovery form available when the auth service is unconfigured", () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
+
+  render(<PasswordRecoveryForm />);
+
+  expect(screen.getByLabelText("注册邮箱")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "发送重置链接" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("status").textContent).toBe("密码重置服务暂时不可用，请稍后再试。");
+  expect(mocks.watchVerifiedCallback).not.toHaveBeenCalled();
 });
 
 it("verifies a recovery token hash and opens the new-password form", async () => {

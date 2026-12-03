@@ -136,6 +136,7 @@ jobs:
           node --test tests/ai-gateway-packaging.test.mjs tests/deploy-preflight.test.mjs tests/deploy-workflow.test.mjs tests/hermes-theory-artifact.test.mjs tests/hermes-private-research-postgres.test.mjs tests/wave-analysis-images-postgres.test.mjs tests/trading-leaderboard.test.mjs tests/trading-leaderboard-postgres.test.mjs tests/multi-exchange-trading-postgres.test.mjs tests/trade-chart-private-postgres.test.mjs tests/trading-release-preflight.test.mjs tests/reward-lottery-postgres.test.mjs tests/mentor-checkout-postgres.test.mjs tests/mentor-notification-postgres.test.mjs tests/admin-mentor-publish-postgres.test.mjs tests/mentor-service-lifecycle-postgres.test.mjs tests/youtube-sync-postgres.test.mjs tests/youtube-policy-consent-postgres.test.mjs tests/admin-payment-hardening-postgres.test.mjs tests/mentor-payment-webhook.test.mjs tests/mentor-checkout-function.test.mjs tests/membership-foundation-postgres.test.mjs tests/membership-commerce-postgres.test.mjs tests/membership-payment-functions.test.mjs tests/membership-benefits-postgres.test.mjs tests/membership-wallet-postgres.test.mjs tests/membership-wallet-functions.test.mjs
           node scripts/trading-release-preflight.mjs --static
           node --test tests/public-strategy-snapshots-postgres.test.mjs
+          node --test tests/site-analytics-postgres.test.mjs
 
       - name: Package immutable gateway release
         run: |
@@ -591,6 +592,56 @@ jobs:
             sleep 2
           done
           test "$schema" = "$EXPECTED_SCHEMA_VERSION"
+
+      - name: Apply and verify the additive analytics schema
+        id: analytics_schema
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          EXPECTED_SCHEMA_VERSION: ${{ steps.database_schema.outputs.marker }}
+        run: |
+          set -Eeuo pipefail
+          test -n "$SUPABASE_DB_URL"
+          [[ "$EXPECTED_SCHEMA_VERSION" =~ ^[0-9]{12}$ ]]
+          node --input-type=module -e 'import { assertProductionMigrationConnection } from "./scripts/wavekb-database-backup.mjs"; assertProductionMigrationConnection(process.env.SUPABASE_DB_URL);'
+          read_schema_marker() {
+            psql "$SUPABASE_DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c 'select public.wavekb_schema_version();' | tr -d '[:space:]'
+          }
+          test "$(read_schema_marker)" = "$EXPECTED_SCHEMA_VERSION"
+          psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/202612030001_site_analytics.sql
+          analytics_schema_ready=$(psql "$SUPABASE_DB_URL" -X -A -t -v ON_ERROR_STOP=1 <<'SQL' | tr -d '[:space:]'
+          with analytics_tables(table_oid) as (
+            values (to_regclass('public.site_analytics_events')), (to_regclass('public.site_analytics_retention'))
+          ), api_roles(role_name) as (
+            values ('anon'::name), ('authenticated'::name), ('service_role'::name)
+          ), analytics_rpcs(rpc_oid, allowed_role) as (
+            values (to_regprocedure('public.record_site_analytics(jsonb)'), 'service_role'::name),
+                   (to_regprocedure('public.prune_site_analytics()'), 'service_role'::name),
+                   (to_regprocedure('public.get_site_analytics(integer)'), 'authenticated'::name)
+          ), analytics_indexes(index_oid) as (
+            values (to_regclass('public.site_analytics_events_day_idx')),
+                   (to_regclass('public.site_analytics_events_session_day_idx'))
+          )
+          select
+            (select count(*) = 2 from analytics_tables t join pg_class c on c.oid = t.table_oid
+              where c.relkind = 'r' and c.relrowsecurity)
+            and not exists (
+              select 1 from analytics_tables t cross join api_roles a
+              where has_any_column_privilege(a.role_name, t.table_oid, 'SELECT,INSERT,UPDATE,REFERENCES')
+                or has_table_privilege(a.role_name, t.table_oid, 'DELETE,TRUNCATE,TRIGGER')
+            )
+            and (select count(*) = 3 from analytics_rpcs r join pg_proc p on p.oid = r.rpc_oid
+              join pg_class c on c.oid = to_regclass('public.site_analytics_events') and c.relowner = p.proowner
+              where p.prosecdef and p.proconfig @> array['search_path=""']
+                and has_function_privilege(r.allowed_role, r.rpc_oid, 'EXECUTE')
+                and not exists (select 1 from api_roles a where a.role_name <> r.allowed_role
+                  and has_function_privilege(a.role_name, r.rpc_oid, 'EXECUTE')))
+            and (select count(*) = 2 from analytics_indexes d join pg_index i on i.indexrelid = d.index_oid
+              where i.indrelid = to_regclass('public.site_analytics_events') and i.indisvalid)
+            as ready;
+          SQL
+          )
+          test "$analytics_schema_ready" = t
+          test "$(read_schema_marker)" = "$EXPECTED_SCHEMA_VERSION"
 
       - name: Upload gateway archive and systemd units
         env:

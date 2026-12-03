@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { AccountNavigation } from "./account-navigation";
 import { notifyIdentityChanged } from "@/lib/member/identity-events";
@@ -65,6 +65,22 @@ it("uses the owner's personal center on desktop and mobile, without direct VIP t
   await waitFor(() => expect(screen.getAllByRole("link", { name: /个人中心/ }).every((link) => link.getAttribute("href") === "/member/12345")).toBe(true));
   expect(screen.getAllByRole("link", { name: /个人中心/ })).toHaveLength(2);
   expect(screen.queryByRole("link", { name: /会员|VIP/ })).toBeNull();
+});
+
+it("closes the mobile account disclosure on Escape and returns focus to its summary", async () => {
+  mocks.read.mockResolvedValue({ data: [], error: null });
+  render(<AccountNavigation />);
+  const trigger = await screen.findByLabelText("账户菜单");
+  const disclosure = trigger.closest("details")!;
+  disclosure.open = true;
+  const menu = screen.getByRole("navigation", { name: "账户导航" });
+  const signOut = within(menu).getByRole("button", { name: "退出登录" });
+
+  signOut.focus();
+  fireEvent.keyDown(signOut, { key: "Escape" });
+
+  expect(disclosure.open).toBe(false);
+  expect(document.activeElement).toBe(trigger);
 });
 
 it("keeps a private personal-center fallback when the current profile is unavailable", async () => {

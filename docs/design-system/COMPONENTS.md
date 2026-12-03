@@ -8,6 +8,7 @@
 - 变体：`primary`、`secondary`、`soft`、`outline`、`ghost`、`danger`
 - 尺寸：默认 44px；`small` 36px；`large` 48px；`icon` 44×44
 - 状态：default / hover / active / focus-visible / disabled；支持 `asChild` 包装 `Link`
+- 形状：沿用首页的胶囊半径。共享主按钮颜色随主题变化。
 - 规则：主要动作只用一个 primary；危险动作必须有明确动词和二次确认；加载中禁止重复提交（调用方设置 `disabled` + 文案）。
 
 ## Field 系列
@@ -20,7 +21,7 @@
 ## Card
 
 - 位置：`packages/ui/src/card.tsx`
-- 变体：`panel`（默认，`shadow-card`）、`subtle`、`interactive`
+- 变体：`panel`（默认，`shadow-xs`）、`subtle`、`interactive`
 - 内边距：`none` / `sm` / `md` / `lg`
 - 半径：`card`（12px）/ `panel`（16px）
 - 规则：可点击卡片使用 `interactive`，保证 hover 边框/阴影但不改变布局；不要把整页所有区块都做成浮起卡片。
@@ -35,14 +36,18 @@
 
 - 位置：`packages/ui/src/page-header.tsx`
 - 组成：eyebrow、icon、title、description、actions
-- 规则：页面只用一个 `h1`；eyebrow 使用短英文分类或明确中文短语；actions 放在桌面右侧、移动端换行。
+- 规则：页面只用一个 `h1`，与首页、登录、课程和管理页共享 `type-editorial` 衬线标题。eyebrow 使用短英文分类或明确中文短语，actions 放在桌面右侧、移动端换行。
 
 ## 导航
 
-- `SiteNavigation`：桌面主导航，使用 `usePathname` 标记当前页；知识、社区、导师、收益榜、积分商城、机构研报。
+- `SiteNavigation`：桌面主导航，使用 `usePathname` 标记当前页。知识库、社区和工具使用对应的定制图标。课程工作区展开订阅、课程、导师和会员入口。
 - `MobileNavigation`：移动端菜单，点击链接后关闭；Escape 关闭并返回触发按钮。
 - `AdminNavigation`：后台侧栏，当前后台页面使用 `primary-selected` 背景。
 - 规则：所有导航项至少 44px 高；当前项有 `aria-current="page"`；图标仅装饰时 `aria-hidden`。
+
+## 站内功能图标
+
+`SiteGlyph` 和 `SiteGlyphBadge` 位于 `apps/web/src/components/home-glyph.tsx`。图标使用同一套 24px 矢量线稿和当前主题色。社区版块、书架、工作台、研报、收益榜及积分商城按实际功能复用对应图标。翻页、关闭和平台品牌继续使用熟悉的通用符号。独立图标按钮由按钮本身提供可访问名称。
 
 ## 站点组合组件
 

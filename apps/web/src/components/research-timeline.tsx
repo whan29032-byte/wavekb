@@ -1,4 +1,5 @@
 import type { PublicProfile, ResearchTimelineNode, TimelineNodeKind } from "@wavekb/domain";
+import { HomeGlyph } from "@/components/home-glyph";
 import { ResearchBody } from "@/components/research-body";
 import { ResearchLightbox } from "@/components/research-lightbox";
 import { ResearchTimelineComposer } from "@/components/research-timeline-composer";
@@ -23,7 +24,14 @@ export function ResearchTimeline({ postId, createdAt, nodes, author, actorId }: 
   ];
   return (
     <section className="research-section" aria-labelledby="research-timeline-title">
-      <header className="research-section-heading"><p>持续记录</p><h2 id="research-timeline-title">观点追踪</h2><span>判断变化以新节点追加，不覆盖历史。</span></header>
+      <header className="research-section-heading">
+        <p>持续记录</p>
+        <h2 id="research-timeline-title" className="flex items-center gap-2">
+          <HomeGlyph kind="replay" size={22} className="shrink-0 text-primary" />
+          观点追踪
+        </h2>
+        <span>判断变化以新节点追加，不覆盖历史。</span>
+      </header>
       <ol className="research-timeline-list">
         {entries.map((node) => (
           <li key={node.id} className="research-timeline-node" data-kind={node.kind}>

@@ -25,7 +25,6 @@ export function AcademyPageShell({
 }) {
   return (
     <main className={["academy-page-shell", className].filter(Boolean).join(" ")} data-academy-variant={variant}>
-      {variant === "display" ? <div aria-hidden className="academy-page-shell__landscape" /> : null}
       <div className="academy-page-shell__main">
         {title != null ? <header className="academy-page-shell__header">
           <div className="academy-page-shell__heading">

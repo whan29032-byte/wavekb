@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { ReadingPriorityLink as Link } from "@/components/reading-priority-link";
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react/dist/ssr";
+import { knowledgeData } from "@wavekb/knowledge";
+import { Card } from "@wavekb/ui";
 import { getKnowledgeBookCatalog } from "@/lib/knowledge/book-catalog";
 import { publicMetadata } from "@/lib/seo";
+import { AnimatedBookshelf } from "./animated-bookshelf";
+import { getShelfBook } from "./book-preview-data";
+import styles from "./books.module.css";
 
 export const metadata: Metadata = publicMetadata({
   title: "图书",
@@ -11,38 +16,40 @@ export const metadata: Metadata = publicMetadata({
   path: "/knowledge/books",
 });
 
-function assetUrl(assetPath: string) {
-  const base = (process.env.NEXT_PUBLIC_KNOWLEDGE_ASSET_BASE_URL || "").replace(/\/$/, "");
-  return `${base}/${assetPath.replace(/^\//, "")}`;
-}
-
 export default function KnowledgeBooksPage() {
-  const books = getKnowledgeBookCatalog();
+  const data = knowledgeData();
+  const books = getKnowledgeBookCatalog(data);
+  const previews = books.map((book) => getShelfBook(book, data));
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-10 px-4 py-10 md:px-6 md:py-14">
-      <header className="grid gap-5 border-b pb-8">
-        <Link href="/knowledge" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"><ArrowLeft aria-hidden size={17} />返回知识库</Link>
-        <div className="grid gap-3">
-          <h1 className="text-4xl font-semibold tracking-[-0.04em] md:text-5xl">知识库图书</h1>
-          <p className="max-w-[68ch] text-base leading-7 text-muted-foreground">以第11版原书为主，保留第10版补充与版本对照，其他资料用于交叉阅读。每本书都有独立阅读入口和书内搜索。</p>
-        </div>
-      </header>
+    <main className={styles.catalog}>
+      <h1 className="sr-only">知识库图书</h1>
+      <AnimatedBookshelf books={previews} />
 
-      <section className="grid gap-8 lg:grid-cols-3" aria-label="知识库图书">
-        {books.map((book) => (
-          <Link key={book.id} href={book.href} className="group grid content-start gap-4 border-t pt-4 focus-visible:rounded-lg">
-            <div className="relative aspect-[.71] w-full max-w-[13rem] overflow-hidden rounded-lg border bg-muted">
-              <Image src={assetUrl(book.coverPath)} alt={`${book.title}封面`} fill sizes="13rem" className="object-contain" />
-            </div>
-            <span className="grid gap-2">
-              <span className="flex flex-wrap items-center gap-2 text-xs"><strong className={book.role === "core" ? "text-primary" : "text-muted-foreground"}>{book.label}</strong><span className="text-muted-foreground">{book.edition}</span></span>
-              <strong className="text-xl leading-7 group-hover:text-primary">{book.title}</strong>
-              <span className="text-sm leading-6 text-muted-foreground">{book.description}</span>
-              <span className="inline-flex items-center gap-1 text-sm font-semibold">进入图书<ArrowRight aria-hidden size={16} className="transition-transform group-hover:translate-x-0.5" /></span>
-            </span>
-          </Link>
-        ))}
+      <section id="book-catalog" tabIndex={-1} className={styles.shelf} aria-labelledby="book-catalog-title">
+        <header className={styles.shelfHeader}>
+          <h2 id="book-catalog-title" className={styles.title}>全部图书</h2>
+          <Link href="/knowledge" className={styles.breadcrumbLink}><ArrowLeft aria-hidden size={16} />返回知识库</Link>
+        </header>
+        <ul className={styles.bookList} role="list">
+          {books.map((book, index) => (
+            <li key={book.id}>
+              <Card asChild variant="interactive" padding="none">
+                <Link href={book.href} prefetch={false} className={styles.book} data-book-role={book.role} aria-labelledby={`book-title-${book.id}`}>
+                  <div className={styles.cover}>
+                    <Image src={previews[index]!.cover} alt="" fill unoptimized />
+                  </div>
+                  <div className={styles.bookCopy}>
+                    <h3 id={`book-title-${book.id}`}>{book.title}</h3>
+                    <p className={styles.bookRole}><strong>{book.label}</strong><span>{book.edition}</span></p>
+                    <p className={styles.summary}>{book.description}</p>
+                  </div>
+                  <ArrowRight aria-hidden className={styles.bookAction} size={17} />
+                </Link>
+              </Card>
+            </li>
+          ))}
+        </ul>
       </section>
     </main>
   );

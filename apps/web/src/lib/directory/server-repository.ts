@@ -13,7 +13,7 @@ export type DirectoryResource = {
 export async function listPublicDirectory(): Promise<DirectoryResource[]> {
   const origin = (process.env.AUTH_GATEWAY_INTERNAL_URL || "http://127.0.0.1:8787").replace(/\/$/, "");
   try {
-    const response = await fetch(`${origin}/api/directory`, { cache: "no-store" });
+    const response = await fetch(`${origin}/api/directory`, { cache: "no-store", signal: AbortSignal.timeout(2_500) });
     if (!response.ok) return [];
     const payload = await response.json() as { resources?: DirectoryResource[] };
     return (Array.isArray(payload.resources) ? payload.resources : [])

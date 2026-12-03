@@ -1,0 +1,113 @@
+import { expect, test } from "@playwright/test";
+
+test("the bookcase uses the home Hero palette, serif titles and pill action", async ({ page }) => {
+  await page.goto("/");
+  const hero = page.locator("[data-nyatwa-hero]");
+  const gradient = await hero.evaluate((element) => getComputedStyle(element).backgroundImage);
+  const font = await hero.getByRole("heading", { level: 1 }).evaluate((element) => getComputedStyle(element).fontFamily);
+  const action = await hero.getByRole("link", { name: "逛社区", exact: true }).evaluate((element) => {
+    const { backgroundColor, borderRadius } = getComputedStyle(element);
+    return { backgroundColor, borderRadius };
+  });
+
+  await page.goto("/knowledge/books");
+  const shelf = page.getByRole("region", { name: "立体书架", exact: true });
+  await expect(shelf.locator("[data-book-camera]")).toHaveCSS("background-image", gradient);
+  await expect(shelf.getByRole("group", { name: "选择图书" }).getByRole("button", { pressed: true })).toHaveCSS("font-family", font);
+  const launch = shelf.getByRole("button", { name: "翻开试读", exact: true });
+  await expect(launch).toHaveCSS("background-color", action.backgroundColor);
+  await expect(launch).toHaveCSS("border-radius", action.borderRadius);
+});
+
+test("the bookcase responds to desk scroll and drag, then opens and turns actual source pages", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/knowledge/books");
+  const shelf = page.getByRole("region", { name: "立体书架", exact: true });
+  const launch = shelf.getByRole("button", { name: "翻开试读", exact: true });
+  const titles = shelf.getByRole("group", { name: "选择图书", exact: true });
+  const selected = titles.locator('[aria-pressed="true"]');
+  await expect(selected).toContainText("原书第11版");
+  await expect(launch).toBeInViewport({ ratio: .95 });
+  await expect(page.locator("[data-book-spread]")).toHaveCount(0);
+
+  await page.evaluate(() => window.scrollTo(0, 620));
+  await expect(shelf.locator('[data-scroll-spines="true"]')).toHaveCount(1);
+  const books = shelf.locator("[data-book-shelf]");
+  const area = (await books.boundingBox())!;
+  await page.mouse.move(area.x + area.width * .55, area.y + area.height * .5);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width * .3, area.y + area.height * .5, { steps: 8 });
+  await page.mouse.up();
+  await expect(selected).toContainText("第10版");
+  await selected.press("ArrowLeft");
+  await expect(selected).toContainText("原书第11版");
+
+  await launch.click();
+  const preview = page.getByRole("dialog", { name: /原书第11版/ });
+  await expect(preview.getByRole("img", { name: "第 2 页", exact: true })).toBeVisible();
+  await expect(preview.locator("[data-book-hinge]")).toHaveCSS("animation-duration", "0.78s");
+  await preview.getByRole("button", { name: "向后翻页", exact: true }).click();
+  const leaf = preview.locator('[data-forward="true"]');
+  await expect(leaf).toHaveCSS("animation-duration", "0.72s");
+  await expect(preview.getByRole("status")).toHaveText("第 4 页 / 第 5 页");
+  await expect(preview.getByRole("link", { name: "阅读正文", exact: true })).toHaveAttribute("href", /#page-4$/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(preview.getByRole("status")).toHaveText("第 2 页 / 第 3 页");
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await expect(launch).toBeFocused();
+});
+
+test("a book's direct detail opens its own preview at 320px and 200% text with reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/knowledge/books/elliott-wave-natural-law");
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  await expect(page.getByRole("link", { name: "开始网页阅读", exact: true })).toHaveAttribute("href", "#book-text");
+  await expect(page.getByRole("link", { name: "查看 学园都市蒸馏 PDF", exact: true })).toHaveAttribute("href", /elliott-wave-natural-law-distilled\.pdf$/);
+  await page.getByRole("button", { name: "翻开试读", exact: true }).click();
+  const preview = page.getByRole("dialog", { name: /自然法则/ });
+  expect(await preview.locator("[data-book-hinge]").evaluate((element) => Number.parseFloat(getComputedStyle(element).animationDuration))).toBeLessThanOrEqual(.001);
+  await expect(preview.getByRole("status")).toHaveText("第 1 页 / 第 2 页");
+  await preview.getByRole("button", { name: "向后翻页", exact: true }).click();
+  await expect(preview.getByRole("status")).toHaveText("第 3 页 / 第 4 页");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await preview.getByRole("link", { name: "阅读正文", exact: true }).click();
+  await expect(page).toHaveURL(/elliott-wave-natural-law#page-3$/);
+});
+
+test("the full source book reads beyond six pages and the touch jump reaches its last spread", async ({ page, request }) => {
+  const spreadPath = "/api/knowledge/books/elliott-wave-principle-eleventh-edition/spread/";
+  const fetched = new Set<number>();
+  page.on("request", (entry) => {
+    const path = new URL(entry.url()).pathname;
+    if (path.startsWith(spreadPath)) fetched.add(Number(path.slice(spreadPath.length)));
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/knowledge/books");
+  const stage = page.getByRole("region", { name: "立体书架", exact: true });
+  await expect(stage.getByRole("button", { name: "翻开试读", exact: true })).toBeVisible();
+  expect(fetched.size).toBe(0);
+  await stage.getByRole("button", { name: "翻开试读", exact: true }).click();
+  const preview = page.getByRole("dialog", { name: /原书第11版/ });
+  for (const label of ["第 4 页 / 第 5 页", "第 6 页 / 第 7 页", "第 8 页 / 第 9 页"]) {
+    await preview.getByRole("button", { name: "向后翻页", exact: true }).click();
+    await expect(preview.getByRole("status").filter({ hasText: label })).toBeVisible();
+  }
+  expect(fetched.has(3)).toBe(true);
+
+  await preview.getByLabel(/^跳转双页组/).click();
+  await preview.getByRole("spinbutton", { name: "跳到第几组双页" }).fill("160");
+  await preview.getByRole("button", { name: "跳转", exact: true }).click();
+  await expect(preview.getByRole("status").filter({ hasText: "第 320 页 / 第 321 页" })).toBeVisible();
+  await expect(preview.getByRole("button", { name: "向后翻页", exact: true })).toHaveAttribute("aria-disabled", "true");
+  await expect(preview.getByLabel(/^跳转双页组/)).toBeFocused();
+
+  const finalSpread = await request.get(spreadPath + "159");
+  expect(finalSpread.status()).toBe(200);
+  expect((await finalSpread.json()).pages.map((entry: { label: string }) => entry.label)).toEqual(["第 320 页", "第 321 页"]);
+  expect((await request.get(spreadPath + "160")).status()).toBe(404);
+});

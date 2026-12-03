@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ReadingPriorityLink as Link } from "@/components/reading-priority-link";
 import { useRouter } from "next/navigation";
 import { SignOut, UserCircle } from "@phosphor-icons/react";
@@ -12,6 +12,58 @@ import { Nameplate } from "@/components/nameplate";
 import { subscribeIdentityChanges } from "@/lib/member/identity-events";
 import { loadPublicIdentities } from "@/lib/member/public-identities";
 import { personalCenterPath } from "@/lib/member/personal-center-path";
+import styles from "./site-header.module.css";
+
+export function MobileAccountMenu({ profilePath, nameplate, pending = false, errorDescriptionId, onSignOut }: {
+  profilePath: string;
+  nameplate?: ReactNode;
+  pending?: boolean;
+  errorDescriptionId?: string;
+  onSignOut: () => void;
+}) {
+  const menu = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    function dismissOutsidePress(event: PointerEvent) {
+      const disclosure = menu.current;
+      if (disclosure?.open && !event.composedPath().includes(disclosure)) disclosure.open = false;
+    }
+
+    document.addEventListener("pointerdown", dismissOutsidePress);
+    return () => document.removeEventListener("pointerdown", dismissOutsidePress);
+  }, []);
+
+  return (
+    <details
+      ref={menu}
+      className="lg:hidden"
+      onBlur={(event) => {
+        // WebKit may report no next focus when pressing a link. Outside presses are handled separately.
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }}
+      onKeyDown={(event) => {
+        const disclosure = event.currentTarget;
+        if (event.key !== "Escape" || !disclosure.open) return;
+        event.preventDefault();
+        event.stopPropagation();
+        disclosure.open = false;
+        disclosure.querySelector("summary")?.focus();
+      }}
+    >
+      <summary className={`${styles.accountTrigger} grid cursor-pointer list-none place-items-center rounded-control text-muted-foreground hover:bg-surface-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`} aria-label="账户菜单">
+        <UserCircle aria-hidden size={20} />
+      </summary>
+      <nav className={`${styles.accountPanel} grid gap-1 rounded-card border border-border bg-popover p-2 shadow-[var(--shadow-floating)]`} aria-label="账户导航">
+        <Button asChild variant="ghost" className="flex-wrap justify-start gap-2 whitespace-normal px-3 text-left text-foreground hover:bg-surface-subtle">
+          <Link href={profilePath} tabIndex={0}><UserCircle aria-hidden size={18} className="shrink-0" /><span>个人中心</span>{nameplate}</Link>
+        </Button>
+        <Button type="button" variant="ghost" className="justify-start gap-2 whitespace-normal px-3 text-left text-destructive hover:bg-destructive-surface hover:text-destructive" onClick={onSignOut} disabled={pending} aria-describedby={errorDescriptionId}>
+          <SignOut aria-hidden size={18} className="shrink-0" /><span>{pending ? "正在退出" : "退出登录"}</span>
+        </Button>
+      </nav>
+    </details>
+  );
+}
 
 export function AccountNavigation() {
   const router = useRouter();
@@ -101,20 +153,17 @@ export function AccountNavigation() {
     );
   }
 
+  const profilePath = personalCenterPath(user.id, profile);
+  const nameplate = profile?.public_uid ? <Nameplate uid={profile.public_uid} style={profile.nameplate_style} compact /> : null;
+  const errorDescriptionId = error ? "sign-out-error" : undefined;
   return (
-    <span className="relative flex items-center">
-      <details className="group relative lg:hidden">
-        <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-[var(--radius-control)] text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground" aria-label="账户菜单"><UserCircle aria-hidden size={20} /></summary>
-        <nav className="absolute right-0 top-12 z-40 grid w-48 gap-1 rounded-[var(--radius-card)] border border-border bg-popover p-2 shadow-[var(--shadow-floating)]" aria-label="账户导航">
-          <Link href={personalCenterPath(user.id, profile)} className="flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3 text-sm font-semibold hover:bg-surface-subtle"><UserCircle aria-hidden size={18} />个人中心 {profile?.public_uid ? <Nameplate uid={profile.public_uid} style={profile.nameplate_style} compact /> : null}</Link>
-          <button type="button" className="flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-3 text-left text-sm font-semibold text-destructive hover:bg-destructive-surface disabled:opacity-55" onClick={signOut} disabled={pending} aria-describedby={error ? "sign-out-error" : undefined}><SignOut aria-hidden size={18} />{pending ? "正在退出" : "退出登录"}</button>
-        </nav>
-      </details>
+    <div className="flex items-center">
+      <MobileAccountMenu profilePath={profilePath} nameplate={nameplate} pending={pending} errorDescriptionId={errorDescriptionId} onSignOut={signOut} />
       <span className="hidden items-center gap-1 lg:flex">
-        <Button asChild variant="ghost" size="small"><Link href={personalCenterPath(user.id, profile)}><UserCircle aria-hidden size={18} /><span>个人中心</span>{profile?.public_uid ? <Nameplate uid={profile.public_uid} style={profile.nameplate_style} compact /> : null}</Link></Button>
-        <Button type="button" variant="ghost" size="small" onClick={signOut} disabled={pending} aria-describedby={error ? "sign-out-error" : undefined}><SignOut aria-hidden size={18} /><span>{pending ? "正在退出" : "退出登录"}</span></Button>
+        <Button asChild variant="ghost" size="small"><Link href={profilePath}><UserCircle aria-hidden size={18} /><span>个人中心</span>{nameplate}</Link></Button>
+        <Button type="button" variant="ghost" size="small" onClick={signOut} disabled={pending} aria-describedby={errorDescriptionId}><SignOut aria-hidden size={18} /><span>{pending ? "正在退出" : "退出登录"}</span></Button>
       </span>
       {error ? <span id="sign-out-error" role="alert" className="sr-only">{error}</span> : null}
-    </span>
+    </div>
   );
 }

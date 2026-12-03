@@ -60,6 +60,23 @@ test("mobile navigation exposes all global destinations without duplicates", asy
   await expect(navigation).toBeHidden();
 });
 
+test("authorized admin navigation fits long names at 320px with 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("/iframe.html?id=admin-authorized-shell--long-actor&viewMode=story");
+  const actor = page.getByText("WaveKBResearchGovernanceAdministratorForCommunityAndKnowledgeBase", { exact: true });
+  await expect(actor).toBeVisible({ timeout: 20_000 });
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  const navigation = page.getByRole("navigation", { name: "后台导航", exact: true });
+  await expect(navigation).toHaveCount(1);
+  const course = navigation.getByRole("link", { name: /^课程管理/ });
+  await expect(course).toHaveAttribute("aria-current", "page");
+  await course.focus();
+  await expect(course).toBeFocused();
+  const actorBox = (await actor.boundingBox())!;
+  expect(actorBox.x + actorBox.width).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 for (const width of [320, 375, 768, 1440]) {
   test(`reward lottery remains usable at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

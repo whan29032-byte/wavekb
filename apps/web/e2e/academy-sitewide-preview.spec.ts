@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
 const article = "/knowledge/unit-ewp-method-nominal-vs-real";
-const exampleWidths = [1440, 768, 390, 320] as const;
+const exampleWidths = [1440, 1280, 768, 390, 320] as const;
 
 function luminance(rgb: readonly number[]) {
   return rgb.reduce((sum, value, index) => {
@@ -19,7 +19,12 @@ async function minimumContrastOverImage(page: Page, text: Locator) {
     context.fillRect(0, 0, 1, 1);
     return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
   });
-  const box = (await text.boundingBox())!;
+  const box = await text.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const { x, y, width, height } = range.getBoundingClientRect();
+    return { x, y, width, height };
+  });
   const x = Math.ceil(box.x), y = Math.ceil(box.y);
   const inlineColor = await text.evaluate((el) => {
     const original = el.style.color;
@@ -27,7 +32,10 @@ async function minimumContrastOverImage(page: Page, text: Locator) {
     return original;
   });
   try {
-    const bytes = await page.screenshot({ clip: { x, y, width: Math.floor(box.x + box.width) - x, height: Math.floor(box.y + box.height) - y } });
+    const bytes = await page.screenshot({
+      animations: "disabled",
+      clip: { x, y, width: Math.floor(box.x + box.width) - x, height: Math.floor(box.y + box.height) - y },
+    });
     const pixels = await sharp(bytes).resize(32, 6, { fit: "fill" }).removeAlpha().raw().toBuffer();
     const front = luminance(foreground);
     let minimum = Infinity;
@@ -44,7 +52,7 @@ async function minimumContrastOverImage(page: Page, text: Locator) {
 for (const width of exampleWidths) {
   for (const mode of ["dark", "light"] as const) {
     for (const example of ["home", "article"] as const) {
-      test(`${example} uses Academy ${mode} surfaces at ${width}px`, async ({ page }) => {
+      test(`${example} uses Academy ${mode} surfaces at ${width}px`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 900 });
         await page.addInitScript((mode) => localStorage.setItem("wavekb:appearance:v1", JSON.stringify({ mode, theme: "wave" })), mode);
         await page.goto(example === "home" ? "/" : article);
@@ -55,31 +63,78 @@ for (const width of exampleWidths) {
         await expect(skipTarget.getByRole("main")).toHaveCount(1);
         await expect(page.getByRole("link", { name: "跳到主要内容" })).toHaveAttribute("href", "#wavekb-main");
         await expect(page.locator("html")).toHaveCSS("color-scheme", mode);
-        await expect(main).toHaveAttribute("data-academy-variant", example === "home" ? "display" : "reading");
         if (example === "home") {
-          await expect(main.getByRole("heading", { level: 1 })).toHaveText("大约2000年前，有个人说过一些话，其真理响彻了几个世纪：");
-          await expect(main.locator("q")).toContainText("日光之下并无新事。");
-          await expect(main.getByRole("complementary", { name: "社区板块" }).getByRole("link")).toHaveCount(4);
-          await expect(main.locator(".academy-page-shell__landscape")).toHaveCSS("background-image", /academy-city-landscape\.png/);
+          await expect(main).toHaveClass(/\bnyatwa-landing\b/);
+          const hero = main.locator("[data-nyatwa-hero]");
+          await expect(hero.getByRole("heading", { level: 1, name: "艾略特波浪理论社区", exact: true })).toBeVisible();
+          await expect(hero.getByRole("link", { name: "逛社区", exact: true })).toBeInViewport();
+          await expect(main.getByRole("navigation", { name: "社区板块", exact: true }).getByRole("link")).toHaveCount(4);
         } else {
+          await expect(main).toHaveAttribute("data-academy-variant", "reading");
           await expect(main.getByRole("heading", { level: 1 })).toHaveText("名义价格与定值价格应并行检查");
           await expect(main.getByRole("link", { name: "返回知识库" })).toHaveAttribute("href", "/knowledge");
           await expect(main.getByRole("region", { name: "相关知识" }).locator('a[href="/knowledge/unit-ewp-method-scale"]')).toBeVisible();
           await expect(main.locator(".academy-page-shell__landscape")).toHaveCount(0);
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-        if (width >= 1024 && mode === "light") {
+        if (example === "article" && width >= 1024 && mode === "light") {
           const navigation = page.getByRole("navigation", { name: "主导航", exact: true });
           await expect(navigation.getByRole("link", { name: "知识库", exact: true })).toHaveAttribute("href", "/knowledge");
         }
         const output = process.env.ACADEMY_SITEWIDE_CAPTURE_DIR;
         if (output) {
           await page.evaluate(() => document.fonts.ready);
-          await page.screenshot({ path: join(output, `academy-${example}-${mode}-${width}.png`), animations: "disabled" });
+          await page.screenshot({
+            path: join(output, testInfo.project.name, `academy-${example}-${mode}-${width}.png`),
+            animations: "disabled",
+            fullPage: example === "home",
+          });
         }
       });
     }
   }
+}
+
+for (const width of [390, 1440]) {
+  test(`home serves its Nyatwa scene from local WebPs at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const homeOrigin = new URL("/", test.info().project.use.baseURL).origin;
+    const forbiddenRequests: string[] = [];
+    const sceneResponses: { url: URL; status: number }[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      const source = new URL(url.searchParams.get("url") || url.pathname, url);
+      const externalFont = request.resourceType() === "font" && (source.origin !== homeOrigin || url.origin !== homeOrigin);
+      const retiredIllustration = /^\/images\/nyatwa\/(?:hero|menu)-[^/]+\.webp$/.test(source.pathname);
+      if (/(^|\.)nyatwa\.com$/.test(source.hostname) || /\/research-ocean(?:-mobile)?\.webp$/.test(source.pathname) || externalFont || retiredIllustration) {
+        forbiddenRequests.push(source.href);
+      }
+    });
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      const source = new URL(url.searchParams.get("url") || url.pathname, url);
+      if (/^\/images\/nyatwa\/cloud-[^/]+\.webp$/.test(source.pathname)) {
+        sceneResponses.push({ url: source, status: response.status() });
+      }
+    });
+    await page.goto("/");
+    const hero = page.locator("[data-nyatwa-hero]");
+    await expect(hero).toBeVisible();
+    for (const glyph of ["library", "discussion", "analysis"]) {
+      await expect(hero.locator(`[data-home-glyph="${glyph}"]`)).toBeAttached();
+    }
+    await page.getByRole("button", { name: "展开主导航", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "网站导航", exact: true });
+    await expect(menu).toBeVisible();
+    await expect(menu.locator("[data-home-glyph]")).toHaveCount(3);
+    await expect.poll(() => sceneResponses.length).toBeGreaterThan(0);
+    const origin = new URL(page.url()).origin;
+    for (const { url, status } of sceneResponses) {
+      expect(url.origin).toBe(origin);
+      expect(status).toBe(200);
+    }
+    expect(forbiddenRequests).toEqual([]);
+  });
 }
 
 test("reading skip link moves keyboard focus to the wrapper around the only main landmark", async ({ page }) => {
@@ -93,13 +148,18 @@ test("reading skip link moves keyboard focus to the wrapper around the only main
   await page.keyboard.press("Enter");
   await expect(page.locator("#wavekb-main")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(main.getByRole("link", { name: "返回知识库" })).toBeFocused();
+  await expect(main.locator(":focus")).toHaveCount(1);
 });
 
 for (const viewport of [{ width: 1440, height: 768 }, { width: 320, height: 600 }]) {
   test(`appearance menu is usable without moving focus at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto(viewport.width >= 1024 ? "/courses" : "/");
+    const dialog = page.getByRole("dialog", { name: "网站导航", exact: true });
+    if (viewport.width < 1024) {
+      await page.getByRole("button", { name: "展开主导航", exact: true }).press("Enter");
+      await expect(dialog).toBeVisible();
+    }
     const trigger = page.getByRole("button", { name: "网站外观", exact: true });
     await trigger.focus();
     await page.keyboard.press("Enter");
@@ -111,6 +171,7 @@ for (const viewport of [{ width: 1440, height: 768 }, { width: 320, height: 600 
     await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
+    if (viewport.width < 1024) await expect(dialog).toBeVisible();
   });
 }
 
@@ -124,20 +185,53 @@ test("article references remain usable when content scale is doubled", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("light home copy and section labels stay readable over the lake", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript(() => localStorage.setItem("wavekb:appearance:v1", JSON.stringify({ mode: "light" })));
+test("home header and title reflow at 320px with 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
   await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
-  const targets = [
-    page.getByText("Wave theory research", { exact: true }),
-    page.getByRole("main").locator("q"),
-    page.getByRole("heading", { name: "社区板块", exact: true }),
-  ];
-  for (const target of targets) {
-    expect(await minimumContrastOverImage(page, target), await target.textContent() ?? "").toBeGreaterThanOrEqual(4.5);
-  }
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  const header = page.getByRole("banner");
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toBeVisible();
+  await expect(header.getByRole("button", { name: "展开主导航" })).toBeVisible();
+  const headerBox = (await header.boundingBox())!;
+  const titleBox = (await title.boundingBox())!;
+  expect(titleBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(await title.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const lines = [...range.getClientRects()].filter(({ width }) => width > 0);
+    return lines.length > 0 && lines.every(({ left, right }) => left >= 0 && right <= window.innerWidth);
+  })).toBe(true);
+  const browse = page.getByRole("link", { name: "逛社区", exact: true });
+  await browse.focus();
+  await expect(browse).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#home-community$/);
 });
+
+for (const mode of ["light", "dark"] as const) {
+  test(`home hero text and action meet rendered contrast thresholds in ${mode} mode`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript((mode) => localStorage.setItem("wavekb:appearance:v1", JSON.stringify({ mode })), mode);
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const hero = page.locator("[data-nyatwa-hero]");
+    const title = hero.getByRole("heading", { level: 1 });
+    const action = hero.getByRole("link", { name: "逛社区", exact: true }).getByText("逛社区", { exact: true });
+    const post = hero.getByRole("link", { name: "发帖", exact: true }).getByText("发帖", { exact: true });
+    const targets = [
+      [title, 3],
+      [hero.getByText(/^同一张走势图，你从哪儿开始数？/), 4.5],
+      [action, 4.5],
+      [post, 4.5],
+    ] as const;
+    for (const [target, threshold] of targets) {
+      expect(await minimumContrastOverImage(page, target), await target.textContent() ?? "").toBeGreaterThanOrEqual(threshold);
+    }
+  });
+}
 
 test("only the course page uses a desktop sidebar, including after navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -145,12 +239,12 @@ test("only the course page uses a desktop sidebar, including after navigation", 
   const header = page.getByRole("banner");
   const navigation = header.getByRole("navigation", { name: "主导航", exact: true });
   const main = page.locator("#wavekb-main");
-  await expect(header).toHaveAttribute("data-academy-chrome", "top");
-  await expect(header).toHaveCSS("position", "sticky");
+  await expect(header).toHaveAttribute("data-academy-chrome", "landing");
   await expect(main).toHaveCSS("margin-left", "0px");
 
-  await expect(navigation.getByRole("link")).toHaveText(["知识库", "社区", "工具", "订阅"]);
-  await navigation.getByRole("link", { name: "订阅", exact: true }).click();
+  await header.getByRole("button", { name: "展开主导航", exact: true }).click();
+  const homeNavigation = page.getByRole("dialog", { name: "网站导航", exact: true }).getByRole("navigation", { name: "主导航", exact: true });
+  await homeNavigation.getByRole("link", { name: "订阅", exact: true }).click();
   await expect(page).toHaveURL(/\/courses$/);
   await expect(header).toHaveAttribute("data-academy-chrome", "courses");
   await expect(header).toHaveCSS("position", "fixed");

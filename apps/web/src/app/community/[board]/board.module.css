@@ -1,0 +1,41 @@
+.workspace,
+.boardLinks {
+  display: grid;
+  min-width: 0;
+}
+
+.workspace {
+  gap: clamp(.875rem, 3vw, 2rem);
+}
+
+.boardLinks {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .25rem;
+}
+
+@media (min-width: 30rem) {
+  .boardLinks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .workspace {
+    grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .boardLinks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.feed {
+  display: grid;
+  min-width: 0;
+  border-block: 1px solid var(--border);
+}
+
+.feed > li + li {
+  border-block-start: 1px solid var(--border);
+}

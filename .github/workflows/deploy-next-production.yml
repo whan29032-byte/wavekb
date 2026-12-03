@@ -25,6 +25,7 @@ env:
   NEXT_PUBLIC_SUPABASE_URL: https://odmtxwlnlvwldrjttyqu.supabase.co
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_PGarmRpGdqoro6CGEmxsxw_LO0eWVAL
   NEXT_PUBLIC_LEGACY_SITE_URL: https://wavekb.com
+  NEXT_PUBLIC_WAVEKB_ANALYTICS: ${{ vars.NEXT_PUBLIC_WAVEKB_ANALYTICS || '0' }}
   AUTH_GATEWAY_INTERNAL_URL: http://127.0.0.1:8787
   AUTH_GATEWAY_PUBLIC_ORIGIN: https://wavekb.com
 

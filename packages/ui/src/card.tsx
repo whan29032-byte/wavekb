@@ -6,7 +6,7 @@ import { cn } from "./cn";
 const cardVariants = cva("border border-border bg-surface text-foreground", {
   variants: {
     variant: {
-      panel: "shadow-card",
+      panel: "shadow-xs",
       subtle: "bg-surface-subtle shadow-none",
       interactive: "shadow-xs transition-[border-color,box-shadow,background-color] duration-[var(--motion-fast)] hover:border-primary/40 hover:shadow-card-hover",
     },

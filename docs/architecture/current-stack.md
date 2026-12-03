@@ -1,48 +1,60 @@
-# WaveKB 当前生产架构
+# WaveKB 架构与整站演进计划
 
-生产请求由 Next.js App Router 接管，仓库按“页面组合 → 业务用例 → 领域规则 → 基础设施”单向依赖。旧静态目录只保留作回滚参考，不再承接新功能。
+以现有 Next.js 模块化单体承载知识、社区和研究，按页面任务依次交付新版。运行边界依据仓库提交 `c5778e0`，线上版本以各服务健康检查和公开数据库标记为准。
 
-```text
-apps/web/src/app + components
-        │
-        ▼
-apps/web/src/lib（按 auth/community/member/membership/workbench/admin 分域）
-        │
-        ├── packages/domain（纯类型、校验和领域规则）
-        ├── packages/ui（shadcn/ui 风格的共享组件）
-        ├── packages/knowledge（构建期知识数据）
-        └── Supabase 客户端 / ai-gateway 内网接口
+## 运行与代码边界
 
-ai-gateway ── Supabase service-role / BYOK 模型供应商
-AI worker  ── ai_jobs 队列 / BYOK 模型供应商
-Supabase   ── Auth、Postgres、RLS、Storage、Edge Functions
-```
+| 位置 | 职责 |
+| --- | --- |
+| `apps/web/src/app` | App Router 路由、页面装配、元数据、登录回跳和 Route Handler。按路由保留缓存、索引与错误状态契约。 |
+| `apps/web/src/components` 与 `apps/web/src/lib/<domain>` | 组件负责展示与交互。业务域的服务端 repository 使用当前请求身份读写，客户端 repository 使用 publishable key 和当前用户会话。经网关的请求在服务端转发，保留现有方法、路径白名单与身份校验。 |
+| `packages/ui`、`packages/domain`、`packages/knowledge` | UI 包保留基础控件和语义 Token 契约。领域包保留跨应用复用的类型与规则。`scripts/build-knowledge.mjs` 由 `knowledge/` 生成 Web 知识数据和 Gateway 检索索引。 |
+| `ai-gateway` 与 worker | 网关承载 UID 认证、后台高权限接口、AI、交易和其他集成。各 worker 独立处理 AI 作业、钱包核验、交易同步、Discord 结算、导师通知和 YouTube 同步。研报同步另有自己的运行流程。 |
+| `supabase` 与外部运行单元 | Supabase Auth、Postgres、RLS、RPC、Storage 和 Edge Functions 负责账号、事务和支付边界。Next 的 Discord 集成使用独立的 `server-only` service-role 入口。Discord bot 与图表站使用各自的发布流程。 |
 
-## 边界
+Web 锁定 Next `16.4.6`、React `19.2.8`、Tailwind `4.3.3`、sharp `0.35.5`，工作区使用 pnpm `11.19.0` 和根目录 `package.json` 的 Node 范围。Discord bot 单独锁定 npm 依赖。研报 worker 的 Node 22.18 smoke 只覆盖该运行单元。
 
-- `app/` 只负责路由、服务端装配和页面级权限，不放数据库细节。
-- `components/` 负责交互状态，不直接保存 service-role 密钥，不复制数据库权限规则。
-- `lib/<domain>/server-repository.ts` 只在服务器读取；`client-repository.ts` 只使用 publishable key、用户 JWT 与受限 RPC。
-- `packages/domain` 不依赖 React、Next.js、Supabase 或浏览器 API。
-- 需要跨多表一致性的写入必须落在数据库 RPC/事务中；Storage 上传失败由调用方补偿清理。
-- `ai-gateway` 是 UID、后台高权限接口和模型连接的唯一 service-role 边界；后台 Worker 只消费数据库队列。
+## 信息架构与页面验收
 
-## 旧实现治理
+首页依次呈现社区介绍、最近讨论、问答和图书馆，之后保留工具、课程和站外资源入口。授权的 Nyatwa 云景和全屏导航继续承载首页。页内入口复用站内路径和真实内容。使用展示、阅读、操作三种页面密度，课程专用导航与后台独立外壳继续支持各自任务。
 
-`community/`、`admin/`、`workbench/` 根目录下的静态实现进入冻结状态：只允许修复仍被回滚页使用的严重安全问题，不接受新功能。确认生产回滚窗口结束后，整目录移动到独立归档仓库；在此之前不做大规模删除，以免失去可恢复发布物。
+| 页面族 | 页面与数据归属 | 验收重点 |
+| --- | --- | --- |
+| 首页、知识与研报 | `/`、`/knowledge/*`、`/research/*`。首页推荐走 `directory`，知识走构建产物与阅读图片交付，研报走现有持久化同步。 | 从首页进入检索、原书与研报，保留深链接、元数据和图注。推荐或研报读取失败时，已可用入口仍可访问，缺失、空结果和读取错误有各自反馈。 |
+| 社区 | `/community/[board]`、`/community/post/[id]` 由 `community` 域负责。保留板块标识、查询分页和草稿上传／发布。 | 非法板块真实 404。普通访客登录后返回原路径和查询参数，已有公开策略快照仅在服务端验证关联且可公开时可读。覆盖加载、空板、上传失败回收和权限拒绝。 |
+| 账号、会员与教学 | `/login`、`/activate-uid`、`/member/*`、`/friends`、`/messages/*`、`/membership*`、`/courses`、`/mentors/*`、`/tutoring/*` 分属 `auth`、`member`、`membership`、`mentor`。 | 覆盖访客、未激活／受限账号、有效会员和各参与方。目录为空、报价不可用、处理中、失联后恢复和历史订单续接有明确状态。服务端确认价格、付款与权益。 |
+| 工具、交易与积分 | `/tools`、`/workbench/*`、`/leaderboard`、`/rewards` 使用 `workbench`、`trading`、`rewards`，图表保留现有内嵌协议。 | 验证私人记录和交易数据按用户隔离、行情中断可恢复，图表加载延迟时记录仍可读。验证积分余额、兑换库存、空数据和失败反馈。 |
+| 后台与站点状态 | `/admin/*` 由 `admin` 装配各业务域的管理操作。全站离线页面和 PWA 继续由 Web 外壳负责。 | 非管理员访问和服务端写入均被拒绝。后台冲突有恢复路径，敏感操作写入既有审计。离线页与服务工作线程回退内容、缓存和恢复行为一致。 |
 
-## 发布门禁
+## 约束与业务契约
 
-仓库 Web 锁定 Next `16.3.8`、React `19.2.8`、Tailwind `4.3.3`、sharp `0.35.5`；pnpm 固定 `11.19.0`。开发/CI Node 范围为 `^22.22.2 || ^24.15.0 || >=26.0.0`，独立研报 worker 的 22.18 最低 runtime smoke 不证明完整 workspace 兼容。线上准确版本以 health SHA 和正式验收为准。
+- 保留已发布 URL、板块标识、登录回跳、`wavekb:appearance:v1` 和已保存的明暗／系统偏好。只有无有效偏好的访客使用新版明亮默认。页面导航可随信息架构整理，路径、Cookie、协议与存储键沿用现有契约。
+- UID、账号限制、管理员角色和订单权益由服务端及数据库判定。付费权益独立于 `profiles.role`。浏览器仅使用公开 key 和用户会话。私有账户、匹配身份的短期图片访问、持久化订单及审计数据沿用现有权限检查。
+- 发帖草稿、图片补偿清理、积分与库存事务、支付幂等、订单报价和收款方式快照、导师确认与辅导额度沿用现有实现。公开策略使用既有快照投影和公开字段白名单，私有复盘备注与附件留在私有路径。
+- 会员和导师支付、RLS/RPC、数据库迁移及图表跨源契约按已有独立验证和发布流程交付。当前仓库最高迁移 `202611290007` 是候选 schema。历史交接见 [Academy 完整候选](../releases/2026-11-29-academy-full.md)。
 
-所有候选先跑无部署权限的 Ubuntu `verify-release.yml`：生产依赖零漏洞审计、知识一致性、根/工作区测试、类型检查、lint 和构建。`deploy-static-production.yml` 的历史文件名目前仅承担额外验证，不执行静态发布。
+## 分期交付
 
-涉及数据库/Gateway 时，先以手动生产确认运行 Backend 的明确迁移链，验证数据库与公开 RPC marker、Gateway health SHA，再审批同一提交的 Next 发布。最新候选 marker 为 `202610190001`，包含社区浏览/点赞展示、点赞积分与评论图片；此前的会员、钱包、Hermes、波浪图片和 YouTube 政策迁移必须按工作流逐项应用。未知 marker 关闭发布。这是本分支目标，不是线上已迁移证明。
+| 阶段 | 改动范围 | 退出条件 |
+| --- | --- | --- |
+| 0 · 基线 | 固定候选 SHA，记录代表页面的导航、路由状态、真实业务与隔离样例差异、首屏 JS 与图片体积。核对基线的 Linux 结果和生产只读版本。 | 候选与现网版本各自有证据。现有失败、缺凭据与未覆盖项目独立标注。 |
+| 1 · 公共外壳与试点 | 先改共享 Token、页头页脚和首页，再用知识阅读与社区样例验证另外两种密度。沿用 `packages/ui` 的 Button、Field、Card、Badge、PageHeader 和现有页面外壳。 | 首页到知识、社区和工具的路径可达。保留深链接、账户回跳、主题偏好与只读公开快照。各试点有明暗、窄屏和异常态实测。 |
+| 2 · 按域铺开 | 先覆盖知识、社区和研报，再覆盖账号、课程与会员，最后覆盖工具、交易、积分及后台。每批就近整理新增和改动的专用组件、状态与样式。 | 每个页面族有正常和降级证据。涉及权限、支付和回滚的既有回归单独通过。每批能独立撤回 Web 改动。 |
+| 3 · 收敛与运行验证 | `globals.css` 集中 Token、基础规则和真正共用的外壳，领域样式随对应组件维护。逐步把组件直接的数据调用收回所属 repository，保留调用语义。复用现有 lint 与 CI 检查新增的客户端／服务端导入边界。 | 样式和数据访问有明确归属。相同构建对比无新增运行时依赖和未解释的首屏体积回退。对受影响的 Gateway 与 worker 记录请求延迟、错误和任务积压，依据实际瓶颈决定是否单独扩容。 |
 
-Next preflight 按实际 live SHA 判定变化并动态比较候选最新 schema。它不读取数据库 URL，也不自动迁移。相关账号/会员/发帖/依赖变更需真实专用账号验收；缺凭据时停止需要写入验收的发布。手动只读审批不绕过 schema、Gateway、构建或只读浏览器验证。外部验收通过后才 finalize，失败按准确旧发布回滚代码与服务；数据库迁移不会自动回滚。生产数据库、用户上传和服务器密钥不进入发布包。
+在验证生产回滚窗口和旧资源引用前保留冻结的根 HTML、`community/`、`admin/` 和 `workbench/`。`apps/web/scripts/sync-legacy-assets.mjs` 仍使用 `community/blackgold-motive-wave.svg`，解除打包依赖后再评估归档。清理疑似弃用样式前核对导入链和生产构建。
 
-## 会员基础
+### 已落地的加载边界
 
-会员计划、授权期限、权益查询和审计事件是独立领域，不复用 `profiles.role` 表示付费身份。计划默认关闭；管理员操作需原因、请求幂等性和预期 revision，用户只读自己记录。服务端/数据库以有效期、撤销状态和启用计划决定权益，前端显示不替代授权。
+- 首页先由服务端输出品牌、研究入口和站内内容。外部推荐由独立的 `Suspense` 区域呈现，超时只影响目录。商业展示壳用 CSS 绘制背景。
+- 首页在确认登录会话后使用同一 Supabase RLS 客户端读取最近讨论，只查询四个主要板块内已发布的三条帖子和呈现所需字段，2 秒超时。独立 `Suspense` 让板块和发帖入口反应保持稳定。板块使用已有的最新排序和精确计数，旧分页可回到最新帖子。
+- 知识库只在用户检索时下载构建生成的公开索引。索引与书架从同一知识资料生成，保留来源与排序。该单一路径不读取登录会话，缓存保留五分钟。
+- 工作台在首次展开时读取交易账户。表单状态留在当前登录会话内，令牌刷新保留草稿，身份或会话切换清除草稿。权限和交易操作继续由现有服务端接口判定。
 
-本分支不配置价格、收费、订阅或自动续费，不限制既有公开知识/社区/研报内容，也不把导师支付事件转换成会员授权。收费与具体付费权益需要另行明确产品规则后再实现和验收。
+对应的入口时延、资源体积、账号状态和降级证据见 [设计验收记录](../design-system/ACCEPTANCE_REPORT.md)。
+
+## 验证与发布
+
+- 每批运行 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build`。同一候选 SHA 通过 Ubuntu `verify-release.yml` 的生产依赖审计、知识产物校验、Storybook 与隔离浏览器检查。Windows 平台跳过项以 Linux 结果核实。
+- 代表页面在浅色、深色、320/390/768/1280/1440px 下验收，检查键盘和焦点返回、对比度、长中文、200% 文本缩放、适用的 400% reflow、错误和空态。首页使用本地 WebP、系统中文字体及 CSS 立体封面。全屏菜单的本地英文字体按需加载。外部字体、场景脚本请求和新增视觉运行时依赖各为 0。实验室指标与真实用户第 75 百分位分别记录。按 `PASS / FAIL / BLOCKED / NOT TESTED` 记录环境、命令和实际结果。 [性能预算](../design-system/FOUNDATION.md#首屏性能) · [设计系统验收报告](../design-system/ACCEPTANCE_REPORT.md)
+- 生产使用现有预检按真实 Web SHA 和公开 schema marker 验证。涉及数据库或 Gateway 的授权发布按 Backend-first 执行，按需独立发布 Edge Functions，再验证同一提交的 Next。受影响的登录、会员和发帖用专用账号验收。外部验证通过后定版，代码回滚使用上一版发布物，数据库按既有前向兼容和恢复流程处理。 [部署说明](../../DEPLOYMENT.md) · [发布流程定义](../../.github/workflows/deploy-next-production.yml)
