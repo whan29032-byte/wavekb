@@ -77,7 +77,7 @@ export default async function KnowledgeDetailPage({ params }: PageProps) {
   ];
 
   return (
-    <main className={styles.reader}>
+    <main className={styles.reader} data-academy-variant="reading">
       <Link href="/knowledge" className={styles.back}><ArrowLeft aria-hidden size={17} />返回知识库</Link>
       <header className={styles.header}>
         <div className={styles.metadata}>

@@ -73,7 +73,7 @@ for (const width of exampleWidths) {
           await expect(main).toHaveAttribute("data-academy-variant", "reading");
           await expect(main.getByRole("heading", { level: 1 })).toHaveText("名义价格与定值价格应并行检查");
           await expect(main.getByRole("link", { name: "返回知识库" })).toHaveAttribute("href", "/knowledge");
-          await expect(main.getByRole("region", { name: "相关知识" }).locator('a[href="/knowledge/unit-ewp-method-scale"]')).toBeVisible();
+          await expect(main.getByRole("navigation", { name: "相关知识" }).locator('a[href="/knowledge/unit-ewp-method-scale"]')).toBeVisible();
           await expect(main.locator(".academy-page-shell__landscape")).toHaveCount(0);
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
