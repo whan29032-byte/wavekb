@@ -48,11 +48,13 @@ test.describe("real first-visit reading-worker delivery", () => {
         if (url.pathname.startsWith("/knowledge") && request.isNavigationRequest()) navigations.push(url.pathname);
       });
       await page.goto(shelf);
-      const books = page.getByRole("region", { name: "知识库图书", exact: true }).getByRole("link");
-      // The landing shelf has a named section rather than the catalog's region.
-      const supplement = shelf === "/knowledge/books" ? books.nth(1)
-        : page.locator('[aria-labelledby="book-shelf-title"]').getByRole("link").nth(1);
-      await expect(supplement).toHaveAttribute("href", "/knowledge/books/elliott-wave-principle-tenth-edition");
+      // Core books are listed before the 10th-edition supplement, and the
+      // /knowledge shelf also includes the library browse link, so nth(1)
+      // is not a stable supplement selector. The books page uses an h1 plus
+      // #book-catalog, not a region named 知识库图书.
+      const supplement = page.locator(shelf === "/knowledge/books" ? "#book-catalog" : "#book-shelf")
+        .locator('a[href="/knowledge/books/elliott-wave-principle-tenth-edition"]');
+      await expect(supplement).toBeVisible();
       await supplement.click();
       await expect(page.getByText("117 个已核验 Units", { exact: true })).toBeVisible();
       await expect(page).toHaveURL(/\/knowledge\/books\/elliott-wave-principle-tenth-edition$/);
@@ -247,13 +249,13 @@ test.describe("local browser without a reading worker", () => {
           await page.goto("/");
           await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL))
             .toBe(new URL("/sw.js", page.url()).href);
-          const mobileMenu = page.getByRole("button", { name: "展开主导航" });
-          const mobile = await mobileMenu.isVisible();
-          if (mobile) await mobileMenu.click();
-          const navigation = page.getByRole("navigation", { name: mobile ? "移动主导航" : "主导航", exact: true });
+          const menu = page.getByRole("button", { name: "展开主导航", exact: true });
+          const dialog = page.getByRole("dialog", { name: "网站导航", exact: true });
+          await menu.click();
+          const navigation = dialog.getByRole("navigation", { name: "主导航", exact: true });
           await navigation.getByRole("link", { name: "知识库", exact: true }).click();
           await expect(page).toHaveURL(/\/knowledge$/);
-          await page.locator('a[href="/knowledge/books/elliott-wave-principle-tenth-edition"]').click();
+          await page.locator('#book-shelf a[href="/knowledge/books/elliott-wave-principle-tenth-edition"]').click();
           await page.locator(`a[href="${bookPath}"]`).first().click();
           await expect(page).toHaveURL(new RegExp(`${bookPath}$`));
           // This is an actual Next SPA transition, not a second document load.
