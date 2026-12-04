@@ -27,8 +27,8 @@ function readSessionId(accessToken: string): string | null {
   }
 }
 
-function WorkbenchAccountManagement({ actorId }: { actorId: string }) {
-  const authConfigured = publicSupabaseConfig().configured;
+function WorkbenchAccountManagement({ actorId, requireAuthSession = true }: { actorId: string; requireAuthSession?: boolean }) {
+  const authConfigured = requireAuthSession && publicSupabaseConfig().configured;
   const labelId = useId();
   const details = useRef<HTMLDetailsElement>(null);
   const [hasOpened, setHasOpened] = useState(false);
@@ -78,7 +78,15 @@ function WorkbenchAccountManagement({ actorId }: { actorId: string }) {
   );
 }
 
-export function TradingWorkbenchDashboard({ actorId, liveMarketEnabled = false }: { actorId: string; liveMarketEnabled?: boolean }) {
+export function TradingWorkbenchDashboard({
+  actorId,
+  liveMarketEnabled = false,
+  requireAuthSession = true,
+}: {
+  actorId: string;
+  liveMarketEnabled?: boolean;
+  requireAuthSession?: boolean;
+}) {
   const [range, setRange] = useState<TradingRange>("30d");
   const [provider, setProvider] = useState("");
   const [connectionId, setConnectionId] = useState("");
@@ -121,7 +129,7 @@ export function TradingWorkbenchDashboard({ actorId, liveMarketEnabled = false }
         />
         {liveMarketEnabled ? <Button asChild variant="secondary" className="w-fit"><Link href="/workbench/market"><SiteGlyph kind="market" size={18} />实时行情</Link></Button> : null}
       </div>
-      <WorkbenchAccountManagement key={actorId} actorId={actorId} />
+      <WorkbenchAccountManagement key={actorId} actorId={actorId} requireAuthSession={requireAuthSession} />
     </div>
 
     <section className="grid gap-4 rounded-panel border border-border bg-surface-subtle p-4 sm:grid-cols-3" aria-label="工作台筛选">

@@ -8,7 +8,7 @@ function WorkbenchWithFriendsFixture({ friendsInitiallyOpen }: { friendsInitiall
 
   return <>
     <div className="sticky top-0 z-20 h-16 border-b bg-background" aria-hidden="true" />
-    <TradingWorkbenchDashboard actorId="00000000-0000-4000-8000-000000000001" liveMarketEnabled />
+    <TradingWorkbenchDashboard actorId="00000000-0000-4000-8000-000000000001" liveMarketEnabled requireAuthSession={false} />
     {/* Actual floating-panel styles and default geometry; no social API or account data. */}
     {open ? <section aria-label="好友与聊天" data-floating-window="friends" data-edge="right"
       className={floating.friendPanel} style={{ left: "max(12px, calc(100vw - 324px))", top: 82 }}>

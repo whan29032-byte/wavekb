@@ -7,9 +7,11 @@ const fixtureHelper = fileURLToPath(new URL("../scripts/start-tline-e2e.mjs", im
 test("research entry stays inside WaveKB and fits desktop/mobile navigation", async ({ page }) => {
   await page.goto("/");
   const toggle = page.getByRole("button", { name: "展开主导航" });
-  const mobile = await toggle.isVisible();
-  if (mobile) await toggle.click();
-  const navigation = page.getByRole("navigation", { name: mobile ? "移动主导航" : "主导航", exact: true });
+  if (await toggle.isVisible()) await toggle.click();
+  const mobileNav = page.getByRole("navigation", { name: "移动主导航", exact: true });
+  const navigation = (await mobileNav.count()) > 0
+    ? mobileNav
+    : page.getByRole("navigation", { name: "主导航", exact: true });
   await navigation.getByRole("link", { name: "工具", exact: true }).click();
   await expect(page).toHaveURL(/\/tools$/);
   const links = page.getByRole("navigation", { name: "工具入口" }).getByRole("link", { name: "机构研报", exact: true });
