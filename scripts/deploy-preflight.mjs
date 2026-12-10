@@ -3,6 +3,18 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
+// The backend workflow applies and verifies this additive migration separately.
+// Its SQL intentionally preserves wavekb_schema_version().
+const ANALYTICS_MIGRATION = "202612030001_site_analytics.sql";
+
+export function requiredRuntimeSchema(migrations) {
+  return migrations.flatMap((name) => {
+    if (name === ANALYTICS_MIGRATION) return [];
+    const match = /^([0-9]{12}|[0-9]{14})_.*\.sql$/.exec(name);
+    return match ? [match[1]] : [];
+  }).sort().at(-1);
+}
+
 export function planRelease({ cwd, baseSha, sha, schemaVersion, requiredSchema, readOnlyApproved = false, gatewayReleaseApproved = false }) {
   if (!/^[0-9a-f]{40}$/.test(baseSha)) throw new Error("Live base SHA is missing or invalid; acceptance scope cannot be inferred");
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("Candidate SHA is invalid");
@@ -17,6 +29,9 @@ export function planRelease({ cwd, baseSha, sha, schemaVersion, requiredSchema, 
   const changed = git("diff", "--no-renames", "--name-only", "-z", baseSha, sha, "--").split("\0").filter(Boolean);
   const gatewayChanged = changed.some((file) => file.startsWith("ai-gateway/") || /^deployment\/systemd\/elliott-wave-/.test(file));
   if (gatewayChanged && gatewayReleaseApproved !== true) throw new Error("Gateway changed: a separate approved gateway deployment is required before this Next.js release");
+  if (changed.includes(`supabase/migrations/${ANALYTICS_MIGRATION}`) && gatewayReleaseApproved !== true) {
+    throw new Error("Analytics schema changed: a separately approved backend deployment is required before this Next.js release");
+  }
   const postingPatterns = [
     /^apps\/web\/src\/(app\/(community|member|membership|api\/(community|auth|youtube|membership))\/|lib\/(community|auth|supabase|member|membership|youtube)\/)/,
     /^apps\/web\/src\/components\/(post-|community-|comment-|research-|identity-|profile-|member-|youtube-|account-navigation|nameplate|avatar-frame|social-desktop|site-header|mobile-navigation|image-viewer|tradingview)/,
@@ -48,11 +63,8 @@ async function main() {
   const schemaVersion = await readJson(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/wavekb_schema_version`, {
     method: "POST", headers: { apikey: key, "content-type": "application/json" }, body: "{}",
   });
-  const versions = fs.readdirSync(path.join(cwd, "supabase/migrations")).flatMap((name) => {
-    const match = /^([0-9]{12}|[0-9]{14})_.*\.sql$/.exec(name);
-    return match ? [match[1]] : [];
-  }).sort();
-  const result = planRelease({ cwd, baseSha: health.deployment, sha: process.env.GITHUB_SHA, schemaVersion, requiredSchema: versions.at(-1), readOnlyApproved: process.env.READ_ONLY_ACCEPTANCE_APPROVED === "true", gatewayReleaseApproved: process.env.GATEWAY_RELEASE_APPROVED === "true" });
+  const requiredSchema = requiredRuntimeSchema(fs.readdirSync(path.join(cwd, "supabase/migrations")));
+  const result = planRelease({ cwd, baseSha: health.deployment, sha: process.env.GITHUB_SHA, schemaVersion, requiredSchema, readOnlyApproved: process.env.READ_ONLY_ACCEPTANCE_APPROVED === "true", gatewayReleaseApproved: process.env.GATEWAY_RELEASE_APPROVED === "true" });
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `base_sha=${result.baseSha}\nposting_required=${result.postingRequired}\n`);
   console.log(`Read-only compatibility passed. Posting acceptance required: ${result.postingRequired}. Gateway changed: ${result.gatewayChanged}. Gateway release approved: ${result.gatewayReleaseApproved}.`);
   if (result.readOnlyApproved) console.log(`Operator explicitly approved read-only acceptance for this manual run. Normal posting classification: ${result.postingNormallyRequired}. Schema, gateway and read-only browser gates remain mandatory.`);

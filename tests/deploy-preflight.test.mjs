@@ -85,6 +85,22 @@ test("CLI-generated fourteen digit migrations require exact equality just like l
   }
 });
 
+test("the reviewed analytics add-on preserves the runtime marker without ignoring newer migrations", () => {
+  const runtime = "202611290007_academy_course_checkout.sql";
+  const analytics = "202612030001_site_analytics.sql";
+  assert.equal(api.requiredRuntimeSchema([analytics, runtime, "README.md"]), "202611290007");
+  assert.equal(api.requiredRuntimeSchema([runtime, analytics, "20261204080000_new_schema.sql"]), "20261204080000");
+  assert.equal(api.requiredRuntimeSchema([runtime, "202612030001_other_migration.sql"]), "202612030001");
+});
+
+test("the analytics migration itself requires a completed backend release", (t) => {
+  const input = fixture(t, "supabase/migrations/202612030001_site_analytics.sql");
+  assert.throws(() => api.planRelease({ ...input, readOnlyApproved: true }), /separate.*backend/i);
+  assert.throws(() => api.planRelease({ ...input, gatewayReleaseApproved: "true" }), /separate.*backend/i);
+  assert.doesNotThrow(() => api.planRelease({ ...input, gatewayReleaseApproved: true }));
+  assert.throws(() => api.planRelease({ ...input, gatewayReleaseApproved: true, schemaVersion: "202612030001" }), /schema/);
+});
+
 test("community engagement frontend waits for the exact new database marker and approved gateway release", (t) => {
   const input = { ...fixture(t, "ai-gateway/src/youtube/service.ts"), requiredSchema: "202610190001", gatewayReleaseApproved: true };
   assert.equal(api.planRelease({ ...input, schemaVersion: "202610190001" }).gatewayChanged, true);
