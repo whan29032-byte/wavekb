@@ -7,7 +7,7 @@ import { CourseCatalog } from "./course-catalog";
 const meta = {
   title: "Academy/Course catalog",
   component: CourseCatalog,
-  parameters: { layout: "fullscreen", nextjs: { navigation: { pathname: "/courses" } } },
+  parameters: { layout: "fullscreen", nextjs: { navigation: { pathname: "/subscribe" } } },
   decorators: [(Story) => <AcademyStoryFrame><AcademyCatalogShell section="courses"><Story /></AcademyCatalogShell></AcademyStoryFrame>],
   args: {
     courses: buildCourseCatalog({ courses: [], standalone_excluded_offer_ids: [] }, [{
@@ -26,6 +26,10 @@ type Story = StoryObj<typeof meta>;
 
 // Deterministic local fixture: renders no checkout component and performs no external reads or writes.
 export const PublishedOffers: Story = {};
+
+export const NoDescription: Story = {
+  args: { courses: meta.args.courses.slice(0, 1).map((course) => ({ ...course, description: "" })) },
+};
 
 export const GroupedCourses: Story = {
   args: {

@@ -1,81 +1,10 @@
-.community { --scene-paper: #fff; --scene-accent: #5940e6; }
 .questions { --scene-paper: #ccfffc; --scene-accent: #006864; }
 .library, .knowledge { --scene-paper: #d4ccff; --scene-accent: #5e46bc; }
 
-.communityArt { --center-width: 23rem; }
 .questionArt { --center-width: 15rem; }
 .libraryArt { --center-width: 22rem; }
 
-.conversation {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  inline-size: min(100%, var(--center-width));
-  min-inline-size: 0;
-  gap: .875rem;
-  justify-items: start;
-  border-radius: var(--radius-panel);
-  background:
-    radial-gradient(circle at 90% 12%, transparent 26%, rgb(255 255 255 / 15%) 26.2%, transparent 26.7%),
-    radial-gradient(circle at 93% 100%, transparent 37%, rgb(255 255 255 / 13%) 37.2%, transparent 37.7%),
-    var(--scene-accent);
-  padding: clamp(1.125rem, 2.8vw, 2rem);
-  --foreground: #fff;
-  --muted-foreground: #f4f0ff;
-  --primary: #fff;
-  --surface: rgb(223 214 255 / 13%);
-  --surface-subtle: rgb(223 214 255 / 22%);
-  --border: rgb(255 255 255 / 30%);
-  --border-subtle: var(--border);
-  --ring: #fff;
-  color: var(--foreground);
-}
-
-.conversation::before {
-  position: absolute;
-  z-index: -1;
-  inset: auto 17% 100%;
-  block-size: clamp(2rem, 7vw, 6rem);
-  border-radius: var(--radius-control) var(--radius-control) 0 0;
-  background: linear-gradient(120deg, #b9a8f8, #eae2ff);
-  box-shadow: 1rem -.625rem #ece6fd;
-  transform: skewY(11deg);
-  transform-origin: right;
-  content: "";
-}
-
-.paperGlyph {
-  position: absolute;
-  inset-block-end: calc(100% + .75rem);
-  inset-inline-start: 23%;
-  inline-size: clamp(1.375rem, 3.1vw, 2.75rem);
-  block-size: auto;
-  color: var(--scene-accent);
-  rotate: 11deg;
-  pointer-events: none;
-}
-
-.conversationBadge {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .375rem;
-  font-family: var(--font-editorial);
-  font-size: 1.375rem;
-  line-height: 1.2;
-}
-
-.conversation > a:last-child {
-  --surface: #fff;
-  --surface-subtle: #eee8ff;
-  --foreground: #292929;
-  --border-strong: #fff;
-}
-
-.conversation > ul { inline-size: 100%; }
-.conversation > p { overflow-wrap: anywhere; }
-
-.boardLinks, .questionLinks, .bookRoutes {
+.questionLinks, .bookRoutes {
   z-index: 2;
   display: grid;
   inline-size: 100%;
@@ -103,8 +32,6 @@
 .island:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: .2em; }
 .island:focus-visible { outline-offset: -3px; }
 
-.boardLinks .island:nth-child(odd) { --island-paper: #ece7f8; }
-.boardLinks .island:nth-child(even) { --island-paper: #f8f1e5; }
 
 .questionMark {
   display: grid;
@@ -173,7 +100,7 @@
 }
 
 @media (min-width: 62rem) {
-  .boardLinks, .questionLinks, .bookRoutes {
+  .questionLinks, .bookRoutes {
     position: absolute;
     inset: 0;
     grid-template-columns: minmax(0, 1fr) var(--center-width) minmax(0, 1fr);
@@ -185,11 +112,10 @@
     pointer-events: none;
   }
 
-  :is(.boardLinks, .questionLinks, .bookRoutes) > :nth-child(odd) { grid-column: 1; }
-  :is(.boardLinks, .questionLinks, .bookRoutes) > :nth-child(even) { grid-column: 3; }
-  :is(.boardLinks, .questionLinks, .bookRoutes) > :nth-child(2) { translate: 0 1.75rem; }
-  .boardLinks > :nth-child(even) { translate: 0 1.25rem; }
-  :is(.boardLinks, .questionLinks, .bookRoutes) .island { inline-size: min(100%, 18rem); pointer-events: auto; }
+  :is(.questionLinks, .bookRoutes) > :nth-child(odd) { grid-column: 1; }
+  :is(.questionLinks, .bookRoutes) > :nth-child(even) { grid-column: 3; }
+  :is(.questionLinks, .bookRoutes) > :nth-child(2) { translate: 0 1.75rem; }
+  :is(.questionLinks, .bookRoutes) .island { inline-size: min(100%, 18rem); pointer-events: auto; }
   .questionLinks > li { inline-size: min(100%, 18rem); }
 
   .questionLinks > :nth-child(1) { translate: 0 -2.75rem; }
@@ -198,16 +124,14 @@
 }
 
 @media (max-width: 61.99rem) {
-  .communityArt, .questionArt, .libraryArt { gap: .75rem; }
-  .communityArt { padding-block-start: 2rem; }
+  .questionArt, .libraryArt { gap: .75rem; }
   .questionMark { inline-size: min(38vw, 11rem); }
   .libraryArt::before { inset-block-start: 0; inline-size: min(65vw, 17rem); }
-  .boardLinks, .bookRoutes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bookRoutes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (min-width: 22.01rem) and (max-width: 47.5rem) {
   .conversation { max-inline-size: 19rem; }
-  .boardLinks .island { gap: .5rem; padding: .625rem .75rem; }
 
   .questionArt { grid-template-columns: minmax(0, 1fr); }
   .questionMark, .questionLinks { grid-area: 1 / 1; }
@@ -225,6 +149,6 @@
 }
 
 @media (max-width: 22rem) {
-  .boardLinks, .bookRoutes { grid-template-columns: minmax(0, 1fr); }
+  .bookRoutes { grid-template-columns: minmax(0, 1fr); }
   .island { padding: min(.75rem, 4vw); }
 }

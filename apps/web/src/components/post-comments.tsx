@@ -3,7 +3,8 @@
 /* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { ImageSquare } from "@phosphor-icons/react";
+import { useCallback, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { PostComment, PublicProfile } from "@wavekb/domain";
 import { HomeGlyph } from "@/components/home-glyph";
 import { AvatarFrame, IdentityName, Nameplate } from "@/components/nameplate";
@@ -14,8 +15,19 @@ import { addPostComment, deletePostComment } from "@/lib/community/client-reposi
 import { publicPostImageUrl } from "@/lib/env";
 import { paginationHref } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/client";
+import { ChartComment, ChartCommentText, type ChartCommentImage, type ChartView } from "./chart-comment";
 
-export function PostComments({ postId, comments, actorId, actorProfile, commentsEnabled, activeMember, markerKey = null, page = 1 }: {
+function CommentImagePreview({ file }: { file: File }) {
+  const show = useCallback((element: HTMLImageElement | null) => {
+    if (!element) return;
+    const url = URL.createObjectURL(file);
+    element.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return <img ref={show} alt={file.name} className="aspect-video w-full rounded-control border border-border bg-surface-subtle object-contain" />;
+}
+
+export function PostComments({ postId, comments, actorId, actorProfile, commentsEnabled, activeMember, markerKey = null, page = 1, chartImages }: {
   postId: string;
   comments: PostComment[];
   actorId?: string;
@@ -24,6 +36,7 @@ export function PostComments({ postId, comments, actorId, actorProfile, comments
   activeMember: boolean;
   markerKey?: string | null;
   page?: number;
+  chartImages?: ChartCommentImage[];
 }) {
   const [added, setAdded] = useState<PostComment[]>([]);
   const hydrated = useSyncExternalStore(
@@ -36,12 +49,13 @@ export function PostComments({ postId, comments, actorId, actorProfile, comments
   const [replyTo, setReplyTo] = useState<PostComment | null>(null);
   const replyTrigger = useRef<HTMLButtonElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const [chartView, setChartView] = useState<ChartView | null>(null);
   const [files, setFiles] = useState<File[]>([]);
-  const previews = useMemo(() => files.map((file) => ({ file, url: URL.createObjectURL(file) })), [files]);
-  useEffect(() => () => previews.forEach((preview) => URL.revokeObjectURL(preview.url)), [previews]);
 
   const persistedIds = new Set(comments.map((comment) => comment.id));
   const items = [...comments, ...added.filter((comment) => !persistedIds.has(comment.id))];
+  const visibleParents = new Map(items.filter((item) => item.post_id === postId && item.status === "visible" && !item.parent_id)
+    .map((item) => [item.id, item]));
   const canComment = commentsEnabled && activeMember && Boolean(actorId);
   const postPath = `/community/post/${encodeURIComponent(postId)}`;
   const markerQuery = markerKey ? { marker: markerKey } : undefined;
@@ -72,6 +86,7 @@ export function PostComments({ postId, comments, actorId, actorProfile, comments
         profiles: actorProfile ?? null,
       }]);
       formElement.reset();
+      setChartView(null);
       setFiles([]);
       setReplyTo(null);
       replyTrigger.current = null;
@@ -83,7 +98,7 @@ export function PostComments({ postId, comments, actorId, actorProfile, comments
   }
 
   async function remove(commentId: string) {
-    if (!actorId) return;
+    if (!actorId || pending || !window.confirm("确定删除这条评论吗？删除后无法撤销。")) return;
     setPending(true);
     setError("");
     try {
@@ -96,15 +111,20 @@ export function PostComments({ postId, comments, actorId, actorProfile, comments
   }
 
   function selectFiles(event: React.ChangeEvent<HTMLInputElement>) {
-    const selected = Array.from(event.target.files ?? []).slice(0, 4);
+    const selected = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!selected.length) return;
+    if (selected.length + files.length > 4) {
+      setError(`每条评论最多 4 张图片。已保留 ${files.length} 张，本次选择的图片未添加。`);
+      return;
+    }
     const invalid = selected.find((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024);
     if (invalid) {
       setError("评论图片只支持 JPG、PNG 或 WebP，且每张不超过 5MB。");
-      event.target.value = "";
       return;
     }
     setError("");
-    setFiles(selected);
+    setFiles((current) => [...current, ...selected]);
   }
 
   return (
@@ -126,25 +146,36 @@ export function PostComments({ postId, comments, actorId, actorProfile, comments
         <div className="grid min-w-0 divide-y divide-border border-y border-border">
           {items.map((comment) => {
             const canDelete = Boolean(actorId) && actorId === comment.author_id;
+            const parent = comment.parent_id ? visibleParents.get(comment.parent_id) : undefined;
             return (
-              <article key={comment.id} id={`comment-${comment.id}`} className={`grid min-w-0 gap-2 py-4 [overflow-wrap:anywhere] ${comment.parent_id ? "ms-2 border-s border-border ps-3 md:ms-5 md:ps-4" : ""}`}>
-                <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <article key={comment.id} id={`comment-${comment.id}`} className={`grid min-w-0 scroll-mt-24 gap-3 py-5 [overflow-wrap:anywhere] target:bg-surface-subtle ${comment.parent_id ? "ms-2 border-s-2 border-border ps-3 md:ms-6 md:ps-5" : ""}`}>
+                <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                   <span className="flex min-w-0 items-center gap-2">
                     {comment.profiles ? <AvatarFrame profile={comment.profiles} size="small" /> : null}
                     {comment.profiles?.public_uid ? <Link href={`/member/${comment.profiles.public_uid}`} className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-medium hover:underline"><IdentityName profile={comment.profiles} /><Nameplate uid={comment.profiles.public_uid} style={comment.profiles.nameplate_style} compact /></Link> : <span>{comment.profiles?.display_name || "UID 未设置"}</span>}
                   </span>
-                  <time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString("zh-CN")}</time>
+                  <time className="tabular-nums" dateTime={comment.created_at} suppressHydrationWarning>{new Date(comment.created_at).toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" })}</time>
                   {markerKey === null && comment.marker_key && (
                     <Link href={`/community/post/${encodeURIComponent(postId)}?marker=${encodeURIComponent(comment.marker_key)}#comments-title`}
                       className="font-semibold text-primary hover:underline">查看对应成交</Link>
                   )}
                 </header>
-                <p className="whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{comment.body}</p>
+                {parent && <a href={`#comment-${parent.id}`} className="inline-flex min-h-8 w-fit max-w-full items-center text-sm text-primary hover:underline">
+                  回复 {parent.profiles?.display_name || "原评论"} ↗
+                </a>}
+                <p className="min-w-0 whitespace-pre-wrap text-base leading-7 [overflow-wrap:anywhere]">
+                  {canComment && chartImages?.length && comment.post_id === postId && comment.status === "visible" && comment.body.includes("【数浪图 ") ? (
+                    <ChartCommentText comment={comment} images={chartImages} pending={pending} compare={(view) => {
+                      setChartView(view);
+                      document.getElementById("chart-comment-toggle")?.focus();
+                    }} />
+                  ) : comment.body}
+                </p>
                 {comment.images?.length ? (
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {comment.images.map((image) => {
+                    {comment.images.map((image, index) => {
                       const url = publicPostImageUrl(image.storage_path);
-                      return url ? <a key={image.id} href={url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-[var(--radius-control)] border border-border bg-surface-subtle"><img src={url} alt="评论图片" className="aspect-square w-full object-cover" loading="lazy" /></a> : null;
+                      return url ? <a key={image.id} href={url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-control border border-border bg-surface-subtle"><img src={url} alt={`评论图片 ${index + 1}，在新窗口查看原图`} className="aspect-video w-full object-contain" loading="lazy" /></a> : null;
                     })}
                   </div>
                 ) : null}
@@ -180,26 +211,40 @@ export function PostComments({ postId, comments, actorId, actorProfile, comments
               }}>取消回复</Button>
             </div>
           ) : null}
+          {chartImages?.length ? (
+            <ChartComment key={`${postId}:${actorId}:${added.length}`} postId={postId} images={chartImages}
+              comments={items} composer={composer} pending={pending} view={chartView} setView={setChartView} />
+          ) : null}
           <Field>
             <Label htmlFor="commentBody">发表评论</Label>
-            <Textarea ref={composer} id="commentBody" name="body" required minLength={1} maxLength={2000} placeholder="写下可核验的观点或问题" className="scroll-mt-24" aria-describedby={composerDescription || undefined} />
+            <Textarea ref={composer} id="commentBody" name="body" required minLength={1} maxLength={2000} placeholder={replyTo ? "写下你的回复…" : "说说你怎么数，或指出图中有疑问的位置…"} className="scroll-mt-24" aria-describedby={composerDescription || undefined} />
           </Field>
-          <Field>
-            <Label htmlFor="commentImages">图片（可选，最多 4 张）</Label>
-            <input id="commentImages" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={pending} onChange={selectFiles} className="block w-full min-w-0 rounded-[var(--radius-control)] border border-border-strong bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-[var(--radius-control)] file:border-0 file:bg-surface-subtle file:px-3 file:py-1.5 file:text-sm file:font-medium" />
-          </Field>
-          {previews.length ? (
+          {files.length ? (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {previews.map((preview) => (
-                <div key={preview.url} className="relative overflow-hidden rounded-[var(--radius-control)] border border-border bg-surface-subtle">
-                  <img src={preview.url} alt={preview.file.name} className="aspect-square w-full object-cover" />
-                  <button type="button" className="absolute top-1 right-1 rounded-md bg-background/90 px-2 py-1 text-xs font-semibold text-destructive" onClick={() => setFiles((current) => current.filter((file) => file !== preview.file))}>移除</button>
+              {files.map((file, index) => (
+                <div key={index} className="grid min-w-0 gap-1">
+                  <CommentImagePreview file={file} />
+                  <Button type="button" variant="ghost" disabled={pending} aria-label={`移除图片 ${index + 1}`} onClick={() => {
+                    setFiles((current) => current.filter((_, i) => i !== index));
+                    setError("");
+                  }}>移除</Button>
                 </div>
               ))}
             </div>
           ) : null}
           {error ? <FieldMessage id="comment-error" role="alert">{error}</FieldMessage> : null}
-          <Button className="w-fit" type="submit" disabled={!hydrated || pending}>{pending ? "正在发布" : replyTo ? "发布回复" : "发表评论"}</Button>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <Label htmlFor="commentImages" className="inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-control px-1 text-primary hover:underline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring has-disabled:cursor-not-allowed">
+                <ImageSquare aria-hidden size={20} className="shrink-0" />
+                图片<span className="sr-only">（可选，最多 4 张）</span>
+                <input id="commentImages" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={pending || files.length === 4}
+                  aria-describedby="comment-image-limit" onChange={selectFiles} className="sr-only" />
+              </Label>
+              <span role="status" id="comment-image-limit" className="text-sm tabular-nums text-muted-foreground">已选 {files.length}/4 张，每张不超过 5 MB</span>
+            </div>
+            <Button type="submit" disabled={!hydrated || pending}>{pending ? "正在发布" : replyTo ? "发布回复" : "发表评论"}</Button>
+          </div>
         </form>
       ) : null}
       {error && !canComment ? <FieldMessage role="alert">{error}</FieldMessage> : null}

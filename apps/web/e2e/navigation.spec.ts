@@ -18,7 +18,9 @@ test("privacy and terms are public, connected to the footer and readable without
 
 test("guests use the original registration flow without separate free membership marketing", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "会员方案", exact: true })).toHaveCount(0);
+  const learning = page.getByRole("main").getByRole("navigation", { name: "订阅", exact: true });
+  await expect(learning.getByRole("link", { name: /^会员方案/ })).toHaveAttribute("href", "/subscribe");
+  await expect(page.getByRole("link", { name: /免费会员/ })).toHaveCount(0);
   await page.getByRole("button", { name: "展开主导航", exact: true }).click();
   await page.getByRole("dialog", { name: "网站导航" }).getByRole("link", { name: "登录", exact: true }).click();
   await page.getByRole("link", { name: "创建账号", exact: true }).click();
@@ -78,14 +80,22 @@ test("home puts discussions and questions before books and keeps the original qu
   const tools = main.getByRole("navigation", { name: "常用工具" });
   await expect(tools.getByRole("link", { name: /^交易工作台/ })).toHaveAttribute("href", "/workbench");
   await expect(tools.getByRole("link", { name: /^机构研报/ })).toHaveAttribute("href", "/research");
-  const learning = main.getByRole("navigation", { name: "学习和会员服务" });
-  for (const route of ["/courses", "/mentors", "/membership/plans", "/membership"]) {
-    await expect(learning.locator(`a[href="${route}"]`)).toBeVisible();
+  const learning = main.getByRole("navigation", { name: "订阅", exact: true });
+  const destinations = [
+    ["会员方案", "/subscribe"], ["导师辅导", "/subscribe?tab=mentors"], ["课程", "/subscribe?tab=courses"],
+    ["我的辅导", "/tutoring"], ["我的会员", "/membership"],
+  ] as const;
+  await expect(learning.getByRole("link")).toHaveCount(destinations.length);
+  for (const [index, [label, href]] of destinations.entries()) {
+    const link = learning.getByRole("link").nth(index);
+    await expect(link).toHaveAccessibleName(new RegExp("^" + label));
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", href);
   }
   const directory = main.getByRole("region", { name: "站外资源" });
   await expect(directory.getByText("暂无站外推荐。", { exact: true }).or(directory.getByRole("heading", { level: 3 }).first())).toBeVisible();
   const toolsGroup = main.getByRole("region", { name: "工具", exact: true });
-  const learningGroup = main.getByRole("region", { name: "课程、导师和会员", exact: true });
+  const learningGroup = main.getByRole("region", { name: "订阅", exact: true });
   await expect(toolsGroup).toHaveAttribute("data-nyatwa-scene", "tools");
   await expect(learningGroup).toHaveAttribute("data-nyatwa-scene", "learning");
   await expect(directory).toHaveAttribute("data-nyatwa-scene", "resources");
@@ -117,9 +127,12 @@ test("home menu is modal, keyboard operable and keeps established destinations",
   await expect(dialog.getByRole("button", { name: "关闭主导航", exact: true })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "网站外观", exact: true })).toBeVisible();
   await expect(dialog.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/login");
-  await expect(navigation.getByRole("link")).toHaveCount(4);
-  for (const [label, href] of [["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"], ["订阅", "/courses"]] as const) {
-    await expect(navigation.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
+  const destinations = [["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"], ["订阅", "/subscribe"]] as const;
+  await expect(navigation.getByRole("link")).toHaveCount(destinations.length);
+  for (const [index, [label, href]] of destinations.entries()) {
+    const link = navigation.getByRole("link").nth(index);
+    await expect(link).toHaveAccessibleName(label);
+    await expect(link).toHaveAttribute("href", href);
   }
   await expect(navigation.getByRole("link").first()).toBeFocused();
   await page.keyboard.press("Tab");
@@ -128,6 +141,11 @@ test("home menu is modal, keyboard operable and keeps established destinations",
   await expect(dialog).toBeHidden();
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(menu).toBeFocused();
+  await menu.press("Enter");
+  await navigation.getByRole("link", { name: "订阅", exact: true }).press("Enter");
+  await expect(page).toHaveURL(/\/subscribe$/);
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("订阅");
 });
 
 test("the home action opens the knowledge search and loads the index only when needed", async ({ page }) => {
@@ -193,30 +211,41 @@ test("tools offers six original destinations in a responsive single-link card gr
 test("Academy branding and the default light appearance render without narrowing navigation", async ({ page, request }, testInfo) => {
   await page.emulateMedia({ colorScheme: "dark" });
   if (test.info().project.name === "mobile-chromium") await page.setViewportSize({ width: 320, height: 780 });
-  const decorativeLogoRequests: string[] = [];
-  page.on("request", (assetRequest) => {
-    const url = assetRequest.url();
-    if (url.includes("academy-city-neon-logo.png")) decorativeLogoRequests.push(url);
-  });
   const header = page.getByRole("banner");
   const footer = page.getByRole("contentinfo");
-  async function expectChromeWordmark(chrome: typeof header) {
+  async function expectBrandLogo(chrome: typeof header) {
     const wordmark = chrome.getByRole("link", { name: "学园都市首页", exact: true });
     await expect(wordmark).toHaveAttribute("href", "/");
-    await expect(wordmark).toHaveText("学园都市");
-    await expect(wordmark.locator('svg[aria-hidden="true"]')).toHaveCount(1);
-    await expect(wordmark.locator("img")).toHaveCount(0);
+    const image = wordmark.getByRole("img", { name: "学园都市 / ACADEMY CITY" });
+    await expect(image).toBeVisible();
+    await expect(image).toHaveAttribute("src", "/images/brand/academy-city-neon-logo.webp");
+    await image.evaluate((img: HTMLImageElement) => img.decode());
+    const box = (await wordmark.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(116);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   }
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-wavekb-mode", "light");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
-  await expect(header.getByRole("link", { name: "学园都市首页", exact: true })).toHaveAttribute("href", "/");
-  await expectChromeWordmark(footer);
+  await expectBrandLogo(header);
+  await expectBrandLogo(footer);
   const headerFits = await header.evaluate((element) => element.scrollWidth <= window.innerWidth);
   expect(headerFits).toBe(true);
-  await expect(header.getByRole("link")).toHaveCount(1);
+  const shortcuts = header.getByRole("navigation", { name: "首页快捷导航" });
+  if (await page.evaluate(() => matchMedia("(min-width: 57rem)").matches)) {
+    await expect(shortcuts.getByRole("link")).toHaveText(["知识库", "社区", "工具", "订阅"]);
+    await expect(shortcuts.getByRole("link", { name: "社区", exact: true })).toHaveAttribute("href", "#home-community");
+    await expect(header.getByRole("link")).toHaveCount(5);
+  } else {
+    await expect(shortcuts).toBeHidden();
+    await expect(header.getByRole("link")).toHaveCount(1);
+  }
   await expect(header.getByRole("button")).toHaveCount(1);
   await expect(header.getByRole("button", { name: "展开主导航", exact: true })).toBeInViewport();
+  const logoAsset = await request.get("/images/brand/academy-city-neon-logo.webp");
+  expect(logoAsset.headers()["content-type"]).toContain("image/webp");
+  expect((await logoAsset.body()).subarray(8, 12).toString("ascii")).toBe("WEBP");
   const icon = await request.get("/icon/192");
   expect(icon.ok()).toBe(true);
   expect(icon.headers()["content-type"]).toContain("image/png");
@@ -224,9 +253,13 @@ test("Academy branding and the default light appearance render without narrowing
   await page.screenshot({ path: testInfo.outputPath("academy-home.png"), animations: "disabled" });
 
   await page.goto("/tools");
-  await expectChromeWordmark(header);
-  await expectChromeWordmark(footer);
-  expect(decorativeLogoRequests).toEqual([]);
+  await expectBrandLogo(header);
+  await expectBrandLogo(footer);
+  const logo = (await header.getByRole("link", { name: "学园都市首页" }).boundingBox())!;
+  const nextControl = header.locator(".academy-site-header__navigation:visible, .academy-site-header__controls:visible").first();
+  expect(logo.x + logo.width).toBeLessThanOrEqual((await nextControl.boundingBox())!.x);
+  await header.getByRole("link", { name: "学园都市首页" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("appearance changes the full color system and survives reload", async ({ page }) => {
@@ -343,15 +376,105 @@ test("AI API rejects anonymous requests before contacting the gateway", async ({
   await expect(response.json()).resolves.toEqual({ error: "authentication_required" });
 });
 
-test("mentor catalog is public and degrades safely without preview credentials", async ({ page }) => {
-  const response = await page.goto("/mentors");
-  expect(response?.status()).toBe(200);
+test("subscription switches between membership, mentors and courses using the keyboard", async ({ page }) => {
+  await page.goto("/subscribe");
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 1 })).toHaveText("导师");
-  const directory = main.getByRole("region", { name: "导师目录" });
-  await expect(directory.getByRole("list", { name: "导师列表" }).or(directory.getByText(/暂时无法读取导师目录|暂无已上架的导师/))).toBeVisible();
-  await expect(main.getByText("导师服务直接结算，到账后由导师确认", { exact: true })).toBeVisible();
+  const sections = main.getByRole("navigation", { name: "订阅内容" });
+  const plans = sections.getByRole("link", { name: "会员方案", exact: true });
+  const mentors = sections.getByRole("link", { name: "导师辅导", exact: true });
+  const courses = sections.getByRole("link", { name: "课程", exact: true });
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("订阅");
+  await expect(sections.getByRole("link")).toHaveText(["会员方案", "导师辅导", "课程"]);
+  await expect(plans).toHaveAttribute("href", "/subscribe");
+  await expect(mentors).toHaveAttribute("href", "/subscribe?tab=mentors");
+  await expect(courses).toHaveAttribute("href", "/subscribe?tab=courses");
+  await expect(plans).toHaveAttribute("aria-current", "page");
+  await expect(main.getByRole("link", { name: "我的订单" })).toHaveAttribute("href", "/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
+  await plans.focus();
+  await page.keyboard.press("Tab");
+  await expect(mentors).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/subscribe\?tab=mentors$/);
+  await expect(mentors).toHaveAttribute("aria-current", "page");
+  await expect(plans).not.toHaveAttribute("aria-current", "page");
+  await expect(main.getByRole("link", { name: "我的辅导" })).toHaveAttribute("href", "/login?next=%2Ftutoring");
+  await expect(main.getByRole("region", { name: "导师目录" })).toBeVisible();
+  await mentors.focus();
+  await page.keyboard.press("Tab");
+  await expect(courses).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/subscribe\?tab=courses$/);
+  await expect(sections.locator('a[aria-current="page"]')).toHaveText("课程");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://wavekb.com/subscribe?tab=courses");
+  await expect(main.getByRole("link", { name: "我的课程与辅导", exact: true })).toHaveAttribute("href", "/login?next=%2Ftutoring");
+  await expect(main.getByRole("region", { name: "导师目录" })).toHaveCount(0);
+  await courses.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(mentors).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/subscribe\?tab=mentors$/);
+  await expect(mentors).toHaveAttribute("aria-current", "page");
+  await plans.press("Enter");
+  await expect(page).toHaveURL(/\/subscribe$/);
+  await expect(plans).toHaveAttribute("aria-current", "page");
+  await expect(mentors).not.toHaveAttribute("aria-current", "page");
+  await expect(main.getByRole("region", { name: "导师目录" })).toHaveCount(0);
+  await page.goBack();
+  await expect(mentors).toHaveAttribute("aria-current", "page");
+  await page.reload();
+  await expect(mentors).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://wavekb.com/subscribe?tab=mentors");
 });
+
+test.describe("subscription without client scripts", () => {
+  test.use({ javaScriptEnabled: false });
+  test("all three sections stay usable at 320px and double text size", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 760 });
+    await page.goto("/subscribe?tab=mentors");
+    const sections = page.getByRole("navigation", { name: "订阅内容" });
+    for (const name of ["导师辅导", "课程", "会员方案"]) {
+      if (name !== "导师辅导") await sections.getByRole("link", { name, exact: true }).click();
+      // With page scripts disabled there is no style load event for addStyleTag.
+      await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
+      await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+      await expect(sections.locator('a[aria-current="page"]')).toHaveText(name);
+      await expect(sections.getByRole("link")).toHaveCount(3);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    }
+  });
+});
+
+for (const [path, label, canonical] of [
+  ["/mentors", "导师辅导", "/subscribe?tab=mentors"],
+  ["/membership/plans", "会员方案", "/subscribe"],
+  ["/courses", "课程", "/subscribe?tab=courses"],
+] as const) {
+  test(`legacy public catalog ${path} retains its matching subscription content`, async ({ page }) => {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    expect(new URL(page.url()).pathname).toBe(path);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://wavekb.com${canonical}`);
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText("订阅");
+    const sections = main.getByRole("navigation", { name: "订阅内容" });
+    await expect(sections.locator('a[aria-current="page"]')).toHaveText(label);
+    if (path === "/mentors") {
+      const directory = main.getByRole("region", { name: "导师目录" });
+      await expect(directory.getByRole("list", { name: "导师列表" }).or(directory.getByText(/暂时无法读取导师目录|暂无已上架的导师/))).toBeVisible();
+      await expect(main.getByText("导师服务直接结算，到账后由导师确认", { exact: true })).toBeVisible();
+    } else if (path === "/courses") {
+      const catalog = main.getByRole("region", { name: "课程目录" });
+      const fallback = main.getByRole("heading", { name: /^(当前暂无可购买课程|课程目录暂时无法读取)$/ });
+      await expect(catalog.or(fallback)).toBeVisible();
+      await expect(main.getByRole("link", { name: "我的课程与辅导", exact: true })).toHaveAttribute("href", "/login?next=%2Ftutoring");
+      await expect(main.getByRole("navigation", { name: "学园入口" })).toHaveCount(0);
+      await expect(main.getByRole("region", { name: "导师目录" })).toHaveCount(0);
+    } else {
+      await expect(main.getByText("仅支持 USDT · 一次性付款 · 不自动续费", { exact: true })).toBeVisible();
+      await expect(main.getByRole("region", { name: "导师目录" })).toHaveCount(0);
+    }
+  });
+}
 
 test("knowledge search opens a fully migrated article", async ({ page }) => {
   await page.goto("/knowledge");

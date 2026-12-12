@@ -102,16 +102,18 @@ export async function listPosts(board: BoardSlug, limit = 20, page?: number): Pr
   return page === undefined ? result.items : result;
 }
 
-export async function listRecentPublishedPosts(): Promise<Pick<CommunityPost, "id" | "board" | "title" | "created_at">[]> {
+type RecentPost = Pick<CommunityPost, "id" | "board" | "title" | "created_at" | "body" | "status" | "author_id" | "post_images">;
+
+export async function listRecentPublishedPosts(): Promise<RecentPost[]> {
   // Community routes require a session. Keep homepage previews inside that boundary.
   if (!await getCurrentUser()) return [];
   const client = await createClient();
-  const result = await client.from("posts").select("id,board,title,created_at")
+  const result = await client.from("posts").select("id,board,title,created_at,body,status,author_id,post_images(id,storage_path,sort_order,caption)")
     .eq("status", "published").in("board", COMMUNITY_NAV_BOARD_SLUGS)
     .order("created_at", { ascending: false }).order("id", { ascending: false })
     .limit(3).abortSignal(AbortSignal.timeout(2_000));
   if (result.error) throw result.error;
-  return (result.data ?? []) as Pick<CommunityPost, "id" | "board" | "title" | "created_at">[];
+  return (result.data ?? []) as RecentPost[];
 }
 
 export function listPostsByAuthor(authorId: string, limit?: number): Promise<CommunityPost[]>;

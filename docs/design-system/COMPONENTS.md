@@ -40,10 +40,17 @@
 
 ## 导航
 
-- `SiteNavigation`：桌面主导航，使用 `usePathname` 标记当前页。知识库、社区和工具使用对应的定制图标。课程工作区展开订阅、课程、导师和会员入口。
+- `SiteNavigation` 使用 `usePathname` 标记当前页。主导航依次为知识库、社区、工具、订阅。课程与其他订阅内容使用相同顶栏。
+- `SubscriptionShell` 统一三个订阅栏目的标题、链接和当前状态。会员方案使用 `/subscribe`，导师辅导使用 `/subscribe?tab=mentors`，课程使用 `/subscribe?tab=courses`。个人订单和辅导会话保留各自的登录回跳。旧目录共用对应栏目，顶栏用 `aria-current="location"` 标记所属入口。
 - `MobileNavigation`：移动端菜单，点击链接后关闭；Escape 关闭并返回触发按钮。
 - `AdminNavigation`：后台侧栏，当前后台页面使用 `primary-selected` 背景。
 - 规则：所有导航项至少 44px 高；当前项有 `aria-current="page"`；图标仅装饰时 `aria-hidden`。
+
+## 个人资料
+
+- `MemberProfileView` 将公开帖子和本人的研究记录分区。在宽屏下并排展示，手机端可由研究记录锚点到达私人统计。
+- `ProfileCard` 同时用于主页和编辑预览。公开页使用 `ProfileUid` 复制纯数字，预览不写入剪贴板。`Nameplate` 的 `featured` 模式用于名片与样式预览，`compact` 模式用于内容列表。
+- `ProfileSettings` 先展示编辑和预览，后展示铭牌、会员管理、频道同步。更换头像或背景可在提交前撤回。结果未确认时保留当前输入，避免重复提交。
 
 ## 站内功能图标
 
@@ -53,9 +60,12 @@
 
 | 组件 | 规则 |
 |---|---|
-| `PostCard` | Board Badge、作者/时间、标题、摘要、浏览/点赞 footer；整卡不嵌套第二个主链接 |
+| `HomePostLink` | 首页发帖先选板块，关闭后焦点回到触发链接。禁用脚本或新标签打开时保留原有思路分享直达路径。 |
+| `PostCard` | 板块内用一个详情链接包裹标题、摘要、配图，作者和参与讨论单独可达。首页精简模式只显示本次查询已有的板块、日期和内容。 |
+| `PostComposer` | 编辑和预览共用一份草稿。新图可调序，已有图保留原顺序。预览期间不提交，外链不加载第三方嵌入。 |
+| `PostReading`、`ResearchBody` | 正文与编辑预览共用排版。图片区可放大，正文保留单换行与小数。研究帖对照首选与备选、成立与失效条件。普通读者只看到有记录的追踪区。 |
 | `PostEngagement` | 浏览数与点赞按钮；不能给自己的帖子点赞；未激活 UID 显示原因 |
-| `PostComments` | 评论头像、图片、回复、软删除；图片最多 4 张、单张 5MB |
+| `PostComments` | 回复仅跳转到同帖本页可见的原评论。允许分次添加最多 4 张图片，每张最多 5 MB，完整显示缩略图。取消回复保留草稿。本人删除评论前需确认。 |
 | `EmptyBoard` | 说明原因、给出下一步动作；未连接 Supabase 时明确提示配置 |
 | `DirectoryGroup` | 外链卡片，显示来源平台、名称、摘要和外部箭头 |
 

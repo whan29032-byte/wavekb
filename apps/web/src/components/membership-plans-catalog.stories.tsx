@@ -7,7 +7,7 @@ import { walletPreviewMine } from "./membership-wallet.fixtures";
 const meta = {
   title: "Membership/PublicPlans",
   component: MembershipPlansView,
-  parameters: { layout: "fullscreen", nextjs: { navigation: { pathname: "/membership/plans" } } },
+  parameters: { layout: "fullscreen", nextjs: { navigation: { pathname: "/subscribe" } } },
   decorators: [(Story) => <AcademyStoryFrame><Story /></AcademyStoryFrame>],
   args: { catalog: membershipPreviewCatalog(), walletCatalog: walletPreviewMine().catalog, signedIn: false },
 } satisfies Meta<typeof MembershipPlansView>;

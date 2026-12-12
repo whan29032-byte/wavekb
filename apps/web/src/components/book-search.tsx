@@ -3,6 +3,8 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Input, Label } from "@wavekb/ui";
+import { normalizeForSearch, resultSnippet } from "@/lib/knowledge/search-text";
+import { Highlight } from "./search-highlight";
 import { BookReadingLink } from "./book-reading-link";
 import { SiteGlyph } from "./home-glyph";
 
@@ -14,33 +16,9 @@ export type BookSearchItem = {
   href: string;
 };
 
-const numeralAliases: Record<string, string> = { 一: "1", 二: "2", 三: "3", 四: "4", 五: "5", 六: "6", 七: "7", 八: "8", 九: "9" };
 const subscribeToHydration = () => () => undefined;
 const clientHydrationSnapshot = () => true;
 const serverHydrationSnapshot = () => false;
-
-function normalizeForSearch(value: string) {
-  return value
-    .toLocaleLowerCase("zh-CN")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/第([一二三四五六七八九])(?=[浪章节])/g, (_, numeral: string) => `第${numeralAliases[numeral] || numeral}`);
-}
-
-function resultSnippet(text: string, query: string) {
-  const compact = text.replace(/\s+/g, " ").trim();
-  const index = normalizeForSearch(compact).indexOf(normalizeForSearch(query));
-  if (index < 0) return compact.slice(0, 116);
-  const start = Math.max(0, index - 38);
-  const end = Math.min(compact.length, index + query.length + 72);
-  return `${start ? "…" : ""}${compact.slice(start, end)}${end < compact.length ? "…" : ""}`;
-}
-
-function Highlight({ text, query }: { text: string; query: string }) {
-  const index = normalizeForSearch(text).indexOf(normalizeForSearch(query));
-  if (index < 0) return text;
-  return <>{text.slice(0, index)}<mark className="rounded-sm bg-primary/15 px-0.5 text-foreground">{text.slice(index, index + query.length)}</mark>{text.slice(index + query.length)}</>;
-}
 
 export function BookSearch({ bookId, items, placeholder = "搜索本书章节、概念和正文", initialQuery = "" }: { bookId: string; items: BookSearchItem[]; placeholder?: string; initialQuery?: string }) {
   const hydrated = useSyncExternalStore(subscribeToHydration, clientHydrationSnapshot, serverHydrationSnapshot);

@@ -30,6 +30,7 @@ export default function KnowledgePage() {
       <PageHeader
         title="知识库"
         description="检索波浪理论的规则与案例，按原书版次和页码核对证据。"
+        actions={<Button asChild><Link href="/knowledge/ask"><SiteGlyph kind="question" size={18} />知识问答<ArrowRight aria-hidden size={16} /></Link></Button>}
         className="pb-4 md:pb-5"
       />
 

@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AcademyBrand } from "@/components/academy-brand";
-import { isAcademyCourseWorkspace } from "@/components/academy-navigation";
 import { AccountNavigation } from "@/components/account-navigation";
 import { AppearanceSettings } from "@/components/appearance-settings";
 import { LandingNavigation } from "@/components/landing-navigation";
@@ -25,9 +24,8 @@ export function SiteHeader({ accountNavigation = <AccountNavigation /> }: { acco
     );
   }
 
-  const courseWorkspace = isAcademyCourseWorkspace(pathname);
   return (
-    <header className="academy-site-header" data-academy-chrome={courseWorkspace ? "courses" : "top"}>
+    <header className="academy-site-header" data-academy-chrome="top">
       <AcademyBrand />
       <div className="academy-site-header__navigation">
         <SiteNavigation />

@@ -61,6 +61,7 @@ it("lists every generated knowledge route and only canonical public URLs", async
     "https://wavekb.com/",
     "https://wavekb.com/knowledge",
     "https://wavekb.com/knowledge/books",
+    "https://wavekb.com/subscribe",
     "https://wavekb.com/privacy",
     "https://wavekb.com/terms",
     ...data.pages.map((page) => `https://wavekb.com/knowledge/${page.id}`),
@@ -116,12 +117,14 @@ it("publishes canonical metadata for generated knowledge pages", async () => {
 
 it("does not inherit the home canonical on stable public roots", async () => {
   const board = BOARD_SLUGS[0];
-  const routeModule = await optionalModule<{ publicPageMetadata: (key: "research" | "mentors" | "leaderboard" | "community", slug?: string) => { alternates?: unknown; openGraph?: unknown; description?: string } }>("../lib/public-page-metadata");
+  const routeModule = await optionalModule<{ publicPageMetadata: (key: "research" | "subscribe" | "mentors" | "courses" | "leaderboard" | "community", slug?: string) => { alternates?: unknown; openGraph?: unknown; description?: string } }>("../lib/public-page-metadata");
 
   expect(routeModule?.publicPageMetadata("research").alternates).toMatchObject({ canonical: "/research" });
   expect(routeModule?.publicPageMetadata("research").openGraph).toMatchObject({ siteName: "学园都市 / ACADEMY CITY" });
   expect(routeModule?.publicPageMetadata("research").description).toContain("学园都市");
-  expect(routeModule?.publicPageMetadata("mentors").alternates).toMatchObject({ canonical: "/mentors" });
+  expect(routeModule?.publicPageMetadata("mentors").alternates).toMatchObject({ canonical: "/subscribe?tab=mentors" });
+  expect(routeModule?.publicPageMetadata("courses").alternates).toMatchObject({ canonical: "/subscribe?tab=courses" });
+  expect(routeModule?.publicPageMetadata("subscribe").alternates).toMatchObject({ canonical: "/subscribe" });
   expect(routeModule?.publicPageMetadata("leaderboard").alternates).toMatchObject({ canonical: "/leaderboard" });
   expect(routeModule?.publicPageMetadata("community", board).alternates).toMatchObject({ canonical: `/community/${board}` });
 });

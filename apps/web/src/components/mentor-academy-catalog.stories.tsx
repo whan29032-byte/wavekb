@@ -20,7 +20,7 @@ const mentor: MentorCatalogItem = {
 const meta = {
   title: "Academy/Mentor catalog",
   component: MentorAcademyCatalog,
-  parameters: { layout: "fullscreen", nextjs: { navigation: { pathname: "/mentors" } } },
+  parameters: { layout: "fullscreen", nextjs: { navigation: { pathname: "/subscribe" } } },
   decorators: [(Story) => <AcademyStoryFrame><AcademyCatalogShell section="mentors"><Story /></AcademyCatalogShell></AcademyStoryFrame>],
   args: {
     hideHeading: true,

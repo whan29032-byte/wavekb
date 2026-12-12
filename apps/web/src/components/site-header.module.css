@@ -1,8 +1,8 @@
 .landingHeader {
   --nyatwa-scale: .661376vw;
-  --menu-button-size: clamp(3rem, 6.53vw, 7rem);
-  --menu-edge: clamp(1rem, 6.667vw, 8rem);
-  --menu-inset: clamp(2rem, 6.46vw, 7rem);
+  --menu-button-size: 3rem;
+  --menu-edge: max(var(--site-gutter), calc((100vw - 78rem) / 2 + var(--site-gutter)));
+  --menu-inset: 1.5rem;
 }
 
 .landingHeader:global(.academy-site-header) {
@@ -18,9 +18,37 @@
 
 .landingHeader :global(.academy-brand) {
   --brand-focus-color: var(--showcase-ring);
-  --brand-link-size: 1.25rem;
-  color: var(--showcase-ink);
+  width: 268px;
+  max-width: calc(100% - var(--menu-button-size) - 1rem);
+  height: 60px;
   pointer-events: auto;
+}
+
+.landingLinks { display: none; }
+@media (min-width: 57rem) {
+  .landingLinks {
+    display: flex;
+    align-items: center;
+    gap: clamp(1rem, 2.1vw, 2rem);
+    margin-inline: auto calc(var(--menu-button-size) + 2rem);
+    pointer-events: auto;
+    color: var(--showcase-ink);
+    font-size: 1rem;
+    font-weight: 600;
+    position: relative;
+    isolation: isolate;
+  }
+  .landingHeader::before {
+    position: absolute;
+    z-index: -1;
+    inset: calc(-1 * var(--menu-inset)) 0 -3rem;
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--showcase-action) 21%, transparent) 28%, transparent);
+    pointer-events: none;
+    content: "";
+  }
+  .landingLinks a { display: inline-flex; align-items: center; min-height: 44px; }
+  .landingLinks a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .3em; }
+  .landingLinks a:focus-visible { outline: 2px solid var(--showcase-ring); outline-offset: 3px; }
 }
 
 .menuButton {
@@ -125,7 +153,7 @@
 .menuLinks,
 .menuContact {
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, calc(1.1rem + 4.2vw), 4.75rem);
+  font-size: clamp(1.75rem, min(1.1rem + 4.2vw, 7.2dvh), 4.75rem);
   font-weight: 600;
   letter-spacing: -.022em;
   line-height: 1.1;
@@ -254,19 +282,14 @@
   .landingHeader { --nyatwa-scale: .363636vw; }
 }
 
-@media (min-width: 760px) {
-  .landingHeader :global(.academy-brand) { translate: 0 calc(var(--menu-button-size) * .11); }
-}
-
 @media (max-width: 759px) {
   .landingHeader {
     --menu-button-size: 45px;
-    --menu-edge: 8vw;
+    --menu-edge: var(--site-gutter);
     --menu-inset: 20px;
   }
 
-  .landingHeader :global(.academy-brand) span { display: none; }
-  .landingHeader :global(.academy-brand) { justify-content: center; min-inline-size: 44px; }
+  .landingHeader :global(.academy-brand) { width: 212px; height: 48px; }
 
   .menuContent { padding-block-start: max(calc(var(--menu-button-size) + 2rem), 12svh); }
   .menuLinks { max-inline-size: 100%; font-size: clamp(1.375rem, calc(1.1rem + 2.9vw), 2.625rem); }

@@ -7,7 +7,7 @@ const offer = { id: "offer", name: "交易复盘", description: "", image_url: n
 const mentor: MentorCatalogItem = {
   mentor_id: "mentor-1", display_name: "导师验收账号", headline: "一对一复盘", bio: "", avatar_url: null,
   specialties: ["风险管理"], credentials: [], languages: ["中文"], verification_label: "审核通过",
-  offers: [offer, { ...offer, id: "starter", price_cents: 8800 }, { ...offer, id: "inactive", price_cents: 100, active: false }, { ...offer, id: "non-usdt", price_cents: 50, currency: "USD" }],
+  offers: [offer, { ...offer, id: "starter", price_cents: 8800, duration_days: 14, weekly_questions: 2 }, { ...offer, id: "inactive", price_cents: 100, active: false }, { ...offer, id: "non-usdt", price_cents: 50, currency: "USD" }],
 };
 
 afterEach(cleanup);
@@ -20,6 +20,7 @@ it("renders verified profile details, the lowest live USDT price, and the actual
   expect(card.getByText("审核通过")).toBeDefined();
   expect(card.getByText("风险管理")).toBeDefined();
   expect(card.getByText("88 USDT 起")).toBeDefined();
+  expect(card.getByText("服务 14 天 · 每周可提问 2 次")).toBeDefined();
   expect(card.getByText(/VIP 8.5 折 · SVIP 7.5 折/)).toBeDefined();
   expect(card.getByRole("link", { name: /查看方案/ }).getAttribute("href")).toBe("/mentors/mentor-1");
 });

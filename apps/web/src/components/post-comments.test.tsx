@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PostComment } from "@wavekb/domain";
 import { PostComments } from "./post-comments";
 
@@ -95,6 +95,45 @@ describe("PostComments hydration guard", () => {
     expect(screen.queryByRole("button", { name: "回复" })).toBeNull();
     expect(screen.queryByRole("link", { name: "参与讨论" })).toBeNull();
     expect(screen.getByRole("button", { name: "删除" })).toBeDefined();
+  });
+
+  it("preserves previous comment images on invalid or excessive additions, and removes only the selected preview", () => {
+    render(<PostComments {...props} />);
+    const input = screen.getByLabelText("图片（可选，最多 4 张）") as HTMLInputElement;
+    const select = (...files: File[]) => fireEvent.change(input, { target: { files } });
+    const screenshot = new File(["chart"], "wave.png", { type: "image/png" });
+    let sequence = 0;
+    const before = vi.spyOn(URL, "createObjectURL").mockImplementation(() => "blob:" + (++sequence));
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    try {
+      select(screenshot);
+      select(new File(["text"], "a.txt", { type: "text/plain" }));
+      expect(screen.getByRole("alert").textContent).toContain("只支持");
+      select(screenshot);
+      expect(screen.getAllByRole("img", { name: "wave.png" })).toHaveLength(2);
+      select(screenshot, screenshot, screenshot);
+      expect(screen.getByRole("alert").textContent).toContain("已保留 2 张");
+      expect(screen.getAllByRole("img", { name: "wave.png" })).toHaveLength(2);
+      fireEvent.click(screen.getByRole("button", { name: "移除图片 1" }));
+      expect(screen.getAllByRole("img", { name: "wave.png" })).toHaveLength(1);
+      expect(screen.queryByRole("alert")).toBeNull();
+      select(screenshot, screenshot, screenshot);
+      expect(input.disabled).toBe(true);
+      cleanup();
+      expect(revoke.mock.calls.length).toBe(before.mock.calls.length);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("links a reply only to a visible parent in this page of the same post", () => {
+    const child = { ...replyableComment, id: "reply", parent_id: replyableComment.id };
+    const view = render(<PostComments {...props} comments={[replyableComment, child]} />);
+    expect(screen.getByRole("link", { name: /回复 原评论/ }).getAttribute("href")).toBe("#comment-" + replyableComment.id);
+    for (const list of [[child], [{ ...replyableComment, post_id: "other" }, child]]) {
+      view.rerender(<PostComments {...props} comments={list} />);
+      expect(screen.queryByRole("link", { name: /回复 原评论/ })).toBeNull();
+    }
   });
 
   it("keeps a paginated fill discussion as the return destination for activation", () => {

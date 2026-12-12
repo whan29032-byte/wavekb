@@ -36,7 +36,7 @@ brand:
   references:
     - 'https://nyatwa.com/'
     - 'https://stripe.press/'
-  logo_path: ''
+  logo_path: 'apps/web/public/images/brand/academy-city-neon-logo.png'
   preserve_existing_brand: true
   core_colors:
     primary: '#826ee6'

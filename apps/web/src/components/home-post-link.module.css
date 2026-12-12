@@ -1,0 +1,20 @@
+.sheet {
+  position: fixed;
+  margin: auto;
+  width: min(30rem, 100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  color: var(--foreground);
+  text-align: start;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.sheet::backdrop { background: var(--overlay, rgb(20 15 39 / 56%)); }
+:global(html):has(.sheet[open]) { overflow: hidden; }
+.sheet > div { padding: clamp(.875rem, 4vw, 1.5rem); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+.header strong { font-size: 1.375rem; }
+.header button { flex-shrink: 0; }

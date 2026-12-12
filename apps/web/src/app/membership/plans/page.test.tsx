@@ -26,11 +26,21 @@ it("loads only the two public catalogs for guests and links orders through sign-
   expect(screen.queryByRole("link", { name: "注册免费账户" })).toBeNull();
   expect(screen.getByRole("link", { name: "我的订单" }).getAttribute("href")).toBe("/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
   expect(screen.getByRole("heading", { level: 1, name: "订阅" })).toBeDefined();
+  expect(screen.getByRole("link", { name: "会员方案" }).getAttribute("aria-current")).toBe("page");
   expect(screen.getByText(/升级到 SVIP 时，不按 VIP 剩余时长抵扣/)).toBeDefined();
   expect(screen.queryByText(/月度或年度/)).toBeNull();
 });
 it("fails closed on a missing commerce schema without invented VIP prices", async () => {
   mocks.rpc.mockResolvedValue({ data: null, error: new Error("PGRST202 schema cache") }); render(await Page()); expect(screen.getByRole("alert").textContent).toContain("尚未部署"); expect(screen.queryByText(/US\$52/)).toBeNull();
+});
+it("keeps the mentor link available on public catalog failures without showing administrative instructions", async () => {
+  mocks.rpc.mockRejectedValue(new Error("private upstream error"));
+  render(await Page());
+  const message = screen.getByRole("alert").textContent;
+  expect(message).toContain("刷新页面重试");
+  expect(message).not.toMatch(/授予|撤销|回执|private upstream/);
+  expect(screen.getByRole("link", { name: "导师辅导" }).getAttribute("href")).toBe("/subscribe?tab=mentors");
+  expect(screen.queryByRole("link", { name: /^立即订阅/ })).toBeNull();
 });
 it("returns signed-in visitors to their own wallet order history", async () => {
   mocks.user.mockResolvedValue({id:"owner"});

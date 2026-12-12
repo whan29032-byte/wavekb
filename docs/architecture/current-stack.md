@@ -22,7 +22,7 @@ Web 锁定 Next `16.4.6`、React `19.2.8`、Tailwind `4.3.3`、sharp `0.35.5`，
 | --- | --- | --- |
 | 首页、知识与研报 | `/`、`/knowledge/*`、`/research/*`。首页推荐走 `directory`，知识走构建产物与阅读图片交付，研报走现有持久化同步。 | 从首页进入检索、原书与研报，保留深链接、元数据和图注。推荐或研报读取失败时，已可用入口仍可访问，缺失、空结果和读取错误有各自反馈。 |
 | 社区 | `/community/[board]`、`/community/post/[id]` 由 `community` 域负责。保留板块标识、查询分页和草稿上传／发布。 | 非法板块真实 404。普通访客登录后返回原路径和查询参数，已有公开策略快照仅在服务端验证关联且可公开时可读。覆盖加载、空板、上传失败回收和权限拒绝。 |
-| 账号、会员与教学 | `/login`、`/activate-uid`、`/member/*`、`/friends`、`/messages/*`、`/membership*`、`/courses`、`/mentors/*`、`/tutoring/*` 分属 `auth`、`member`、`membership`、`mentor`。 | 覆盖访客、未激活／受限账号、有效会员和各参与方。目录为空、报价不可用、处理中、失联后恢复和历史订单续接有明确状态。服务端确认价格、付款与权益。 |
+| 账号、会员与教学 | `/login`、`/activate-uid`、`/member/*`、`/friends`、`/messages/*`、`/subscribe`、`/membership*`、`/courses`、`/mentors/*`、`/tutoring/*` 分属 `auth`、`member`、`membership`、`mentor`。 | 覆盖访客、未激活／受限账号、有效会员和各参与方。目录为空、报价不可用、处理中、失联后恢复和历史订单续接有明确状态。服务端确认价格、付款与权益。 |
 | 工具、交易与积分 | `/tools`、`/workbench/*`、`/leaderboard`、`/rewards` 使用 `workbench`、`trading`、`rewards`，图表保留现有内嵌协议。 | 验证私人记录和交易数据按用户隔离、行情中断可恢复，图表加载延迟时记录仍可读。验证积分余额、兑换库存、空数据和失败反馈。 |
 | 后台与站点状态 | `/admin/*` 由 `admin` 装配各业务域的管理操作。全站离线页面和 PWA 继续由 Web 外壳负责。 | 非管理员访问和服务端写入均被拒绝。后台冲突有恢复路径，敏感操作写入既有审计。离线页与服务工作线程回退内容、缓存和恢复行为一致。 |
 

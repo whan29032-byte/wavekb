@@ -1,77 +1,126 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SiteGlyph } from "@/components/home-glyph";
 import { ReadingPriorityLink as Link } from "@/components/reading-priority-link";
 import { Button, Field, Input, Label } from "@wavekb/ui";
+import { parseLibraryQuery, prepareLibrarySearch, searchLibraryGroups } from "@/lib/knowledge/library-search";
 import type { LibrarySearchItem } from "@/lib/knowledge/library-search-index";
+import { resultSnippet } from "@/lib/knowledge/search-text";
+import { Highlight } from "./search-highlight";
 
 const subscribeToHydration = () => () => undefined;
 const clientHydrationSnapshot = () => true;
 const serverHydrationSnapshot = () => false;
-const resultLimit = 30;
+const batchSize = 12;
 
-export function KnowledgeExplorer() {
+type SearchState = { query: string; limit: number; group?: string; focusId?: string };
+
+function readSearch(): SearchState {
+  const empty = { query: "", limit: batchSize };
+  if (typeof window === "undefined") return empty;
+  const shared = new URLSearchParams(window.location.search).get("q");
+  if (shared !== null) return { ...empty, query: shared.slice(0, 80) };
+  return window.history.state?.librarySearch ?? empty;
+}
+
+// Keep private input on this navigation entry, out of requests and referrers.
+function saveSearch(next: SearchState) {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("q");
+  window.history.replaceState({ ...window.history.state, librarySearch: next }, "", url);
+}
+
+function ShareSearch({ term }: { term: string }) {
+  const [feedback, setFeedback] = useState("");
+  async function copyLink() {
+    const url = new URL("/knowledge#knowledge-search", window.location.origin);
+    url.searchParams.set("q", term);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setFeedback("已复制含搜索词的链接。");
+    } catch {
+      setFeedback(url.href);
+    }
+  }
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+      <Button type="button" variant="ghost" className="min-h-11 text-primary" onClick={copyLink}>复制搜索链接</Button>
+      <span aria-live="polite" className="select-all [overflow-wrap:anywhere]">{feedback}</span>
+    </div>
+  );
+}
+
+export function KnowledgeExplorer({ children }: { children?: ReactNode } = {}) {
   const hydrated = useSyncExternalStore(subscribeToHydration, clientHydrationSnapshot, serverHydrationSnapshot);
-  const [query, setQuery] = useState("");
-  const [items, setItems] = useState<LibrarySearchItem[] | null>(null);
+  const [search, setSearch] = useState(readSearch);
+  const { query, limit, group, focusId } = search;
+  const [items, setItems] = useState<ReturnType<typeof prepareLibrarySearch> | null>(null);
   const [indexError, setIndexError] = useState(false);
   const section = useRef<HTMLElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  const request = useRef<AbortController | null>(null);
+  const term = hydrated ? query.trim() : "";
+  const needIndex = Boolean(term) && !items && !indexError;
+
+  function updateSearch(next: SearchState) {
+    saveSearch(next);
+    setSearch(next);
+  }
 
   useEffect(() => {
     if (window.location.hash === "#knowledge-search") section.current?.focus({ preventScroll: true });
-    return () => {
-      const active = request.current;
-      request.current = null;
-      active?.abort();
-    };
+    function restoreQuery() {
+      setSearch(readSearch());
+    }
+    window.addEventListener("popstate", restoreQuery);
+    return () => window.removeEventListener("popstate", restoreQuery);
   }, []);
 
-  async function loadIndex() {
-    if (items || request.current) return;
+  useEffect(() => {
+    if (!needIndex) return;
     const controller = new AbortController();
-    request.current = controller;
-    setIndexError(false);
+    let active = true;
     const timeout = window.setTimeout(() => controller.abort(), 8_000);
-    try {
-      const response = await fetch("/api/knowledge/library-index", { credentials: "omit", signal: controller.signal });
-      if (!response.ok) throw new Error("Knowledge index unavailable");
-      const index = (await response.json()) as LibrarySearchItem[];
-      if (!Array.isArray(index) || index.some((item) => typeof item?.id !== "string"
-        || typeof item.title !== "string" || typeof item.searchText !== "string")) {
-        throw new Error("Invalid knowledge index");
+    async function loadIndex() {
+      try {
+        const response = await fetch("/api/knowledge/library-index", { credentials: "omit", referrerPolicy: "no-referrer", signal: controller.signal });
+        if (!response.ok) throw new Error("Knowledge index unavailable");
+        const index = (await response.json()) as LibrarySearchItem[];
+        if (!Array.isArray(index) || index.some((item) => typeof item?.id !== "string"
+          || typeof item.title !== "string" || typeof item.searchText !== "string")) {
+          throw new Error("Invalid knowledge index");
+        }
+        if (active) setItems(prepareLibrarySearch(index));
+      } catch {
+        if (active) setIndexError(true);
+      } finally {
+        window.clearTimeout(timeout);
       }
-      if (request.current === controller) setItems(index);
-    } catch {
-      if (request.current === controller) setIndexError(true);
-    } finally {
+    }
+    void loadIndex();
+    return () => {
+      active = false;
       window.clearTimeout(timeout);
-      if (request.current === controller) request.current = null;
-    }
-  }
+      controller.abort();
+    };
+  }, [needIndex]);
 
-  const term = query.trim().toLocaleLowerCase("zh-CN");
-  const { results, totalMatches } = useMemo(() => {
-    if (!term || !items) return { results: [], totalMatches: 0 };
+  useEffect(() => {
+    if (items && focusId) document.getElementById(`library-result-${focusId}`)?.focus();
+  }, [items, focusId]);
 
-    const books: LibrarySearchItem[] = [];
-    const text: LibrarySearchItem[] = [];
-    for (const item of items) {
-      if (!item.searchText.includes(term)) continue;
-      const bookTitleMatches = item.id.startsWith("book-") && item.title.toLocaleLowerCase("zh-CN").includes(term);
-      (bookTitleMatches ? books : text).push(item);
-    }
-    return { results: [...books, ...text].slice(0, resultLimit), totalMatches: books.length + text.length };
-  }, [items, term]);
+  const parsed = useMemo(() => parseLibraryQuery(term), [term]);
+  const groups = useMemo(() => items ? searchLibraryGroups(items, parsed) : [], [items, parsed]);
+  const selected = groups.find((entry) => entry.name === group);
+  const matches = selected?.items ?? groups.flatMap((entry) => entry.items);
+  const results = matches.slice(0, limit);
   let status = "";
   if (term) {
     if (indexError) status = "全文索引暂时无法加载。可以重试，或继续从下方查阅图书。";
     else if (!items) status = "正在加载全文索引…";
-    else if (totalMatches > resultLimit) status = `共 ${totalMatches} 条结果，显示前 ${resultLimit} 条。`;
-    else if (totalMatches) status = `找到 ${totalMatches} 条结果。`;
-    else status = "没有匹配的条目。可以换一个结构名称或规则关键词。";
+    else if (matches.length > limit) status = `共 ${matches.length} 条结果，已显示 ${limit} 条。`;
+    else if (matches.length) status = `找到 ${matches.length} 条结果。`;
+    else status = "没有匹配的条目。试试更短的关键词，如“锯齿”或“平台”，也可以从下方按书查阅。";
   }
 
   return (
@@ -87,37 +136,82 @@ export function KnowledgeExplorer() {
             type="search"
             disabled={!hydrated}
             aria-describedby="knowledge-search-hint"
-            value={query}
+            maxLength={80}
+            value={hydrated ? query : ""}
             onChange={(event) => {
-              const value = event.target.value;
-              setQuery(value);
-              if (value.trim() && !indexError) void loadIndex();
+              const value = event.target.value.slice(0, 80);
+              updateSearch({ query: value, limit: batchSize });
             }}
-            placeholder="例如：锯齿、延长、失效条件"
+            placeholder="如：锯齿和平台有什么区别？"
             className="h-auto min-h-12 min-w-0 py-2 pl-10"
           />
         </div>
-        <p id="knowledge-search-hint" className="text-sm leading-relaxed text-muted-foreground">{hydrated ? "可按浪型、规则、章节或书名搜索。" : "正在加载搜索，仍可从下方书架选择图书。"}</p>
+        <p id="knowledge-search-hint" className="text-sm leading-relaxed text-muted-foreground">{hydrated ? "可搜问题、规则、书名和正文。复制的搜索链接会包含搜索词。" : "正在加载搜索，仍可从下方书架选择图书。"}</p>
       </Field>
-      <p role="status" className={status ? "text-sm leading-relaxed text-muted-foreground" : "sr-only"}>{status}</p>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+        <p role="status" className={status ? "text-sm leading-relaxed text-muted-foreground" : "sr-only"}>{status}</p>
+        {matches.length ? <ShareSearch key={term} term={term} /> : null}
+      </div>
+      {term && items && !results.length ? (
+        <Button asChild variant="outline" className="min-h-11 w-fit">
+          <Link href="/knowledge/books/elliott-wave-principle-tenth-edition?section=questions#core-questions" referrerPolicy="no-referrer">按问题查阅</Link>
+        </Button>
+      ) : null}
       {term && indexError ? (
         <Button type="button" variant="secondary" className="w-fit" onClick={() => {
           searchInput.current?.focus();
-          void loadIndex();
+          setIndexError(false);
         }}>重试搜索</Button>
       ) : null}
-      {results.length ? (
-        <ul role="list" className="divide-y divide-border border-y border-border">
-          {results.map((item) => (
-            <li key={item.id}>
-              <Link href={item.href || `/knowledge/${item.id}`} data-analytics-event="reading_search" className="grid min-h-11 min-w-0 items-start gap-1 rounded-control px-2 py-3 [overflow-wrap:anywhere] hover:bg-surface-subtle hover:text-primary sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] sm:gap-4">
-                <strong className="text-sm font-semibold leading-relaxed">{item.title}</strong>
-                <span className="text-xs leading-relaxed text-muted-foreground sm:text-right">{item.label}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+      {groups.length > 1 ? (
+        <div role="group" aria-label="筛选搜索结果" className="flex flex-wrap gap-1">
+          {[{ name: "全部", items: matches }, ...groups].map((entry) => {
+            const name = entry.name === "全部" ? undefined : entry.name;
+            const active = selected?.name === name;
+            return (
+              <Button key={entry.name} type="button" aria-pressed={active} variant={active ? "secondary" : "ghost"} className="min-h-11 px-3" onClick={() => updateSearch({ query, group: name, limit: batchSize })}>
+                {entry.name}{name ? ` ${entry.items.length}` : ""}
+              </Button>
+            );
+          })}
+        </div>
       ) : null}
+      {(selected ? [selected] : groups).map((entry) => {
+        const visible = results.filter((item) => entry.items.includes(item));
+        if (!visible.length) return null;
+        return (
+          <div key={entry.name} className="grid min-w-0 gap-2">
+            <h3 className="text-sm font-semibold">{entry.name}</h3>
+            <ul role="list" className="divide-y divide-border border-y border-border">
+              {visible.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    id={`library-result-${item.id}`}
+                    href={item.href || `/knowledge/${item.id}`}
+                    aria-label={`${item.title} ${item.label}`}
+                    referrerPolicy="no-referrer"
+                    onClick={() => saveSearch({ ...search, focusId: item.id })}
+                    data-analytics-event="reading_search"
+                    className="group grid min-h-11 min-w-0 scroll-mt-24 gap-1 rounded-control px-2 py-3 [overflow-wrap:anywhere] hover:bg-surface-subtle hover:text-primary"
+                  >
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <strong className="text-sm font-semibold leading-relaxed group-hover:underline"><Highlight text={item.title} query={parsed} /></strong>
+                      <span className="text-xs leading-relaxed text-muted-foreground">{item.label}</span>
+                    </span>
+                    <span className="text-sm leading-relaxed text-muted-foreground"><Highlight text={resultSnippet(item.searchText, parsed)} query={parsed} /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      {matches.length > limit ? (
+        <Button type="button" variant="secondary" className="min-h-11 justify-self-center" onClick={() => updateSearch({ ...search, limit: limit + batchSize, focusId: matches[limit].id })}>
+          查看更多结果（还剩 {matches.length - limit} 条）
+        </Button>
+      ) : null}
+      {children}
       <noscript><p className="text-xs text-muted-foreground">全库检索需要 JavaScript；下方图书链接仍可直接使用。</p></noscript>
     </section>
   );

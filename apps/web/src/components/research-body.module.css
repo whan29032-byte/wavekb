@@ -1,0 +1,67 @@
+.body {
+  container-type: inline-size;
+  display: grid;
+  gap: clamp(1.5rem, 3vw, 2.25rem);
+  min-width: 0;
+  color: var(--foreground);
+  font-size: 1.0625rem;
+  line-height: var(--leading-prose);
+  line-break: strict;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.prose { display: grid; align-content: start; min-width: 0; gap: 1em; }
+.prose :is(p, li, blockquote) { white-space: pre-wrap; }
+.prose strong { font-weight: 680; }
+.prose :is(h2, h3) {
+  margin-block-end: -.28em;
+  font-size: 1.12em;
+  line-height: 1.45;
+  font-weight: 680;
+  text-wrap: pretty;
+}
+.prose h2 {
+  font-family: var(--font-editorial);
+  font-size: 1.35em;
+  font-weight: var(--weight-editorial);
+}
+.prose :is(h2, h3):not(:first-child) { margin-block-start: .6em; }
+.prose hr { border-block-start: 1px solid var(--border); }
+.prose :is(ol, ul) { display: grid; gap: .4em; padding-inline-start: 1.6em; }
+.prose ul { list-style: disc; }
+.prose ol { list-style: decimal; }
+.prose li::marker { color: var(--primary); font-weight: 650; }
+.prose blockquote {
+  border-inline-start: 3px solid var(--primary);
+  padding: .4em 1em;
+  background: var(--surface-subtle);
+}
+
+.context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .875rem clamp(1rem, 4cqi, 2rem);
+  border-block-end: 1px solid var(--border);
+  padding-block-end: 1.25rem;
+  line-height: 1.5;
+}
+.context > div { min-width: 0; }
+.context dt { color: var(--muted-foreground); font-size: .8125rem; }
+.context dd { margin-block-start: .25rem; font-size: .9375rem; font-weight: 620; }
+.prose[data-lead] p:first-of-type { font-size: 1.08em; font-weight: 520; }
+.prose[data-question] { border-inline-start: 3px solid var(--primary); padding-inline-start: 1em; }
+.prose[data-question] h2 { font: inherit; font-size: .9em; font-weight: 680; color: var(--primary); }
+.pair { display: grid; min-width: 0; gap: 1.25rem 2rem; }
+.pair .prose { border-block-start: 1px solid var(--border-strong); padding-block-start: .875rem; }
+.pair .prose:first-child { border-color: var(--primary); }
+.pair .prose:first-child h2 { color: var(--primary); }
+.pair h2 { font-family: inherit; font-size: 1em; font-weight: 700; }
+
+.body[data-compact] { gap: .875rem; font-size: .9375rem; }
+.body[data-compact] .prose { gap: .5em; }
+.body[data-compact] :is(h2, h3) { font-size: 1em; font-family: inherit; }
+
+@container (min-width: 36rem) {
+  .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

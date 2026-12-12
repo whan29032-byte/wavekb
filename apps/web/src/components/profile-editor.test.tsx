@@ -29,6 +29,34 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it("restores the original cover locally and leaves storage untouched", () => {
+  const cover = publicUrl(profile.id + "/cover-1.png");
+  render(<ProfileEditor profile={{ ...profile, cover_url: cover }} initialNameplates={[]} />);
+  fireEvent.click(screen.getByRole("button", { name: "移除背景" }));
+  expect(screen.getByRole("status").textContent).toContain("有未保存的修改");
+  fireEvent.click(screen.getByRole("button", { name: "恢复原背景" }));
+  expect(screen.getByRole("region", { name: "个人名片实时预览" }).querySelector("[data-profile-cover] img")?.getAttribute("src")).toBe(cover);
+  expect(screen.getByRole("status").textContent).not.toContain("未保存");
+  expect(fixture.remove).not.toHaveBeenCalled();
+  expect(fixture.rpc).not.toHaveBeenCalled();
+});
+
+it("previews normalized profile tags, saves them once and clears the dirty state", async () => {
+  fixture.rpc.mockResolvedValue({ error: null });
+  render(<ProfileEditor profile={profile} initialNameplates={[]} />);
+  const markets = screen.getByLabelText("关注市场") as HTMLInputElement;
+  fireEvent.change(markets, { target: { value: " 黄金,股指，黄金 " } });
+  expect(screen.getByRole("region", { name: "个人名片实时预览" }).textContent).toContain("黄金、股指");
+  expect(fixture.rpc).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "保存资料" }));
+  await screen.findByText("资料已保存。");
+  expect(fixture.rpc).toHaveBeenCalledTimes(1);
+  expect(fixture.rpc).toHaveBeenCalledWith("update_my_profile_v2", expect.objectContaining({ new_markets: ["黄金", "股指"] }));
+  expect(markets.value).toBe("黄金、股指");
+  fireEvent.change(markets, { target: { value: "铜" } });
+  expect(screen.getByRole("status").textContent).toContain("有未保存的修改");
+});
+
 function submitCover() {
   const { container } = render(<ProfileEditor profile={profile} initialNameplates={[]} />);
   fireEvent.change(screen.getByLabelText("个人页背景"), { target: { files: [new File(["image"], "cover.png", { type: "image/png" })] } });

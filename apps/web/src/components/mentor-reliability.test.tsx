@@ -469,6 +469,7 @@ describe("mentor payment reliability", () => {
 
   it("links each directory card to the actual mentor detail", async () => {
     render(await MentorsPage());
+    expect(screen.getByRole("link", { name: "导师辅导" }).getAttribute("aria-current")).toBe("page");
     const directory = screen.getByRole("region", { name: "导师目录" });
     const profiles = within(directory).getByRole("list", { name: "导师列表" });
     expect(within(profiles).getAllByRole("listitem")).toHaveLength(1);

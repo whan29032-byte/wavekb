@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { PostComposer } from "./post-composer";
+import { PostComposerFrame } from "./post-composer-frame";
 import { compileStructuredPost } from "@/lib/community/research-catalog";
 
 const post = {
@@ -15,7 +16,12 @@ const meta = {
   title: "Community/Post composer",
   component: PostComposer,
   parameters: { layout: "fullscreen" },
-  decorators: [(Story) => <main className="mx-auto max-w-4xl px-4 py-10"><Story /></main>],
+  decorators: [(Story, { args }) => (
+    <div onSubmitCapture={(event) => { event.preventDefault(); event.stopPropagation(); }}>
+      {args.post ? <main className="mx-auto max-w-4xl px-4 py-10"><Story /></main>
+        : <PostComposerFrame board={args.board}><Story /></PostComposerFrame>}
+    </div>
+  )],
   args: { board: "idea_sharing", userId: post.author_id, post },
 } satisfies Meta<typeof PostComposer>;
 

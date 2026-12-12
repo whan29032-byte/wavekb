@@ -25,7 +25,7 @@
 | 公开 TradingView 图表 | 专业发布器与帖子详情 | 已迁移；域名、符号、周期单测，专用账号 E2E | 图表 iframe 正常加载 |
 | 评论、回复、删除自己的评论 | `PostComments` | 已迁移；专用账号新增、刷新、级联清理 E2E | 评论与回复各一条 |
 | 评论头像与图片 | `PostComments`、`post_comment_images` | 已迁移；头像渲染组件测试 | 上传 4 图并刷新可见 |
-| 公开个人主页、关注 | `/member/[uid]` | 已迁移 | 关注/取消关注与帖子列表 |
+| 公开个人主页、关注 | `/member/[uid]` | 名片、公开偏好、UID 复制与帖子列表 | 访客登录回跳，本人发帖与私有统计隔离 |
 | 资料、头像裁切、封面、铭牌 | `/member/profile` | 已迁移；组件 Storybook | 上传后刷新与旧文件清理 |
 | UID 查找、好友请求、接受/拒绝 | `/friends` | 已迁移；私有路由 E2E | 两账号完整请求流程 |
 | 好友在线状态 | Supabase Realtime Presence | 已迁移 | 两浏览器在线/离线切换 |
@@ -39,7 +39,9 @@
 | 最大回撤、硬规则、风险收益 | `analysis-calculators` | 已迁移；数值与规则单测 | 用固定样例对照旧站结果 |
 | AI 候选分析、任务轮询 | 工作台 AI 操作 | 已迁移；代理白名单单测 | 配置模型后跑通任务 |
 | 用户 BYOK 模型、默认模型、轮换密钥 | `/workbench/ai` | 已迁移；密钥不回显 | 新建、设默认、轮换 |
-| 导师目录、方案与人工付款声明 | `/mentors/*` | 已迁移；公开与私有路由 E2E | 下单、声明、确认到账 |
+| 订阅和会员方案 | `/subscribe`、`/membership` | 旧目录 `/membership/plans` 保留，个人订单需登录 | 查看权益、登录后回到所选方案 |
+| 导师目录、方案与人工付款声明 | `/subscribe?tab=mentors`、`/mentors/*` | 旧目录 `/mentors` 保留，导师详情沿用原地址 | 下单、声明、确认到账 |
+| 课程与授课导师 | `/subscribe?tab=courses` | 保留 `/courses`，课程与导师在订阅内切换 | 切换课程、选择授课导师、保留下单参数 |
 | 辅导权益、周额度、双方消息 | `/tutoring/*`、`/mentor/manage` | 已迁移 | 学员提问、导师回复、额度变化 |
 | 签到、积分、商城、兑换、铭牌、排行 | `/rewards` | 已迁移；组件 Storybook | 签到幂等、兑换与佩戴 |
 | 商品/抽奖自定义图片与卖点 | `AdminRewards`、`AdminRewardLottery`、`reward-images` | 已迁移；上传、预览与前台展示 | 上传图片并确认前台显示 |

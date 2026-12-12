@@ -51,6 +51,10 @@ test.describe("authenticated member shell acceptance", () => {
     await expect(actions.getByRole("button", { name: "我的好友" })).toBeVisible();
     await expect(actions.getByRole("link", { name: "交易工作台" })).toHaveAttribute("href", "/workbench");
     await expect(actions.getByRole("link", { name: "积分商城" })).toHaveCount(0);
+    await expect(actions.locator('a[href="/membership"]')).toHaveCount(0);
+    const shortcuts = page.getByRole("navigation", { name: "个人中心快捷入口" });
+    await expect(shortcuts.getByRole("link")).toHaveText(["我的会员"]);
+    await expect(shortcuts.getByRole("link", { name: "我的会员", exact: true })).toHaveAttribute("href", "/membership");
 
     const friends = page.locator('[data-floating-window="friends"]');
     if (await friends.isVisible()) await friends.getByRole("button", { name: "关闭", exact: true }).click();
@@ -112,8 +116,12 @@ test.describe("authenticated member shell acceptance", () => {
 
     const navigation = page.getByRole("banner").getByRole("navigation", { name: "主导航", exact: true });
     await expect(navigation.getByRole("link")).toHaveText(["知识库", "社区", "工具", "订阅"]);
-    await expect(navigation.getByRole("link", { name: "工具", exact: true })).toHaveAttribute("href", "/tools");
-    await expect(navigation.getByRole("link", { name: "订阅", exact: true })).toHaveAttribute("href", "/courses");
+    for (const [name, href] of [["工具", "/tools"], ["订阅", "/subscribe"]] as const) {
+      await expect(navigation.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+    }
+    await navigation.getByRole("link", { name: "工具", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(navigation.getByRole("link", { name: "订阅", exact: true })).toBeFocused();
 
     const friendsHandle = page.locator('[data-drag-handle="friends"]');
     await expect(friends).toBeVisible({ timeout: 20_000 });

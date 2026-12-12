@@ -7,10 +7,18 @@ for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await page.goto("/iframe.html?id=academy-mentor-catalog--published&viewMode=story");
+    await expect(page.getByRole("heading", { level: 1, name: "订阅" })).toBeVisible();
+    const sections = page.getByRole("navigation", { name: "订阅内容" });
+    await expect(sections.getByRole("link", { name: "导师辅导" })).toHaveAttribute("aria-current", "page");
+    await expect(sections.getByRole("link", { name: "会员方案" })).toHaveAttribute("href", "/subscribe");
+    await expect(sections.getByRole("link", { name: "课程", exact: true })).toHaveAttribute("href", "/subscribe?tab=courses");
+    await expect(page.getByRole("link", { name: "我的辅导", exact: true })).toHaveAttribute("href", "/login?next=%2Ftutoring");
     const directory = page.getByRole("region", { name: "导师目录" });
     const cards = directory.getByRole("article");
     await expect(cards).toHaveCount(2);
     await expect(directory.getByText("88 USDT 起")).toBeVisible();
+    await expect(cards.first().getByText("服务 30 天 · 每周可提问 3 次")).toBeVisible();
+    await expect(page.getByRole("link", { name: "对照会员权益" })).toHaveAttribute("href", "/subscribe");
     const link = directory.getByRole("link", { name: /导师甲/ });
     await expect(link).toHaveAttribute("href", "/mentors/33333333-3333-4333-8333-333333333333");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

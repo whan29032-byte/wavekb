@@ -121,7 +121,8 @@ for (const width of [390, 1440]) {
     const hero = page.locator("[data-nyatwa-hero]");
     await expect(hero).toBeVisible();
     for (const glyph of ["library", "discussion", "analysis"]) {
-      await expect(hero.locator(`[data-home-glyph="${glyph}"]`)).toBeAttached();
+      // The closed board chooser reuses the same glyphs as the illustration.
+      await expect(hero.locator(`[data-home-glyph="${glyph}"]:visible`)).toBeVisible();
     }
     await page.getByRole("button", { name: "展开主导航", exact: true }).click();
     const menu = page.getByRole("dialog", { name: "网站导航", exact: true });
@@ -185,6 +186,30 @@ test("article references remain usable when content scale is doubled", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test("subscriptions stay in reach from both menus at 320px with 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 667 });
+  for (const path of ["/", article]) {
+    await page.goto(path);
+    await page.addStyleTag({ content: "html { font-size: 200%; }" });
+    const header = page.getByRole("banner");
+    const trigger = header.getByRole("button", { name: "展开主导航", exact: true, includeHidden: true });
+    await trigger.press("Enter");
+    const menu = path === "/" ? page.getByRole("dialog", { name: "网站导航" }) : header.getByRole("navigation", { name: "移动主导航" });
+    const first = menu.getByRole("link", { name: "知识库", exact: true });
+    const subscription = menu.getByRole("link", { name: "订阅", exact: true });
+    await expect(first).toBeFocused();
+    for (const name of ["社区", "工具", "订阅"]) {
+      await page.keyboard.press("Tab");
+      await expect(menu.getByRole("link", { name, exact: true })).toBeFocused();
+    }
+    await expect(subscription).toHaveAttribute("href", "/subscribe");
+    await expect(subscription).toBeInViewport({ ratio: .95 });
+    expect(await menu.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  }
+});
+
 test("home header and title reflow at 320px with 200% text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto("/");
@@ -233,7 +258,16 @@ for (const mode of ["light", "dark"] as const) {
   });
 }
 
-test("only the course page uses a desktop sidebar, including after navigation", async ({ page }) => {
+const destinations = [["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"], ["订阅", "/subscribe"]] as const;
+
+async function expectPublicNavigation(navigation: Locator) {
+  await expect(navigation.getByRole("link")).toHaveText(destinations.map(([label]) => label));
+  for (const [label, href] of destinations) {
+    await expect(navigation.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
+  }
+}
+
+test("courses stay inside subscriptions with the same desktop top navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const header = page.getByRole("banner");
@@ -245,35 +279,48 @@ test("only the course page uses a desktop sidebar, including after navigation", 
   await header.getByRole("button", { name: "展开主导航", exact: true }).click();
   const homeNavigation = page.getByRole("dialog", { name: "网站导航", exact: true }).getByRole("navigation", { name: "主导航", exact: true });
   await homeNavigation.getByRole("link", { name: "订阅", exact: true }).click();
-  await expect(page).toHaveURL(/\/courses$/);
-  await expect(header).toHaveAttribute("data-academy-chrome", "courses");
-  await expect(header).toHaveCSS("position", "fixed");
-  await expect(main).toHaveCSS("margin-left", "288px");
-  await expect(main.getByRole("navigation", { name: "学园入口", exact: true })).toBeHidden();
-
-  await expect(navigation.getByRole("link")).toHaveText(["订阅", "课程", "导师", "工具", "我的会员"]);
-  for (const [label, href] of [["订阅", "/membership/plans"], ["课程", "/courses"], ["导师", "/mentors"], ["工具", "/tools"], ["我的会员", "/membership"]] as const) {
-    await expect(navigation.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
-  }
-  await expect(navigation.getByRole("link", { name: "课程", exact: true })).toHaveAttribute("aria-current", "page");
-  await navigation.getByRole("link", { name: "订阅", exact: true }).click();
-  await expect(page).toHaveURL(/\/membership\/plans$/);
-  await expect(navigation.getByRole("link")).toHaveText(["知识库", "社区", "工具", "订阅"]);
-  await expect(navigation.getByRole("link", { name: "订阅", exact: true })).toHaveAttribute("href", "/courses");
-  await expect(navigation.getByRole("link", { name: "订阅", exact: true })).toHaveAttribute("aria-current", "location");
+  await expect(page).toHaveURL(/\/subscribe$/);
+  const sections = main.getByRole("navigation", { name: "订阅内容" });
+  await expect(sections.getByRole("link")).toHaveText(["会员方案", "导师辅导", "课程"]);
+  await sections.getByRole("link", { name: "课程", exact: true }).click();
+  await expect(page).toHaveURL(/\/subscribe\?tab=courses$/);
+  await expect(sections.locator('a[aria-current="page"]')).toHaveText("课程");
+  await expect(header).toHaveAttribute("data-academy-chrome", "top");
+  await expect(header).toHaveCSS("position", "sticky");
+  await expect(main).toHaveCSS("margin-left", "0px");
+  await expect(main.getByRole("navigation", { name: "学园入口", exact: true })).toHaveCount(0);
+  await expectPublicNavigation(navigation);
+  const subscription = navigation.getByRole("link", { name: "订阅", exact: true });
+  await expect(subscription).toHaveAttribute("aria-current", "page");
+  await subscription.click();
+  await expect(page).toHaveURL(/\/subscribe$/);
+  await expectPublicNavigation(navigation);
+  await expect(navigation.getByRole("button")).toHaveCount(0);
+  await expect(subscription).toHaveAttribute("aria-current", "page");
+  await expect(sections.locator('a[aria-current="page"]')).toHaveText("会员方案");
   await navigation.getByRole("link", { name: "知识库", exact: true }).click();
   await expect(page).toHaveURL(/\/knowledge$/);
   await expect(header).toHaveAttribute("data-academy-chrome", "top");
   await expect(main).toHaveCSS("margin-left", "0px");
-  for (const path of [article, "/membership/plans", "/mentors", "/membership"]) {
+  await navigation.getByRole("link", { name: "工具", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(subscription).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/subscribe$/);
+  for (const path of [article, "/membership/plans", "/mentors", "/courses", "/membership"]) {
     await page.goto(path);
     await expect(header).toHaveAttribute("data-academy-chrome", "top");
     await expect(header).toHaveCSS("position", "sticky");
     await expect(main).toHaveCSS("margin-left", "0px");
+    if (path === "/membership/plans" || path === "/mentors" || path === "/courses") {
+      await expectPublicNavigation(navigation);
+      await expect(subscription).toHaveAttribute("aria-current", "location");
+      await expect(navigation.locator("[aria-current]")).toHaveCount(1);
+    }
   }
 });
 
-test("courses keeps the four public links and exposes course destinations in mobile content", async ({ page }) => {
+test("the legacy course page keeps the mobile subscription menu and all three sections", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/courses");
   const header = page.getByRole("banner");
@@ -283,22 +330,31 @@ test("courses keeps the four public links and exposes course destinations in mob
   const trigger = header.getByRole("button", { name: "展开主导航" });
   await trigger.click();
   const navigation = header.getByRole("navigation", { name: "移动主导航", exact: true });
-  await expect(navigation.getByRole("link")).toHaveText(["知识库", "社区", "工具", "订阅"]);
-  for (const [label, href] of [["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"], ["订阅", "/courses"]] as const) {
-    await expect(navigation.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
-  }
-  const subscription = navigation.getByRole("link", { name: "订阅", exact: true });
-  await expect(subscription).toHaveAttribute("aria-current", "page");
+  await expectPublicNavigation(navigation);
+  await expect(navigation.getByRole("link", { name: "订阅", exact: true })).toHaveAttribute("aria-current", "location");
+  await expect(navigation.locator("[aria-current]")).toHaveCount(1);
   await expect(navigation.getByRole("link").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(navigation).toBeHidden();
   await expect(trigger).toBeFocused();
-  const entrances = page.getByRole("main").getByRole("navigation", { name: "学园入口", exact: true });
-  await expect(entrances).toBeVisible();
-  const plans = entrances.getByRole("link", { name: "订阅方案", exact: true });
-  await expect(plans).toHaveAttribute("href", "/membership/plans");
-  await expect(entrances.getByRole("link", { name: "导师目录", exact: true })).toHaveAttribute("href", "/mentors");
+  await expect(page.getByRole("main").getByRole("navigation", { name: "学园入口" })).toHaveCount(0);
+  const sections = page.getByRole("navigation", { name: "订阅内容" });
+  await expect(sections.getByRole("link")).toHaveText(["会员方案", "导师辅导", "课程"]);
+  await expect(sections.locator('a[aria-current="page"]')).toHaveText("课程");
+  await expect(page.getByRole("link", { name: "我的课程与辅导", exact: true })).toHaveAttribute("href", "/login?next=%2Ftutoring");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await plans.click();
-  await expect(page).toHaveURL(/\/membership\/plans$/);
+  await sections.getByRole("link", { name: "会员方案" }).click();
+  await expect(page).toHaveURL(/\/subscribe$/);
+  await expect(sections.locator('a[aria-current="page"]')).toHaveText("会员方案");
+  await sections.getByRole("link", { name: "导师辅导" }).click();
+  await expect(page).toHaveURL(/\/subscribe\?tab=mentors$/);
+  await expect(sections.getByRole("link", { name: "导师辅导" })).toHaveAttribute("aria-current", "page");
+  await trigger.click();
+  await expect(navigation.getByRole("link", { name: "订阅" })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
+  await page.goto(article);
+  await trigger.click();
+  await navigation.getByRole("link", { name: "订阅", exact: true }).click();
+  await expect(page).toHaveURL(/\/subscribe$/);
+  await expect(navigation).toBeHidden();
 });

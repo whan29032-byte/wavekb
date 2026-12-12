@@ -12,7 +12,7 @@ afterEach(() => {
   navigationState.pathname = "/courses";
 });
 
-it("keeps the public menu on phones even on the course page", () => {
+it("shows the public menu with subscriptions active on the legacy course URL", () => {
   render(<MobileNavigation />);
   fireEvent.click(screen.getByRole("button", { name: "展开主导航" }));
 
@@ -23,7 +23,7 @@ it("keeps the public menu on phones even on the course page", () => {
     "工具",
     "订阅",
   ]);
-  expect(within(navigation).getByRole("link", { name: "订阅" }).getAttribute("aria-current")).toBe("page");
+  expect(within(navigation).getByRole("link", { name: "订阅" }).getAttribute("aria-current")).toBe("location");
 });
 
 it("closes on Escape and returns focus to the menu trigger", () => {
@@ -37,18 +37,24 @@ it("closes on Escape and returns focus to the menu trigger", () => {
   expect(document.activeElement).toBe(trigger);
 });
 
-it("closes after a navigation choice", () => {
+it.each(["社区", "订阅"])("closes after choosing %s", (name) => {
   render(<MobileNavigation />);
   fireEvent.click(screen.getByRole("button", { name: "展开主导航" }));
-  const community = screen.getByRole("link", { name: "社区" });
-  community.addEventListener("click", (event) => event.preventDefault());
-  fireEvent.click(community);
+  const destination = screen.getByRole("link", { name });
+  destination.addEventListener("click", (event) => event.preventDefault());
+  fireEvent.click(destination);
   expect(screen.queryByRole("navigation", { name: "移动主导航" })).toBeNull();
 });
 
 it.each([
+  ["/subscribe", "订阅"],
+  ["/courses", "订阅", "location"],
+  ["/courses/", "订阅", "location"],
   ["/membership/plans", "订阅", "location"],
+  ["/mentors", "订阅", "location"],
   ["/mentors/one", "订阅", "location"],
+  ["/tutoring", "订阅", "location"],
+  ["/mentor/manage", "订阅", "location"],
   ["/knowledge/unit-ewp-method-nominal-vs-real", "知识库"],
   ["/community/idea_sharing", "社区"],
 ])("marks exactly one mobile item current at %s", (pathname, expectedLabel, current = "page") => {
@@ -57,17 +63,20 @@ it.each([
   fireEvent.click(screen.getByRole("button", { name: "展开主导航" }));
 
   const navigation = screen.getByRole("navigation", { name: "移动主导航" });
-  const currentLinks = within(navigation).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === current);
+  const currentLinks = within(navigation).getAllByRole("link").filter((link) => link.hasAttribute("aria-current"));
   expect(currentLinks).toHaveLength(1);
+  expect(currentLinks[0]?.getAttribute("aria-current")).toBe(current);
   expect(currentLinks[0]?.textContent).toBe(expectedLabel);
 });
 
-it("shows just the four public destinations outside of the course workspace", () => {
+it("links directly to subscriptions from the public menu", () => {
   navigationState.pathname = "/tools";
   render(<MobileNavigation />);
   fireEvent.click(screen.getByRole("button", { name: "展开主导航" }));
   const navigation = screen.getByRole("navigation", { name: "移动主导航" });
   expect(within(navigation).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-    ["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"], ["订阅", "/courses"],
+    ["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"],
+    ["订阅", "/subscribe"],
   ]);
+  expect(within(navigation).queryByRole("group")).toBeNull();
 });

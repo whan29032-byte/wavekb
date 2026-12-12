@@ -1,30 +1,43 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { AcademyBrand } from "./academy-brand";
-
-async function optionalModule<T>(path: string): Promise<T | null> {
-  return import(/* @vite-ignore */ path).catch(() => null) as Promise<T | null>;
-}
+import { ACADEMY_NAV_LOGO } from "@/lib/academy-logo";
+import { ACADEMY_BRAND_NAME, AcademyBrand } from "./academy-brand";
+import { MY_MEMBERSHIP, PUBLIC_ACADEMY_NAVIGATION, academyNavigationCurrent } from "./academy-navigation";
 
 afterEach(cleanup);
 
-it("renders a text wordmark with a decorative wave and keeps the accessible home link", () => {
+it("uses the supplied bilingual logo and keeps the accessible home link", () => {
   render(<AcademyBrand />);
   const brand = screen.getByRole("link", { name: "学园都市首页" });
   expect(brand.getAttribute("href")).toBe("/");
-  expect(brand.textContent).toBe("学园都市");
-  expect(brand.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-  expect(brand.querySelector("img")).toBeNull();
+  const logo = screen.getByRole("img", { name: ACADEMY_BRAND_NAME });
+  expect(brand.contains(logo)).toBe(true);
+  expect(logo.getAttribute("src")).toBe(ACADEMY_NAV_LOGO.src);
+  expect(logo.getAttribute("width")).toBe(String(ACADEMY_NAV_LOGO.width));
+  expect(logo.getAttribute("height")).toBe(String(ACADEMY_NAV_LOGO.height));
+  expect(brand.querySelector("svg")).toBeNull();
 });
 
-it("keeps the five section destinations in the Academy course workspace", async () => {
-  const navigationModule = await optionalModule<{ ACADEMY_NAVIGATION: ReadonlyArray<{ href: string; label: string }> }>("./academy-navigation");
-
-  expect(navigationModule?.ACADEMY_NAVIGATION).toEqual([
-    { href: "/membership/plans", label: "订阅", section: "plans" },
-    { href: "/courses", label: "课程", section: "courses" },
-    { href: "/mentors", label: "导师", section: "mentors" },
+it("keeps the public destinations separate from the private membership shortcut", () => {
+  expect(PUBLIC_ACADEMY_NAVIGATION).toEqual([
+    { href: "/knowledge", label: "知识库", section: "knowledge" },
+    { href: "/community/idea_sharing", label: "社区", section: "community" },
     { href: "/tools", label: "工具", section: "tools" },
-    { href: "/membership", label: "我的会员", section: "membership" },
+    { href: "/subscribe", label: "订阅", section: "subscribe" },
   ]);
+  expect(MY_MEMBERSHIP).toEqual({ href: "/membership", label: "我的会员", section: "membership" });
+});
+
+it.each([
+  ["/subscribe", "订阅"],
+  ["/membership/plans", "订阅"],
+  ["/membership/plans/yearly", "订阅"],
+  ["/membership", "我的会员"],
+  ["/membership/orders", "我的会员"],
+  ["/mentors/teacher", "订阅"],
+  ["/courses", "订阅"],
+  ["/courses/", "订阅"],
+])("selects just one section at %s", (pathname, expected) => {
+  const active = [...PUBLIC_ACADEMY_NAVIGATION, MY_MEMBERSHIP].filter((item) => academyNavigationCurrent(item, pathname));
+  expect(active.map(({ label }) => label)).toEqual([expected]);
 });

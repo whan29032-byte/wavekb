@@ -1,56 +1,74 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { ResearchAuthor } from "./research-author";
-import { ResearchBody } from "./research-body";
-import { ResearchLightbox } from "./research-lightbox";
-import { ResearchMedia } from "./research-media";
-import { ResearchTimeline } from "./research-timeline";
+import type { ComponentProps } from "react";
+import { compileStructuredPost } from "@/lib/community/research-catalog";
+import { prices } from "@/lib/knowledge/wave-example";
+import { PostComments } from "./post-comments";
+import { PostEngagement } from "./post-engagement";
+import { PostReading } from "./post-reading";
 
-const author = {
-  id: "79facf84-b98c-44f6-a223-b9ee4bc31f08",
-  public_uid: 33333,
-  display_name: "浪型记录者",
-  avatar_url: null,
-  role: "member",
-  display_title: "结构研究员",
-  nameplate_style: "blackgold",
+// Isolated teaching example built from the same series as the public worked example.
+const points = prices.map((price, index) => `${48 + index * 64},${54 + (100 - price) * 4}`).join(" ");
+const diagram = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 928 368">
+  <rect width="928" height="368" fill="#f8f7fe"/>
+  <g stroke="#dfdbef" stroke-width="1">
+    ${[54, 118, 182, 246, 310].map((y) => `<path d="M30 ${y}H900"/>`).join("")}
+    ${[112, 240, 368, 496, 624, 752, 880].map((x) => `<path d="M${x} 40V326"/>`).join("")}
+  </g>
+  <path d="M368 70H900" fill="none" stroke="#7d649f" stroke-width="2" stroke-dasharray="8 7"/>
+  <polygon points="48,310 ${points} 880,310" fill="#826ee6" opacity=".09"/>
+  <polyline points="${points}" stroke="#5745a9" stroke-width="4" fill="none" stroke-linejoin="round"/>
+  <polyline points="48,54 368,214 560,118 880,310" stroke="#ac6827" stroke-width="2.5" stroke-dasharray="7 5" fill="none"/>
+  <g font-family="sans-serif" font-size="22" font-weight="600" fill="#372c69" text-anchor="middle">
+    <text x="48" y="37">100</text><text x="368" y="244">A 60</text>
+    <text x="560" y="105">B 84</text><text x="868" y="342">C 36</text>
+    <text x="827" y="56">90% · 96</text>
+  </g>
+  <g fill="#fff" stroke="#5745a9" stroke-width="4">
+    <circle cx="48" cy="54" r="6"/><circle cx="368" cy="214" r="6"/><circle cx="560" cy="118" r="6"/><circle cx="880" cy="310" r="6"/>
+  </g>
+</svg>`);
+
+const author = { id: "example", public_uid: null, display_name: "数浪练习示例", avatar_url: null, role: "member" };
+const article: ComponentProps<typeof PostReading>["post"] = {
+  id: "example", board: "case_submission", profiles: author,
+  title: "反弹收回六成，能算平台形吗？",
+  created_at: "2026-08-15T07:43:00.000Z", updated_at: "2026-08-15T08:10:00.000Z",
+  body: compileStructuredPost({
+    market: "", instrument: "教学示意图", timeframe: "", pattern: "zigzag", position: "浪B", direction: "down",
+    thesis: "从 100 跌到 60，再回到 84。反弹收回了前一段跌幅的 **60%**，离平台形要求的 90% 还差 12 个点。",
+    primaryCount: "把 60 作为 A 浪终点，再核对两侧下跌段是否具备驱动结构。",
+    alternateCount: "如果 A 浪提前在 70 结束，就需要解释中间低于 70 的转折点。",
+    evidence: "1. A 浪下跌 40 点，B 浪反弹 24 点。\n2. 以 60 为起点，回撤 90% 需要反弹至 96。",
+    confirmation: "继续核对 A、B、C 内部是否能分成 5、3、5 浪。",
+    invalidation: "若 B 浪越过 100，这个锯齿计数不再成立。",
+    question: "如果只看见前八个转折点，你会把 A 浪的终点放在哪里？",
+    application: "", notes: "",
+  }, "case_submission"),
+  timeline_nodes: [{
+    id: "example-review", subject_type: "post", post_id: "example", private_entry_id: null, author_id: author.id,
+    kind: "review", body: "回看原图，60 和 84 之间还有两个小转折。先统一观察级别，再比较不同标法。",
+    created_at: "2026-08-21T10:20:00.000Z", research_timeline_images: [], profiles: author,
+  }],
 };
-
-function ResearchDetailFixture() {
-  return (
-    <main className="mx-auto grid max-w-7xl gap-12 px-4 py-10 md:px-6">
-      <article className="grid gap-12 md:gap-16">
-        <header className="mx-auto grid w-full max-w-4xl gap-6 border-b pb-10">
-          <p className="text-sm font-semibold tracking-[0.08em] text-primary">思路分享 · 市场观点</p>
-          <h1 className="max-w-[20ch] text-[clamp(1.875rem,5vw,3rem)] font-semibold leading-[1.12] tracking-[-0.04em]">BTC 当前两种推动路径的确认边界</h1>
-          <ResearchAuthor profile={author} createdAt="2026-08-15T07:43:00.000Z" updatedAt="2026-08-15T08:10:00.000Z" />
-        </header>
-        <section className="mx-auto w-full max-w-4xl">
-          <ResearchBody body={"【当前判断】\n当前结构仍需等待同级别突破确认。\n\n1. 情景 A\n价格守住前低并完成五浪上行。\n\n2. 情景 B\n> 若跌破失效位，原计数作废。\n\n**执行原则：** 先确认，再交易。"} />
-        </section>
-        <section className="research-section">
-          <header className="research-section-heading"><p>核心证据</p><h2>研究图表</h2><span>点击图片可放大、缩放并查看原图。</span></header>
-          <ResearchLightbox assets={[
-            { id: "chart-1", url: "/assets/figures-v10/page-097.png", alt: "BTC 波浪路径研究图", caption: "BTC 当前两种波浪路径推演" },
-            { id: "chart-2", url: "/assets/figures-v10/page-043.png", alt: "BTC 备选路径研究图", caption: "备选计数与失效边界" },
-          ]} />
-        </section>
-        <div className="mx-auto grid w-full max-w-4xl gap-12">
-          <ResearchMedia references={[{ url: "https://youtu.be/M7lc1UVf-VE", kind: "youtube", sort_order: 0 }]} />
-          <ResearchTimeline postId="11111111-1111-4111-8111-111111111111" createdAt="2026-08-15T07:43:00.000Z" author={author} nodes={[
-            { id: "node-1", subject_type: "post", post_id: "11111111-1111-4111-8111-111111111111", private_entry_id: null, author_id: author.id, kind: "confirmed", body: "第一目标已经到达，原判断得到阶段性验证。", created_at: "2026-08-21T10:20:00.000Z", research_timeline_images: [], profiles: author },
-          ]} />
-        </div>
-      </article>
-    </main>
-  );
-}
+const image = { id: "example-chart", url: diagram, alt: "三段回调的教学示意图", caption: "虚线连接 A、B、C 三个转折点，水平线标出 90% 的回撤位置。" };
+const plain = {
+  ...article, board: "idea_sharing" as const, title: "两种数浪方案，怎样记录分歧？", timeline_nodes: [],
+  body: "我把同一张图交给两位同学。一个人从最高点开始，另一个人从后面的反弹高点开始。两人都标出了五段，但他们说的第一浪并不是同一段。\n\n把时间轴放大以后，我才注意到，他们用的观察级别不同。于是我们先擦掉所有标签，只留下各自选择的转折点和理由。\n\n# 先把分歧写清楚\n我习惯在图旁边留两行。\n第一行记下最初的判断。\n第二行写明什么情况会让我改变判断。\n\n> 下一次打开图时，我能不能说清楚，当时究竟看到了什么？\n\n# 再对照后来发生的事\n我保留了最初的图。每次回看，只补上一条能解释变化的证据，这样就能分清哪些是原先的判断，哪些是后来才发现的线索。",
+};
 
 const meta = {
   title: "Community/Research detail",
-  component: ResearchDetailFixture,
+  component: PostReading,
   parameters: { layout: "fullscreen" },
-} satisfies Meta<typeof ResearchDetailFixture>;
+  args: {
+    post: article, images: [image],
+    engagement: <PostEngagement postId="example" initialViews={0} initialLikes={0} initialLiked={false} />,
+    children: <PostComments postId="example" comments={[]} activeMember={false} commentsEnabled />,
+  },
+} satisfies Meta<typeof PostReading>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const CompleteResearchArticle: Story = {};
+export const PlainArticle: Story = { args: { post: plain, images: [] } };
+export const MultipleImages: Story = { args: { images: [image, { ...image, id: "second", alt: "转折点复查图" }] } };
