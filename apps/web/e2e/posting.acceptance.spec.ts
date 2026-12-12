@@ -73,8 +73,8 @@ test.describe("authenticated posting acceptance", () => {
     let stage = "compose";
     try {
       await expect(page.getByRole("button", { name: "发布内容" })).toBeEnabled();
-      await page.getByLabel("标题").fill(marker);
-      await page.getByLabel("正文").fill("这是一篇由 Playwright 专用账号创建的验收帖子，用于确认发布和详情读取链路。 ");
+      await page.getByLabel("标题", { exact: true }).fill(marker);
+      await page.getByLabel("正文", { exact: true }).fill("这是一篇由 Playwright 专用账号创建的验收帖子，用于确认发布和详情读取链路。 ");
       await page.locator("#post-images").setInputFiles({
         name: "posting-acceptance.png",
         mimeType: "image/png",
@@ -172,7 +172,7 @@ test.describe("authenticated posting acceptance", () => {
       await page.getByRole("button", { name: /^添加图表/ }).click();
       await expect(page.getByLabel("公开图表链接或品种代码")).toBeVisible();
       await page.getByLabel("公开图表链接或品种代码").fill("BINANCE:BTCUSDT");
-      await page.getByLabel("正文").fill("这篇验收帖子已经完成编辑，用于确认作者修改链路和详情页刷新。 ");
+      await page.getByLabel("正文", { exact: true }).fill("这篇验收帖子已经完成编辑，用于确认作者修改链路和详情页刷新。 ");
       await page.getByRole("button", { name: "移除现有图片 1" }).click();
       await page.getByLabel("媒体引用 1", { exact: true }).fill("https://x.com/wavekb/status/1");
       await page.getByRole("button", { name: "保存修改" }).click();
@@ -194,7 +194,8 @@ test.describe("authenticated posting acceptance", () => {
       await expect(page.getByRole("heading", { name: "核心观点" })).toBeVisible({ timeout: 20_000 });
       await expect(page.getByRole("heading", { name: "TradingView 图表" })).toBeVisible();
       await expect(page.getByTitle("BINANCE:BTCUSDT TradingView 图表")).toHaveAttribute("src", /tradingview\.com/);
-      await expect(page.getByRole("region", { name: /帖子图片/ })).toHaveCount(0);
+      await expect(postArticle.getByRole("region", { name: "研究图表", exact: true })).toHaveCount(0);
+      await expect(postArticle.getByRole("img", { name: `${marker}，图片 1`, exact: true })).toHaveCount(0);
       await expect(page.getByRole("link", { name: /查看原帖/ })).toHaveAttribute("href", "https://x.com/wavekb/status/1");
       await expect(page.getByText(timelineMarker, { exact: false })).toBeVisible();
     } catch (error) {

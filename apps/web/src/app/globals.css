@@ -451,7 +451,7 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--primary); }
   gap: .5rem;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 66%, var(--surface-subtle));
-  padding: .4rem var(--site-gutter);
+  padding: .3125rem var(--site-gutter);
 }
 
 .academy-site-header__navigation { display: none; }
