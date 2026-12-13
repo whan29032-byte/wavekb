@@ -3,7 +3,7 @@ import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { formatMentorPrice, type MentorCatalogItem, type MentorOffer } from "@wavekb/domain";
 import { Badge, Button, Card } from "@wavekb/ui";
 import type { CommercePlan, EffectiveMembershipEntitlements } from "@/lib/membership/commerce-types";
-import { isPurchasableMentorOffer } from "@/lib/mentor/offer-eligibility";
+import { isPurchasableMentorOffer, type MentorAvailability } from "@/lib/mentor/offer-eligibility";
 import { MentorAvatar } from "./mentor-avatar";
 import { AcademyNetworkBadges } from "./academy-payment-rail";
 import styles from "./membership-plans-catalog.module.css";
@@ -29,8 +29,9 @@ export function MentorSettlementRail() {
   );
 }
 
-export function MentorAcademyCatalog({ catalog, plans = [], effective, hideHeading = false }: {
+export function MentorAcademyCatalog({ catalog, availability = {}, plans = [], effective, hideHeading = false }: {
   catalog: MentorCatalogItem[] | null;
+  availability?: MentorAvailability;
   plans?: readonly CatalogDiscountPlan[];
   effective?: EffectiveMembershipEntitlements;
   hideHeading?: boolean;
@@ -42,6 +43,7 @@ export function MentorAcademyCatalog({ catalog, plans = [], effective, hideHeadi
       {catalog?.length ? (
         <ul aria-label="导师列表" className="grid w-full max-w-[42rem] gap-3 sm:grid-cols-2">
           {catalog.map((mentor) => {
+            const status = availability[mentor.mentor_id];
             const startingOffer = mentor.offers.filter(isPurchasableMentorOffer)
               .reduce<MentorOffer | null>((best, offer) => !best || offer.price_cents < best.price_cents ? offer : best, null);
             return (
@@ -58,11 +60,16 @@ export function MentorAcademyCatalog({ catalog, plans = [], effective, hideHeadi
                       <MentorAvatar name={mentor.display_name} url={mentor.avatar_url} size="portrait" />
                     </div>
                     <div className="grid gap-2">
+                      {startingOffer && (
+                        <p className={`text-sm font-semibold ${status === "closed" ? "text-warning" : "text-academy-muted"}`}>
+                          {status === "closed" ? "暂未开放下单" : status === "open" ? "已开放下单" : "请在详情页核实下单状态"}
+                        </p>
+                      )}
                       {startingOffer !== null ? (
                         <>
                           <p className="text-2xl font-semibold tabular-nums">{formatMentorPrice(startingOffer.price_cents)} 起</p>
                           <p className="text-sm tabular-nums">服务 {startingOffer.duration_days} 天 · 每周可提问 {startingOffer.weekly_questions} 次</p>
-                          {discount ? <p className="text-sm text-academy-muted">{discount}，以结算报价为准</p> : null}
+                          {discount && status !== "closed" ? <p className="text-sm text-academy-muted">{discount}，以结算报价为准</p> : null}
                         </>
                       ) : <p className="text-sm text-academy-muted">暂未上架 USDT 方案</p>}
                       <Button asChild variant="secondary">

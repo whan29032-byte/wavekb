@@ -10,8 +10,12 @@
   unicode-range: U+0020-007E;
 }
 
-html:has(.nyatwa-landing) {
-  scrollbar-width: none;
+@media (max-width: 959px) {
+  html:has(.nyatwa-landing) {
+    --landing-bar-height: 68px;
+    --landing-bar-background: color-mix(in srgb, var(--showcase-surface) 78%, var(--showcase-action));
+    scroll-padding-block-start: var(--landing-bar-height);
+  }
 }
 
 /* ------------------------------------------------------------------
@@ -45,7 +49,9 @@ html:has(.nyatwa-landing) {
   --academy-muted: var(--muted-foreground);
   --academy-accent: var(--primary);
 
-  /* The cloud Hero sets the presentation colors across the site. */
+  /* Existing Academy City panorama and crystal logo. */
+  --academy-night: #031930;
+  --academy-ice: #8be5ff;
   --showcase-surface: #826ee6;
   --showcase-glow: #efeaff;
   --showcase-background: linear-gradient(180deg, var(--showcase-surface) 32%, #6a53bd 100%);

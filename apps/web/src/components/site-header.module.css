@@ -1,8 +1,8 @@
 .landingHeader {
   --nyatwa-scale: .661376vw;
-  --menu-button-size: 3rem;
+  --menu-button-size: 45px;
   --menu-edge: max(var(--site-gutter), calc((100vw - 78rem) / 2 + var(--site-gutter)));
-  --menu-inset: 1.5rem;
+  --menu-inset: 1rem;
 }
 
 .landingHeader:global(.academy-site-header) {
@@ -25,7 +25,7 @@
 }
 
 .landingLinks { display: none; }
-@media (min-width: 57rem) {
+@media (min-width: 960px) {
   .landingLinks {
     display: flex;
     align-items: center;
@@ -34,48 +34,51 @@
     pointer-events: auto;
     color: var(--showcase-ink);
     font-size: 1rem;
-    font-weight: 600;
+    font-weight: 500;
     position: relative;
     isolation: isolate;
   }
+  .landingHeader {
+    --menu-button-size: 44px;
+  }
+  .landingHeader :global(.academy-brand) { width: 226px; height: 52px; margin-inline-start: -1.5rem; }
   .landingHeader::before {
     position: absolute;
-    z-index: -1;
-    inset: calc(-1 * var(--menu-inset)) 0 -3rem;
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--showcase-action) 21%, transparent) 28%, transparent);
-    pointer-events: none;
+    inset: auto var(--menu-edge) -1rem;
+    height: 1px;
+    background: color-mix(in srgb, var(--showcase-ink) 18%, transparent);
     content: "";
   }
+  .landingHeader .menuButton:not(.menuClose) {
+    inset-block-start: .25rem;
+    border: 1px solid color-mix(in srgb, var(--showcase-ink) 34%, transparent);
+    background: transparent;
+    color: var(--showcase-ink);
+  }
+  .landingHeader .menuButton:not(.menuClose):hover {
+    background: color-mix(in srgb, var(--showcase-ink) 14%, transparent);
+  }
+  .landingHeader .menuButton:not(.menuClose):focus-visible { outline-color: var(--showcase-ring); }
   .landingLinks a { display: inline-flex; align-items: center; min-height: 44px; }
   .landingLinks a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .3em; }
   .landingLinks a:focus-visible { outline: 2px solid var(--showcase-ring); outline-offset: 3px; }
 }
 
 .menuButton {
-  position: fixed;
-  inset-block-start: var(--menu-inset);
+  position: absolute;
   inset-inline-end: var(--menu-edge);
   display: grid;
   inline-size: var(--menu-button-size);
   block-size: var(--menu-button-size);
   place-items: center;
   border-radius: var(--radius-pill);
-  background: var(--menu-surface, var(--showcase-panel));
-  color: var(--menu-ink, var(--showcase-surface));
+  background: var(--showcase-panel);
+  color: var(--showcase-surface);
   pointer-events: auto;
   cursor: pointer;
 }
 
-.menuButton:hover { background: var(--menu-hover, var(--showcase-glow)); }
-
-.menuButton[data-scene] {
-  --menu-surface: var(--showcase-surface);
-  --menu-ink: var(--showcase-ink);
-  --menu-hover: color-mix(in srgb, var(--menu-surface) 86%, #222);
-}
-
-.menuButton[data-scene="questions"] { --menu-surface: #00312f; }
-.menuButton[data-scene="tools"] { --menu-surface: #aa5c08; }
+.menuButton:hover { background: var(--showcase-glow); }
 
 .menuButton:focus-visible {
   outline: 2px solid var(--ring);
@@ -282,11 +285,18 @@
   .landingHeader { --nyatwa-scale: .363636vw; }
 }
 
-@media (max-width: 759px) {
-  .landingHeader {
-    --menu-button-size: 45px;
+@media (max-width: 959px) {
+  .landingHeader:global(.academy-site-header) {
     --menu-edge: var(--site-gutter);
-    --menu-inset: 20px;
+    position: sticky;
+    inset-block-start: 0;
+    min-height: var(--landing-bar-height);
+    background: var(--landing-bar-background);
+    pointer-events: auto;
+  }
+  .landingHeader .menuButton:not(.menuClose) {
+    position: static;
+    margin-inline-start: auto;
   }
 
   .landingHeader :global(.academy-brand) { width: 212px; height: 48px; }

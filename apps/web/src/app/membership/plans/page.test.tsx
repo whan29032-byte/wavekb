@@ -24,7 +24,8 @@ it("loads only the two public catalogs for guests and links orders through sign-
   render(await Page());
   expect(mocks.rpc.mock.calls).toEqual([["list_membership_catalog"], ["list_membership_wallet_routes"]]);
   expect(screen.queryByRole("link", { name: "注册免费账户" })).toBeNull();
-  expect(screen.getByRole("link", { name: "我的订单" }).getAttribute("href")).toBe("/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
+  expect(screen.getByRole("link", { name: "我的辅导" }).getAttribute("href")).toBe("/login?next=%2Ftutoring");
+  expect(screen.getByRole("link", { name: "会员订单" }).getAttribute("href")).toBe("/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
   expect(screen.getByRole("heading", { level: 1, name: "订阅" })).toBeDefined();
   expect(screen.getByRole("link", { name: "会员方案" }).getAttribute("aria-current")).toBe("page");
   expect(screen.getByText(/升级到 SVIP 时，不按 VIP 剩余时长抵扣/)).toBeDefined();
@@ -45,7 +46,8 @@ it("keeps the mentor link available on public catalog failures without showing a
 it("returns signed-in visitors to their own wallet order history", async () => {
   mocks.user.mockResolvedValue({id:"owner"});
   render(await Page());
-  expect(screen.getByRole("link",{name:"我的订单"}).getAttribute("href")).toBe("/membership?view=orders#membership-orders");
+  expect(screen.getByRole("link", { name: "我的辅导" }).getAttribute("href")).toBe("/tutoring");
+  expect(screen.getByRole("link",{name:"会员订单"}).getAttribute("href")).toBe("/membership?view=orders#membership-orders");
 });
 it("shows verified wallet availability even while card checkout is closed", async () => {
   mocks.rpc.mockImplementation(async (name: string) => ({ data: name === "list_membership_catalog" ? membershipPreviewCatalog() : walletPreviewMine(true).catalog, error: null }));

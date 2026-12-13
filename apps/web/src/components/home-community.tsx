@@ -43,7 +43,10 @@ export function HomeCommunity({ children }: { children: ReactNode }) {
         <div className={styles.feed}>
           <header className={styles.heading}>
             <h2 id="home-community-title">最近讨论</h2>
-            <Link href="/community/idea_sharing" prefetch={false} className={styles.ask}>进入社区 <ArrowRight size={16} aria-hidden /></Link>
+            <div className={styles.actions}>
+              <Link href="/community/idea_sharing" prefetch={false} className={styles.ask}>进入社区 <ArrowRight size={16} aria-hidden /></Link>
+              <StartPost />
+            </div>
           </header>
           {children}
         </div>

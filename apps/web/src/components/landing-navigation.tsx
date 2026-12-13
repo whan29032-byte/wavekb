@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight } from "@phosphor-icons/react";
 import { PUBLIC_ACADEMY_NAVIGATION } from "./academy-navigation";
 import { HomeGlyphBadge } from "./home-glyph";
@@ -9,6 +9,7 @@ import styles from "./site-header.module.css";
 
 const landingLabels = { knowledge: "LIBRARY", community: "COMMUNITY", tools: "TOOLS", subscribe: "SUBSCRIBE" } as const;
 const secondaryLinks = [
+  { href: "/tutoring", label: "我的辅导", display: "TUTORING" },
   { href: "/research", label: "机构研报", display: "RESEARCH" },
   { href: "/terms", label: "服务条款", display: "TERMS OF USE" },
   { href: "/privacy", label: "隐私政策", display: "PRIVACY POLICY" },
@@ -19,30 +20,7 @@ export function LandingNavigation({ children }: { children: ReactNode }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const links = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
-  const [scene, setScene] = useState<string>();
   const id = useId();
-
-  useEffect(() => {
-    let frame = 0;
-    function updateScene() {
-      frame = 0;
-      const menu = trigger.current?.getBoundingClientRect();
-      if (!menu) return;
-      const underMenu = document.elementFromPoint(1, menu.top + menu.height / 2)?.closest<HTMLElement>("[data-nyatwa-scene]");
-      setScene(underMenu?.dataset.nyatwaScene);
-    }
-    function scheduleUpdate() {
-      if (!frame) frame = window.requestAnimationFrame(updateScene);
-    }
-    scheduleUpdate();
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
-    };
-  }, []);
 
   function openMenu() {
     if (!dialog.current || dialog.current.open) return;
@@ -66,7 +44,6 @@ export function LandingNavigation({ children }: { children: ReactNode }) {
         ref={trigger}
         type="button"
         className={styles.menuButton}
-        data-scene={scene}
         aria-label="展开主导航"
         aria-controls={id}
         aria-haspopup="dialog"

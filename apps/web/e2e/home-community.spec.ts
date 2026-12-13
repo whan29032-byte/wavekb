@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { test, expect } from "@playwright/test";
 
 const choices = [
@@ -19,7 +20,7 @@ for (const width of [320, 390, 768, 1280, 1440]) {
     await expect(point).toBeHidden();
     await toggle.press("Space");
     await expect(point).toBeVisible();
-    const post = hero.getByRole("link", { name: "发帖", exact: true });
+    const post = page.locator("#home-community").getByRole("link", { name: "发帖", exact: true });
     const sheet = page.getByRole("dialog", { name: "选择发帖板块" });
     const tap = Boolean(testInfo.project.use.hasTouch);
     if (tap) await post.tap();
@@ -71,9 +72,96 @@ test("no scripts required for the example or default post destination", async ({
     const hero = page.locator("[data-nyatwa-hero]");
     await hero.getByRole("checkbox", { name: "显示标注" }).uncheck();
     await expect(hero.getByText("B 84", { exact: true })).toBeHidden();
-    await hero.getByRole("link", { name: "发帖", exact: true }).click();
+    await page.locator("#home-community").getByRole("link", { name: "发帖", exact: true }).click();
     await expect(page).toHaveURL(/\/login\?next=%2Fcommunity%2Fidea_sharing%2Fnew/);
   } finally {
     await page.close();
   }
+});
+
+for (const width of [390, 960, 1024, 1280, 1440, 1920]) {
+  test(`home fits the first screen at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : width <= 1280 ? 720 : 900 });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const hero = page.locator("[data-nyatwa-hero]");
+    const shortcuts = hero.getByRole("navigation", { name: "首页入口" });
+    const titleLines = await hero.locator("h1").evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight));
+    expect(titleLines).toBeLessThan(1.1);
+    await expect(shortcuts).toBeInViewport({ ratio: 1 });
+    await expect(hero.getByRole("link", { name: /看标浪过程/ })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const output = process.env.HOME_CAPTURE_DIR;
+    if (output && !testInfo.project.use.hasTouch) {
+      await page.screenshot({ path: join(output, `landing-${width}.png`), scale: "css", animations: "disabled", fullPage: true });
+      console.log(width, await page.evaluate(() => ({
+        height: document.documentElement.scrollHeight,
+        tutoringTop: document.querySelector('[data-nyatwa-hero] a[href="/tutoring"]')!.getBoundingClientRect().top,
+        communityTop: document.getElementById("home-community")!.getBoundingClientRect().top,
+      })));
+    }
+  });
+}
+
+test("a saved book resumes on the last chosen page and can be removed", async ({ page }) => {
+  const path = "/knowledge/books/elliott-wave-natural-law";
+  await page.goto(path + "#page-20");
+  await expect(page.locator("#page-20")).toBeFocused();
+  const pin = page.getByRole("button", { name: "存到首页", exact: true });
+  await pin.click();
+  const remove = page.getByRole("button", { name: /已存到首页/ });
+  await expect(remove).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("navigation", { name: "第 20 页阅读导航", exact: true }).getByRole("link", { name: "下一页" }).click();
+  await expect(page.locator("#page-21")).toBeFocused();
+  await page.goto("/");
+  const resume = page.getByRole("link", { name: "继续阅读", exact: true });
+  await expect(resume).toHaveAttribute("href", path + "#page-21");
+  await expect(resume).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("navigation", { name: "我的阅读清单" })).toContainText("第 21 页");
+  await resume.click();
+  await expect(page.locator("#page-21")).toBeFocused();
+  await remove.click();
+  await expect(pin).toHaveAttribute("aria-pressed", "false");
+  await page.goto("/");
+  await expect(page.getByRole("navigation", { name: "我的阅读清单" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "读原书", exact: true })).toBeInViewport();
+});
+
+test("tutoring and membership orders keep separate login destinations", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "首页入口" }).getByRole("link", { name: "我的辅导" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Ftutoring$/);
+  await page.goto("/subscribe");
+  const orders = page.getByRole("navigation", { name: "我的订单" });
+  await expect(orders.getByRole("link", { name: "我的辅导" })).toHaveAttribute("href", "/login?next=%2Ftutoring");
+  await expect(orders.getByRole("link", { name: "会员订单" })).toHaveAttribute("href", "/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
+});
+
+test("the community jump leaves the post control tappable below the menu", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "首页入口" }).getByRole("link", { name: "逛社区" }).click();
+  await expect(page).toHaveURL(/#home-community$/);
+  const post = page.locator("#home-community").getByRole("link", { name: "发帖", exact: true });
+  const menu = page.getByRole("button", { name: "展开主导航" });
+  await expect(post).toBeInViewport({ ratio: 1 });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  const menuBox = (await menu.boundingBox())!;
+  expect((await post.boundingBox())!.y).toBeGreaterThanOrEqual(menuBox.y + menuBox.height);
+  if (process.env.HOME_CAPTURE_DIR && !testInfo.project.use.hasTouch) {
+    await page.screenshot({ path: join(process.env.HOME_CAPTURE_DIR, "community-390.png"), animations: "disabled", scale: "css" });
+  }
+  if (testInfo.project.use.hasTouch) await post.tap();
+  else await post.click();
+  await expect(page.getByRole("dialog", { name: "选择发帖板块" })).toBeVisible();
+});
+
+test("the unpinned home book opens the eleventh edition at the text", async ({ page }) => {
+  await page.goto("/");
+  const read = page.getByRole("link", { name: "读原书", exact: true });
+  await expect(read).toHaveAttribute("href", "/knowledge/books/elliott-wave-principle-eleventh-edition#book-text");
+  await read.click();
+  await expect(page).toHaveURL(/eleventh-edition#book-text$/);
+  await expect(page.locator("#book-text")).toBeInViewport();
+  await expect(page.locator("#page-1")).toBeInViewport();
 });

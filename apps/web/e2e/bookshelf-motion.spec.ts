@@ -1,22 +1,25 @@
 import { expect, test } from "@playwright/test";
 
-test("the bookcase uses the home Hero palette, serif titles and pill action", async ({ page }) => {
+test("the bookcase keeps the cloud palette, shared serif title and action color", async ({ page }) => {
   await page.goto("/");
   const hero = page.locator("[data-nyatwa-hero]");
-  const gradient = await hero.evaluate((element) => getComputedStyle(element).backgroundImage);
   const font = await hero.getByRole("heading", { level: 1 }).evaluate((element) => getComputedStyle(element).fontFamily);
-  const action = await hero.getByRole("link", { name: "逛社区", exact: true }).evaluate((element) => {
-    const { backgroundColor, borderRadius } = getComputedStyle(element);
-    return { backgroundColor, borderRadius };
+  const palette = await hero.evaluate((element) => {
+    const swatch = document.createElement("div");
+    swatch.style.background = "var(--hero-cloud-background) var(--showcase-action)";
+    element.append(swatch);
+    const { backgroundImage, backgroundColor } = getComputedStyle(swatch);
+    swatch.remove();
+    return { backgroundImage, backgroundColor };
   });
 
   await page.goto("/knowledge/books");
   const shelf = page.getByRole("region", { name: "立体书架", exact: true });
-  await expect(shelf.locator("[data-book-camera]")).toHaveCSS("background-image", gradient);
+  await expect(shelf.locator("[data-book-camera]")).toHaveCSS("background-image", palette.backgroundImage);
   await expect(shelf.getByRole("group", { name: "选择图书" }).getByRole("button", { pressed: true })).toHaveCSS("font-family", font);
   const launch = shelf.getByRole("button", { name: "翻开试读", exact: true });
-  await expect(launch).toHaveCSS("background-color", action.backgroundColor);
-  await expect(launch).toHaveCSS("border-radius", action.borderRadius);
+  await expect(launch).toHaveCSS("background-color", palette.backgroundColor);
+  await expect(launch).toHaveCSS("border-radius", "999px");
 });
 
 test("the bookcase responds to desk scroll and drag, then opens and turns actual source pages", async ({ page }) => {

@@ -27,13 +27,20 @@ export function SubscriptionShell({ section, signedIn, actions, children }: {
 }) {
   const plans = section === "plans";
   const courses = section === "courses";
-  const destination = plans ? "/membership?view=orders#membership-orders" : "/tutoring";
+  const orderLinks = [
+    { label: "会员订单", href: "/membership?view=orders#membership-orders" },
+    { label: courses ? "我的课程与辅导" : "我的辅导", href: "/tutoring" },
+  ];
   return (
     <AcademyPageShell title="订阅" className={styles.shell}
       actions={<>
-        <Link href={signedIn ? destination : authContinuationPath("/login", destination)} className="academy-section-link" prefetch={false}>
-          {plans ? "我的订单" : courses ? "我的课程与辅导" : "我的辅导"} <ArrowUpRight aria-hidden size={17} />
-        </Link>
+        <nav aria-label="我的订单" className="flex flex-wrap items-center gap-x-4">
+          {orderLinks.map(({ href, label }) => (
+            <Link key={href} href={signedIn ? href : authContinuationPath("/login", href)} className="academy-section-link min-h-11" prefetch={false}>
+              {label} <ArrowUpRight aria-hidden size={16} />
+            </Link>
+          ))}
+        </nav>
         {actions}
       </>}
       footerRail={plans ? <>

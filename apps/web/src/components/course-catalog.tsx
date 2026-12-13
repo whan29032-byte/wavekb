@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle } from "@phosphor-icons/react";
 import { formatMentorPrice } from "@wavekb/domain";
 import { Button, Field, Label, Select } from "@wavekb/ui";
+import type { MentorAvailability } from "@/lib/mentor/offer-eligibility";
 import type { CatalogCourse } from "@/lib/mentor/academy-courses";
 import { COURSE_COVER_FALLBACK } from "@/lib/mentor/course-images";
 
@@ -42,11 +43,12 @@ function TutoringGuide() {
   );
 }
 
-function CoursePanel({ course }: { course: CatalogCourse }) {
+function CoursePanel({ course, availability }: { course: CatalogCourse; availability: MentorAvailability }) {
   const selectId = useId();
   const [selectedOfferId, setSelectedOfferId] = useState<string>();
   const { instructors } = course;
   const instructor = instructors.find((option) => option.offer_id === selectedOfferId) ?? instructors[0];
+  const status = instructor && availability[instructor.mentor_id];
   const price = instructor ? formatMentorPrice(instructor.price_cents, "USDT") : "";
   const courseQuery = course.courseId ? `&course=${encodeURIComponent(course.courseId)}` : "";
 
@@ -89,10 +91,15 @@ function CoursePanel({ course }: { course: CatalogCourse }) {
               {instructor.mentor_headline ? <small>{instructor.mentor_headline}</small> : null}
             </p>
           )}
+          {status !== "open" && (
+            <p role="status" className="text-sm font-medium text-academy-muted">
+              {status === "closed" ? "该导师暂未开放下单" : "请在详情页核实下单状态"}
+            </p>
+          )}
           <footer className="academy-course-panel__purchase">
             <strong>{price}</strong>
             <Button asChild size="large">
-              <Link href={`/mentors/${encodeURIComponent(instructor.mentor_id)}?offer=${encodeURIComponent(instructor.offer_id)}${courseQuery}`}>立即查看并购买</Link>
+              <Link href={`/mentors/${encodeURIComponent(instructor.mentor_id)}?offer=${encodeURIComponent(instructor.offer_id)}${courseQuery}`}>{status === "open" ? "立即查看并购买" : "查看方案"}</Link>
             </Button>
           </footer>
         </> : (
@@ -103,7 +110,7 @@ function CoursePanel({ course }: { course: CatalogCourse }) {
   );
 }
 
-export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
+export function CourseCatalog({ courses, availability = {} }: { courses: CatalogCourse[]; availability?: MentorAvailability }) {
   const [index, setIndex] = useState(0);
   const visibleIndex = Math.min(index, courses.length - 1);
   const course = courses[visibleIndex];
@@ -125,7 +132,7 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
         </div>
       ) : null}
 
-      <CoursePanel key={course.key} course={course} />
+      <CoursePanel key={course.key} course={course} availability={availability} />
     </section>
   );
 }

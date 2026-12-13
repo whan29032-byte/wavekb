@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { casePath, discussionPath, exampleCount } from "@/lib/knowledge/wave-example";
 import { SOURCE_BOOK_ID } from "@/lib/knowledge/book-catalog";
+import { HomeGlyph } from "./home-glyph";
 import { WavePlot } from "./wave-plot";
 import { WaveComparison } from "./wave-comparison";
 import styles from "./wave-case.module.css";
@@ -10,7 +11,7 @@ export function WaveCaseLink() {
   return (
     <div className={styles.preview}>
       <div className={styles.previewTop}>
-        <span className={styles.eyebrow}>公开图解</span>
+        <span className={styles.eyebrow}><HomeGlyph kind="analysis" size={19} />公开图解</span>
         <label><input type="checkbox" defaultChecked />显示标注</label>
       </div>
       <div className={styles.plotArea}>

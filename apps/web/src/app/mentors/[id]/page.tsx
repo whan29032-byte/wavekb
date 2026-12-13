@@ -10,7 +10,7 @@ import { MentorAvatar } from "@/components/mentor-avatar";
 import { MentorCheckout } from "@/components/mentor-checkout";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { isPurchasableMentorOffer } from "@/lib/mentor/offer-eligibility";
-import { getMentorDetail, isAcademyCourseOfferAvailable, listMentorPaymentMethods, listMyMentorAccess } from "@/lib/mentor/server-repository";
+import { getMentorDetail, isAcademyCourseOfferAvailable, listMentorPaymentMethods, listMyMentorAccess, mentorAvailability } from "@/lib/mentor/server-repository";
 import { publicMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -34,12 +34,13 @@ export default async function MentorDetailPage({ params, searchParams }: { param
     ? await isAcademyCourseOfferAvailable(courseId, id, selectedOffer.id).then((available) => available ? "available" : "unavailable", () => "failed")
     : isCourseCheckout ? "unavailable" : "standalone";
   const actor = await getCurrentUser();
-  const [accessList, payment] = await Promise.all([
+  const [accessList, payment, guestStatus] = await Promise.all([
     actor ? listMyMentorAccess() : Promise.resolve([]),
     actor ? listMentorPaymentMethods(id).then(
       (methods) => ({ methods, error: undefined }),
       () => ({ methods: [], error: "暂时无法核实导师的收款方式，请稍后重试。" }),
     ) : Promise.resolve({ methods: [], error: undefined }),
+    !actor && listedOffers.length ? mentorAvailability([id]).then((result) => result[id]) : undefined,
   ]);
   const access = accessList.find((item) => item.mentor_id === id && ["active", "completion_requested", "disputed"].includes(item.status));
   const offers = isCourseCheckout ? courseStatus === "available" && selectedOffer ? [selectedOffer] : [] : listedOffers;
@@ -92,7 +93,9 @@ export default async function MentorDetailPage({ params, searchParams }: { param
               </section>
             ) : null}
             {payment.error ? <p role="alert" className="text-sm text-academy-muted">{payment.error}</p> : null}
-            {actor || !isCourseCheckout || courseStatus === "available" ? <MentorCheckout actorId={actor?.id ?? null} mentorName={mentor.display_name} offers={offers}
+            {!actor && guestStatus === "closed" && offers.length > 0 ? (
+              <p className="rounded-panel border border-academy-border p-4 text-sm font-medium">暂未开放下单，已购服务可在<Link className="inline-flex min-h-11 items-center px-1 text-primary underline" href="/tutoring" prefetch={false}>我的辅导</Link>查看。</p>
+            ) : actor || !isCourseCheckout || courseStatus === "available" ? <MentorCheckout actorId={actor?.id ?? null} mentorName={mentor.display_name} offers={offers}
               paymentMethods={payment.methods} paymentMethodsError={payment.error} returnPath={`/mentors/${id}`} initialOfferId={requestedOfferId} courseId={courseId} /> : null}
           </>
         )}

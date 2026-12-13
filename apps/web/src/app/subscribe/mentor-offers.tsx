@@ -6,7 +6,7 @@ import { AcademyCatalogShell } from "@/components/academy-catalog-shell";
 import { MentorAcademyCatalog } from "@/components/mentor-academy-catalog";
 import { MentorAvatar } from "@/components/mentor-avatar";
 import { getCurrentUser } from "@/lib/auth/dal";
-import { getMentorCatalogDiscountPlans, getMyMentorSettings, listMentorCatalog, listMyMentorAccess } from "@/lib/mentor/server-repository";
+import { getMentorCatalogDiscountPlans, getMyMentorSettings, listMentorCatalog, listMyMentorAccess, mentorAvailability } from "@/lib/mentor/server-repository";
 
 export default async function MentorOffers() {
   const actor = await getCurrentUser();
@@ -16,6 +16,7 @@ export default async function MentorOffers() {
     actor ? listMyMentorAccess().catch(() => []) : [],
     actor ? getMyMentorSettings().catch(() => null) : null,
   ]);
+  const availability = await mentorAvailability((catalog ?? []).map((mentor) => mentor.mentor_id));
   const currentAccess = accessList.filter((item) => ["active", "completion_requested", "disputed"].includes(item.status));
 
   return (
@@ -23,7 +24,7 @@ export default async function MentorOffers() {
       actions={settings?.profile ? <Button asChild variant="secondary"><Link href="/mentor/manage">管理导师服务</Link></Button> : undefined}
     >
       <div className="grid gap-8">
-        <MentorAcademyCatalog catalog={catalog} plans={plans} hideHeading />
+        <MentorAcademyCatalog catalog={catalog} availability={availability} plans={plans} hideHeading />
         {currentAccess.length ? (
           <section className="grid max-w-[42rem] gap-3" aria-labelledby="active-tutoring-title">
             <h2 id="active-tutoring-title" className="text-xl font-semibold">正在进行的辅导</h2>

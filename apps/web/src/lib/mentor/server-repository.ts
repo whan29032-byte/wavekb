@@ -9,6 +9,7 @@ import type {
   MentorStudent,
   MentorThread,
 } from "@wavekb/domain";
+import type { MentorAvailability } from "./offer-eligibility";
 import { publicSupabaseConfig } from "@/lib/env";
 import { parseMembershipCatalog } from "@/lib/membership/commerce-types";
 import { createClient } from "@/lib/supabase/server";
@@ -23,6 +24,31 @@ export async function listMentorCatalog(): Promise<MentorCatalogItem[]> {
   const result = await client.rpc("list_mentor_catalog");
   if (result.error) throw result.error;
   return (result.data ?? []) as MentorCatalogItem[];
+}
+
+// The existing payment RPC filters by active profile, owner, network and address.
+// Project just one ID on the server. Never send settlement details to catalog clients.
+export async function mentorAvailability(mentorIds: string[]): Promise<MentorAvailability> {
+  const ids = [...new Set(mentorIds.filter(isUuid))];
+  const result: MentorAvailability = Object.fromEntries(ids.map((id) => [id, "unknown"]));
+  if (!ids.length) return result;
+  const client = await createClient().catch(() => null);
+  if (!client) return result;
+  // Limit parallel requests when several courses share instructors.
+  const deadline = AbortSignal.timeout(2500);
+  for (let i = 0; i < ids.length && !deadline.aborted; i += 4) {
+    await Promise.all(ids.slice(i, i + 4).map(async (id) => {
+      try {
+        const { data, error } = await client.rpc("list_mentor_payment_methods", { p_mentor_id: id })
+          .select("id").limit(1).abortSignal(deadline);
+        result[id] = error || !Array.isArray(data) ? "unknown"
+          : !data.length ? "closed" : typeof data[0]?.id === "string" && isUuid(data[0].id) ? "open" : "unknown";
+      } catch {
+        result[id] = "unknown";
+      }
+    }));
+  }
+  return result;
 }
 
 export async function getMentorDetail(mentorId: string): Promise<MentorCatalogItem | null> {
@@ -54,6 +80,20 @@ export async function listMyMentorAccess(): Promise<MentorAccess[]> {
   const result = await client.rpc("list_my_mentor_access");
   if (result.error) throw result.error;
   return (result.data ?? []) as MentorAccess[];
+}
+
+// Keep the match local to the student's own access list. A mentor may have multiple renewals.
+export async function tutoringThreadsByOrder(studentId: string, access: Pick<MentorAccess, "entitlement_id" | "thread_id">[]): Promise<Record<string, string>> {
+  if (!access.length) return {};
+  const threads = new Map(access.map((row) => [row.entitlement_id, row.thread_id]));
+  const client = await createClient();
+  const { data, error } = await client.from("mentor_entitlements").select("id,order_id")
+    .eq("student_id", studentId).abortSignal(AbortSignal.timeout(2500));
+  if (error) throw error;
+  return Object.fromEntries((data ?? []).flatMap(({ id, order_id }) => {
+    const thread = threads.get(id);
+    return thread && order_id ? [[order_id, thread]] : [];
+  }));
 }
 
 export async function listMentorPaymentMethods(mentorId: string): Promise<MentorPaymentMethod[]> {

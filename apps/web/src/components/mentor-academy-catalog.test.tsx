@@ -38,3 +38,14 @@ it("distinguishes unavailable data from an empty catalog and invents no profiles
   expect(screen.getByText("暂无已上架的导师。")).toBeDefined();
   expect(screen.queryByRole("article")).toBeNull();
 });
+
+it.each([
+  ["open", "已开放下单"],
+  ["closed", "暂未开放下单"],
+  ["unknown", "请在详情页核实下单状态"],
+] as const)("explains %s settlement availability without removing terms or existing detail links", (state, label) => {
+  render(<MentorAcademyCatalog catalog={[mentor]} availability={{ [mentor.mentor_id]: state }} />);
+  expect(screen.getByText(label)).toBeDefined();
+  expect(screen.getByText("88 USDT 起")).toBeDefined();
+  expect(screen.getByRole("link", { name: /查看方案/ }).getAttribute("href")).toBe("/mentors/mentor-1");
+});

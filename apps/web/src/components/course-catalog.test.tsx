@@ -47,10 +47,12 @@ const catalog: MentorCatalogItem[] = [
 beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", storageOrigin); });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
+const open = { [mentorId]: "open", [secondInstructorId]: "open", "mentor-b": "open" } as const;
+
 describe("CourseCatalog", () => {
   it.each(["grouped", "standalone"])("explains the actual service for a %s course without a description", (kind) => {
     const [course] = buildCourseCatalog(kind === "grouped" ? grouped : ungrouped, catalog);
-    render(<CourseCatalog courses={[{ ...course, description: "  " }]} />);
+    render(<CourseCatalog availability={open} courses={[{ ...course, description: "  " }]} />);
     const panel = screen.getByRole("article");
     expect(panel.textContent).toContain("导师一对一辅导");
     expect(panel.textContent).toContain("年度会员不含辅导");
@@ -66,14 +68,24 @@ describe("CourseCatalog", () => {
 
   it("does not suggest a purchase or promise a tutoring conversation without an instructor", () => {
     const [course] = buildCourseCatalog(grouped, catalog);
-    render(<CourseCatalog courses={[{ ...course, description: "", instructors: [] }]} />);
+    render(<CourseCatalog availability={open} courses={[{ ...course, description: "", instructors: [] }]} />);
     expect(screen.getByText("暂无可选导师")).toBeDefined();
     expect(screen.queryByText(/专属会话/)).toBeNull();
     expect(screen.queryByRole("link", { name: "立即查看并购买" })).toBeNull();
   });
 
+  it("updates ordering status together with the instructor and keeps the offer link for closed services", () => {
+    render(<CourseCatalog courses={buildCourseCatalog(grouped, catalog)}
+      availability={{ [mentorId]: "open", [secondInstructorId]: "closed" }} />);
+    expect(screen.getByRole("link", { name: "立即查看并购买" })).toBeDefined();
+    fireEvent.change(screen.getByRole("combobox", { name: "授课导师" }), { target: { value: secondOfferId } });
+    expect(screen.getByText("该导师暂未开放下单")).toBeDefined();
+    expect(screen.queryByRole("link", { name: "立即查看并购买" })).toBeNull();
+    expect(screen.getByRole("link", { name: "查看方案" }).getAttribute("href")).toContain(secondOfferId);
+  });
+
   it("keeps one fixed course card and announces the newly selected instructor's terms without taking focus", () => {
-    render(<CourseCatalog courses={buildCourseCatalog(grouped, catalog)} />);
+    render(<CourseCatalog availability={open} courses={buildCourseCatalog(grouped, catalog)} />);
     const selector = screen.getByRole<HTMLSelectElement>("combobox", { name: "授课导师" });
     expect(selector.value).toBe(firstOfferId);
     expect(within(selector).getAllByRole("option").map((option) => option.textContent)).toEqual(["林澈", "周宁"]);
@@ -106,7 +118,7 @@ describe("CourseCatalog", () => {
 
   it("lists groups by stable ID before unrelated legacy offers and resets the selection on a different course", () => {
     const repeated = { ...grouped, courses: [...grouped.courses, grouped.courses[0]] };
-    render(<CourseCatalog courses={buildCourseCatalog(repeated, catalog)} />);
+    render(<CourseCatalog availability={open} courses={buildCourseCatalog(repeated, catalog)} />);
     const next = screen.getByRole("button", { name: "下一门课程" });
     fireEvent.change(screen.getByRole("combobox", { name: "授课导师" }), { target: { value: secondOfferId } });
     expect(screen.getByText("01 / 03")).toBeDefined();
@@ -126,7 +138,7 @@ describe("CourseCatalog", () => {
 
   it("renders a grouped cover only from its own course storage path", () => {
     const foreignCover = { ...grouped.courses[0], image_url: `/storage/v1/object/public/academy-course-covers/${sameTitleCourseId}/wave.webp` };
-    render(<CourseCatalog courses={buildCourseCatalog({ ...grouped, courses: [foreignCover] }, [])} />);
+    render(<CourseCatalog availability={open} courses={buildCourseCatalog({ ...grouped, courses: [foreignCover] }, [])} />);
     expect(screen.getByRole("img", { name: "结构课课程封面" }).getAttribute("src")).toBe("/images/academy/course-default.png");
   });
 
@@ -135,7 +147,7 @@ describe("CourseCatalog", () => {
   });
 
   it("renders the real first offer with fallback art and a real mentor/offer checkout link", () => {
-    render(<CourseCatalog courses={buildCourseCatalog(ungrouped, catalog)} />);
+    render(<CourseCatalog availability={open} courses={buildCourseCatalog(ungrouped, catalog)} />);
     expect(screen.getByRole("heading", { name: "服务器第一课" })).toBeDefined();
     expect(screen.getByText("第一项真实说明")).toBeDefined();
     expect(screen.getByText("林澈")).toBeDefined();
@@ -146,7 +158,7 @@ describe("CourseCatalog", () => {
   });
 
   it("switches courses with labelled keyboard buttons and falls back when a remote cover breaks", () => {
-    render(<CourseCatalog courses={buildCourseCatalog(ungrouped, catalog)} />);
+    render(<CourseCatalog availability={open} courses={buildCourseCatalog(ungrouped, catalog)} />);
     const switcher = screen.getByRole("group", { name: "课程切换" });
     expect(within(switcher).getByText("01 / 03")).toBeDefined();
     fireEvent.click(within(switcher).getByRole("button", { name: "下一门课程" }));
@@ -161,7 +173,7 @@ describe("CourseCatalog", () => {
 
   it("never renders a stored image from an unrelated origin", () => {
     const firstCourse = catalog[0].offers[0];
-    render(<CourseCatalog courses={buildCourseCatalog(ungrouped, [{
+    render(<CourseCatalog availability={open} courses={buildCourseCatalog(ungrouped, [{
       ...catalog[0],
       offers: [{ ...firstCourse, image_url: "https://untrusted.example/cover.webp" }],
     }])} />);

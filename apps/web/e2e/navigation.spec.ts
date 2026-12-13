@@ -51,14 +51,16 @@ test("home puts discussions and questions before books and keeps the original qu
   await expect(hero.getByRole("heading", { level: 1 })).toHaveText("艾略特波浪理论社区");
   await expect(hero.getByText(/^同一张走势图，你从哪儿开始数？/)).toBeVisible();
   await expect(hero.getByRole("link", { name: "逛社区", exact: true })).toHaveAttribute("href", "#home-community");
-  const compose = hero.getByRole("link", { name: "发帖", exact: true });
+  const compose = main.locator("#home-community").getByRole("link", { name: "发帖", exact: true });
   await expect(compose).toHaveAttribute("href", "/community/idea_sharing/new");
   const guestEntry = await request.get((await compose.getAttribute("href"))!, { maxRedirects: 0 });
   expect(guestEntry.headers()["location"]).toMatch(/\/login\?next=%2Fcommunity%2Fidea_sharing%2Fnew$/);
   expect(await main.evaluate((element) => Array.from(element.querySelectorAll("section[aria-labelledby]")).slice(0, 5).map((section) => section.getAttribute("aria-labelledby")))).toEqual([
     "home-title", "home-community-title", "home-question-title", "research-title", "home-research-cta",
   ]);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeGreaterThanOrEqual(4);
+  const shortcuts = hero.getByRole("navigation", { name: "首页入口" });
+  await expect(shortcuts.getByRole("link")).toHaveText(["读原书", "查规则", "逛社区", "我的辅导"]);
+  await expect(shortcuts.getByRole("link", { name: "我的辅导" })).toBeInViewport({ ratio: 1 });
   const discussions = main.getByRole("region", { name: "最近讨论", exact: true });
   const boards = discussions.getByRole("navigation", { name: "社区板块", exact: true });
   await expect(boards.getByRole("link")).toHaveCount(4);
@@ -99,8 +101,10 @@ test("home puts discussions and questions before books and keeps the original qu
   await expect(toolsGroup).toHaveAttribute("data-nyatwa-scene", "tools");
   await expect(learningGroup).toHaveAttribute("data-nyatwa-scene", "learning");
   await expect(directory).toHaveAttribute("data-nyatwa-scene", "resources");
-  expect((await tools.boundingBox())!.y).toBeLessThan((await toolsGroup.getByRole("heading").boundingBox())!.y);
-  expect((await learning.boundingBox())!.y).toBeLessThan((await learningGroup.getByRole("heading").boundingBox())!.y);
+  for (const group of [toolsGroup, learningGroup]) {
+    const title = group.getByRole("heading");
+    expect(await title.evaluate((el) => Boolean(el.compareDocumentPosition(el.closest("section")!.querySelector("nav")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  }
   const quote = main.locator("q");
   await expect(quote).toBeHidden();
   await main.getByText("关于市场的循环", { exact: true }).press("Enter");
@@ -109,8 +113,14 @@ test("home puts discussions and questions before books and keeps the original qu
 
   await page.goto("/#home-questions");
   const menu = page.getByRole("button", { name: "展开主导航", exact: true });
-  await expect(menu).toHaveAttribute("data-scene", "questions");
-  await expect(menu).toHaveCSS("background-color", "rgb(0, 49, 47)");
+  await expect(page.locator("#home-questions")).toBeInViewport();
+  if (page.viewportSize()!.width >= 960) {
+    await expect(menu).not.toBeInViewport();
+  } else {
+    await expect(menu).toBeInViewport();
+    const header = (await page.getByRole("banner").boundingBox())!;
+    expect((await page.locator("#home-questions").boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+  }
 });
 
 test("home menu is modal, keyboard operable and keeps established destinations", async ({ page }) => {
@@ -233,7 +243,7 @@ test("Academy branding and the default light appearance render without narrowing
   const headerFits = await header.evaluate((element) => element.scrollWidth <= window.innerWidth);
   expect(headerFits).toBe(true);
   const shortcuts = header.getByRole("navigation", { name: "首页快捷导航" });
-  if (await page.evaluate(() => matchMedia("(min-width: 57rem)").matches)) {
+  if (await page.evaluate(() => matchMedia("(min-width: 960px)").matches)) {
     await expect(shortcuts.getByRole("link")).toHaveText(["知识库", "社区", "工具", "订阅"]);
     await expect(shortcuts.getByRole("link", { name: "社区", exact: true })).toHaveAttribute("href", "#home-community");
     await expect(header.getByRole("link")).toHaveCount(5);
@@ -389,7 +399,7 @@ test("subscription switches between membership, mentors and courses using the ke
   await expect(mentors).toHaveAttribute("href", "/subscribe?tab=mentors");
   await expect(courses).toHaveAttribute("href", "/subscribe?tab=courses");
   await expect(plans).toHaveAttribute("aria-current", "page");
-  await expect(main.getByRole("link", { name: "我的订单" })).toHaveAttribute("href", "/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
+  await expect(main.getByRole("link", { name: "会员订单" })).toHaveAttribute("href", "/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
   await plans.focus();
   await page.keyboard.press("Tab");
   await expect(mentors).toBeFocused();

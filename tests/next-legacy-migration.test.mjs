@@ -22,7 +22,7 @@ test("Next homepage exposes core research links outside the directory fetch boun
     read("apps/web/src/components/home-post-link.tsx"),
   ]);
   assert.match(page, /href="#home-community"/);
-  assert.match(page, /<StartPost\b/);
+  assert.match(community, /<StartPost\b/);
   assert.match(community, /<HomePostLink\b[\s\S]*?<BoardLinks posting/);
   assert.match(postLink, /href="\/community\/idea_sharing\/new"/);
   assert.match(`${page}\n${scenes}`, /href="\/knowledge#knowledge-search"/);

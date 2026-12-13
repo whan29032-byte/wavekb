@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const repository = vi.hoisted(() => ({ list: vi.fn(), listCourses: vi.fn(), actor: vi.fn() }));
-vi.mock("@/lib/mentor/server-repository", () => ({ listMentorCatalog: repository.list }));
+vi.mock("@/lib/mentor/server-repository", () => ({ listMentorCatalog: repository.list, mentorAvailability: async () => ({ "real-mentor": "open" }) }));
 vi.mock("@/lib/mentor/academy-courses-server", () => ({ listAcademyCourses: repository.listCourses }));
 vi.mock("@/lib/auth/dal", () => ({ getCurrentUser: repository.actor }));
 

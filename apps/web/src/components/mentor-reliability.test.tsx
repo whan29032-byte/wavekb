@@ -19,6 +19,8 @@ vi.mock("@/lib/mentor/server-repository", () => ({
   getMyMentorSettings: async () => null,
   getMentorCatalogDiscountPlans: async () => [{ key: "vip", mentor_discount_bps: 1000 }, { key: "svip", mentor_discount_bps: 2000 }],
   listMyMentorAccess: async () => [],
+  tutoringThreadsByOrder: async () => ({ first: "first-thread", second: "second-thread" }),
+  mentorAvailability: async () => ({ mentor: "open" }),
   listMentorCatalog: async () => [{ mentor_id: "mentor", display_name: "导师", specialties: [], credentials: [], languages: [], offers: [{ ...offer, price_cents: 50000 }, { ...offer, id: "cheapest", price_cents: 10000 }, { ...offer, id: "disabled", price_cents: 100, active: false }] }],
 }));
 
@@ -451,6 +453,17 @@ describe("mentor payment reliability", () => {
     fireEvent.click(screen.getByRole("button", { name: "刷新付款状态" }));
     await screen.findByText("导师已确认");
     expect(boundary.router.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("opens the right order for renewals and sends unmatched claims to the service list", async () => {
+    claims = ["second", "first", "missing"].map((id) => ({ ...claim, id, order_id: id, status: "confirmed" }));
+    render(await TutoringPage());
+    const links = await screen.findAllByRole("link", { name: "打开本单会话" });
+    expect(links.map((item) => item.getAttribute("href"))).toEqual(["/tutoring/second-thread", "/tutoring/first-thread"]);
+    const fallback = screen.getByRole("link", { name: "查看全部辅导" }).getAttribute("href");
+    expect(fallback).toBe("#my-services");
+    expect(document.querySelector(fallback!)).not.toBeNull();
+    expect(writes).toEqual([]);
   });
 
   it("shows the minimum enabled price rather than the first sorted offer", async () => {

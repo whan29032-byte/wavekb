@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Input, Label } from "@wavekb/ui";
+import { rememberPinnedPage } from "./reading-shelf";
 import { BOOK_LOCATION_EVENT, BookReadingLink, navigateToBookTarget, scrollToBookTarget } from "./book-reading-link";
 
 const subscribeToHydration = () => () => undefined;
@@ -20,6 +21,7 @@ export function BookPageNavigation({ bookId, pageNumbers }: { bookId: string; pa
       const page = match ? Number(match[1]) : null;
       if (scroll && window.location.hash) scrollToBookTarget(window.location.hash);
       const nextPage = page !== null && pageNumbers.includes(page) ? page : null;
+      if (nextPage !== null) rememberPinnedPage(bookId, nextPage);
       setCurrentPage(nextPage);
       setRequestedPage(nextPage === null ? "" : String(nextPage));
       setError("");
@@ -38,7 +40,7 @@ export function BookPageNavigation({ bookId, pageNumbers }: { bookId: string; pa
       window.removeEventListener("hashchange", fromHistory);
       window.removeEventListener("popstate", fromHistory);
     };
-  }, [pageNumbers]);
+  }, [bookId, pageNumbers]);
 
   if (!pageNumbers.length) return null;
   const index = currentPage === null ? 0 : pageNumbers.indexOf(currentPage);
