@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { knowledgeData } from "@wavekb/knowledge";
 import { Button } from "@wavekb/ui";
 import { BookSearch } from "@/components/book-search";
+import { ReadingPin } from "@/components/reading-shelf";
 import { BookPageNavigation } from "@/components/book-page-navigation";
 import { BookReadingLink } from "@/components/book-reading-link";
 import { SiteGlyph } from "@/components/home-glyph";
@@ -58,6 +59,7 @@ export default async function KnowledgeBookDetailPage({ params, searchParams }: 
     <header className={styles.detailHeader} data-book-role={book.role} data-book-camera>
       <div className={styles.detailCopy}>
         <h1 className={styles.title}>{book.title}</h1>
+        <ReadingPin title={book.title} href={`/knowledge/books/${book.id}`} />
         <p className={styles.bookRole}><strong>{book.label}</strong><span>{book.edition}</span></p>
         <p className={styles.summary}>{book.description}</p>
         <div className={styles.detailActions}>

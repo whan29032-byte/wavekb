@@ -1,0 +1,61 @@
+.community {
+  scroll-margin-top: 0;
+  color: var(--foreground);
+  background: var(--background);
+}
+.inner {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  align-items: start;
+  gap: clamp(2.5rem, 6vw, 6rem);
+  max-width: 78rem;
+  padding: 2.25rem var(--site-gutter) clamp(3rem, 7vw, 6rem);
+  margin: auto;
+}
+.feed, .directory, .boards > li { min-width: 0; overflow-wrap: anywhere; }
+.heading, .directory h3 {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+  margin-bottom: .75rem;
+}
+.heading {
+  gap: 1rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  margin: 0;
+  padding-bottom: .75rem;
+}
+.heading h2 {
+  font-family: var(--font-editorial);
+  font-weight: var(--weight-editorial);
+  font-size: clamp(1.875rem, 3.1vw, 2.75rem);
+  line-height: 1.25;
+}
+.directory h3 { font-size: 1.125rem; font-weight: 650; }
+.boards li { border-top: 1px solid var(--border-subtle); }
+.boards a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .875rem;
+  min-height: var(--control-height);
+  padding: 1rem .125rem;
+  border-radius: var(--radius-control);
+  text-align: start;
+}
+.boards a > span { display: grid; gap: .25rem; }
+.boards a > span > span { font-size: .875rem; line-height: 1.6; color: var(--muted-foreground); }
+.boards svg:first-child { color: var(--primary); }
+.boards svg:last-child { color: var(--muted-foreground); }
+.boards a:is(:hover, :focus-visible) strong, .ask:hover { text-decoration: underline; text-underline-offset: .25em; }
+.ask { display: inline-flex; align-items: center; gap: .5rem; color: var(--primary); font-weight: 600; min-height: var(--control-height); }
+@media (max-width: 53rem) {
+  .inner { grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-block-start: 1.25rem; }
+  .directory h3 { margin-bottom: .25rem; }
+}
+@media (max-width: 22rem) {
+  .boards a { gap: .5rem; grid-template-columns: minmax(0, 1fr) auto; }
+  .boards svg:first-child { display: none; }
+}

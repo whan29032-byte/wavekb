@@ -1,12 +1,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight, ArrowUpRight, DiscordLogo, XLogo } from "@phosphor-icons/react/dist/ssr";
-import { BOARDS } from "@wavekb/domain";
-import { Button, Card } from "@wavekb/ui";
+import { ArrowUpRight, ArrowRight, DiscordLogo, XLogo } from "@phosphor-icons/react/dist/ssr";
+import { StartPost } from "@/components/home-community";
+import { Button } from "@wavekb/ui";
 import { DirectoryAvatar } from "@/components/directory-avatar";
 import { HomeFeatureScenes } from "@/components/home-feature-scenes";
 import { HomeGlyphBadge } from "@/components/home-glyph";
+import { WaveCaseLink } from "@/components/wave-case";
+import { WavePlot } from "@/components/wave-plot";
+import { PostCard } from "@/components/post-card";
+import { boardPostPreviews } from "@/lib/community/post-previews";
+import { casePath } from "@/lib/knowledge/wave-example";
+import { ReadingShelf } from "@/components/reading-shelf";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { authContinuationPath } from "@/lib/auth/return-path";
 import { listRecentPublishedPosts } from "@/lib/community/server-repository";
@@ -15,7 +21,6 @@ import styles from "./home.module.css";
 
 const HERO_ICONS = ["library", "discussion", "analysis"] as const;
 const CLOUDS = [1, 2, 3, 4] as const;
-const discussionDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
 
 function DirectoryGroup({ platform, resources }: { platform: "x" | "discord"; resources: DirectoryResource[] }) {
   if (resources.length === 0) return null;
@@ -62,26 +67,33 @@ async function PublicDirectory() {
 async function RecentDiscussions() {
   const user = await getCurrentUser().catch(() => undefined);
   if (user === undefined) return <p className={styles.discussionNote}>暂时读不到帖子，可以先逛板块。</p>;
-  if (!user) return <p className={styles.discussionNote}>登录后可以看帖子。 <Link className="font-medium text-primary underline underline-offset-4" href={authContinuationPath("/login", "/#home-community")} prefetch={false}>登录</Link></p>;
+  if (!user) return (
+    <>
+      <a className={styles.openTopic} href={casePath + "#compare-counts"}>
+        <div>
+          <span>公开练习 · 同图不同数浪</span>
+          <strong>A 浪止于 70 还是 60？</strong>
+          <p>换一个转折点，比较两种标法的 B 浪回撤。</p>
+          <span>试试两种标法 <ArrowRight size={16} aria-hidden /></span>
+        </div>
+        <WavePlot count={{ a: 3, b: 8 }} />
+      </a>
+      <p className={styles.discussionNote}>登录后可以看帖子。 <Link className="font-medium text-primary underline underline-offset-4" href={authContinuationPath("/login", "/#home-community")} prefetch={false}>登录</Link></p>
+    </>
+  );
 
   const posts = await listRecentPublishedPosts().catch(() => null);
   if (!posts) return <p className={styles.discussionNote}>暂时读不到帖子，可以先逛板块。</p>;
-  if (!posts.length) return <p className={styles.discussionNote}>还没有帖子。</p>;
+  if (!posts.length) return <p className={styles.discussionNote}>还没有帖子。发一张图，分享你的数浪思路。</p>;
 
   return (
-    <Card asChild padding="none" className={styles.discussions}>
-      <ul role="list" aria-label="最近发布的帖子">
-        {posts.map(({ id, board, title, created_at }) => (
-          <li key={id}>
-            <Link href={`/community/post/${id}`} prefetch={false}>
-              <strong>{title}</strong>
-              <span>{BOARDS[board].title} <time dateTime={created_at}>{discussionDate.format(new Date(created_at))}</time></span>
-              <ArrowRight aria-hidden size={16} />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <ul role="list" aria-label="最近发布的帖子" className={styles.discussions}>
+      {posts.map((post) => (
+        <li key={post.id}>
+          <PostCard post={post} compact previews={boardPostPreviews(post)} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -107,21 +119,23 @@ export default function HomePage() {
           </div>
         </div>
         <div className={styles.heroContent}>
-          <h1 id="home-title" className={styles.title}>艾略特波浪理论社区</h1>
-          <p className={styles.lede}>同一张走势图，你从哪儿开始数？来看看别人怎么标，也可以贴一张自己的图，聊聊哪里拿不准。</p>
-          <nav className={styles.heroExplore} aria-label="首页入口">
-            <Button asChild className={styles.heroAction}>
-              <a href="#home-community" data-analytics-event="community_open"><span>逛社区</span></a>
-            </Button>
-            <Button asChild variant="secondary" className={`${styles.heroAction} ${styles.heroSecondary}`}>
-              <Link href="/community/idea_sharing/new" prefetch={false}><span>发帖</span></Link>
-            </Button>
-          </nav>
+          <div className={styles.intro}>
+            <h1 id="home-title" aria-label="艾略特波浪理论社区" className={styles.title}>艾略特<span>波浪理论社区</span></h1>
+            <p className={styles.lede}>同一张走势图，你从哪儿开始数？</p>
+            <nav className={styles.heroExplore} aria-label="首页入口">
+              <Button asChild className={styles.heroAction}>
+                <a href="#home-community"><span>逛社区</span><ArrowRight size={18} aria-hidden /></a>
+              </Button>
+              <StartPost className={`${styles.heroAction} ${styles.heroSecondary}`} />
+            </nav>
+          </div>
+          <WaveCaseLink />
         </div>
       </section>
 
+      <ReadingShelf />
       <HomeFeatureScenes
-        recentDiscussions={<Suspense fallback={null}><RecentDiscussions /></Suspense>}
+        recentDiscussions={<Suspense fallback={<p className={styles.discussionNote}>正在加载讨论…</p>}><RecentDiscussions /></Suspense>}
         directory={<Suspense fallback={<p className="text-sm text-muted-foreground">正在加载外部资源…</p>}><PublicDirectory /></Suspense>}
       />
 

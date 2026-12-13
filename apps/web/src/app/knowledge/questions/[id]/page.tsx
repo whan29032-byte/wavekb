@@ -4,6 +4,9 @@ import { ArrowLeft, ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import { notFound } from "next/navigation";
 import { getKnowledgePage, knowledgeData } from "@wavekb/knowledge";
 import { Badge } from "@wavekb/ui";
+import { WaveCaseStudy } from "@/components/wave-case";
+import { ReadingPin } from "@/components/reading-shelf";
+import { waveCaseId } from "@/lib/knowledge/wave-example";
 import { UNIT_BOOK_ID } from "@/lib/knowledge/book-catalog";
 import { publicMetadata } from "@/lib/seo";
 import { ReadingContents } from "../../_components/reading-contents";
@@ -45,8 +48,11 @@ export default async function KnowledgeQuestionPage({ params }: PageProps) {
       <header className={styles.header}>
         <Badge>问题阅读路径</Badge>
         <h1>{question.question}</h1>
+        <ReadingPin title={question.question} href={`/knowledge/questions/${id}`} />
         <p>四个阶段顺序固定；后一阶段不能推翻前一阶段发现的硬规则冲突。</p>
       </header>
+
+      {id === waveCaseId && <WaveCaseStudy />}
 
       <div className={styles.layout}>
         <ReadingContents entries={contents} />

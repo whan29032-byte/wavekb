@@ -50,7 +50,7 @@ test("mobile navigation exposes all global destinations without duplicates", asy
   await page.getByRole("button", { name: "展开主导航" }).click();
   const navigation = page.getByRole("navigation", { name: "移动主导航" });
   await expect(navigation.getByRole("link")).toHaveText(["知识库", "社区", "工具", "订阅"]);
-  for (const [name, href] of [["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"], ["订阅", "/courses"]]) {
+  for (const [name, href] of [["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"], ["订阅", "/subscribe"]]) {
     const link = navigation.getByRole("link", { name, exact: true });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", href);

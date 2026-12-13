@@ -21,10 +21,18 @@ it("does not render a private account or VIP entry for another profile returned 
   mocks.profile.mockResolvedValue({ id: "other", public_uid: 54321 }); await expect(Page()).rejects.toThrow("not-found");
 });
 
+it.each(["connected", "error", "cancelled"])("reveals channel feedback on a %s return", async (youtube) => {
+  render(await Page({ searchParams: Promise.resolve({ youtube }) }));
+  expect(screen.getByText("YouTube 绑定组件").closest("details")?.open).toBe(true);
+});
+
 it("keeps personal navigation available when the account menu opens the edit page", async () => {
   render(await Page());
+  expect(screen.getByText("YouTube 绑定组件").closest("details")?.open).toBe(false);
+  expect(screen.getByRole("link", { name: "查看公开主页" }).getAttribute("href")).toBe("/member/12345");
 
   const shortcuts = within(screen.getByRole("navigation", { name: "个人中心快捷入口" }));
-  expect(shortcuts.getByRole("link", { name: "订阅" }).getAttribute("href")).toBe("/courses");
+  expect(shortcuts.queryByRole("link", { name: "课程" })).toBeNull();
+  expect(shortcuts.getAllByRole("link")).toHaveLength(1);
   expect(shortcuts.getByRole("link", { name: "我的会员" }).getAttribute("href")).toBe("/membership");
 });

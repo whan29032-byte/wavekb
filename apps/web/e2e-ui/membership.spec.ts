@@ -85,21 +85,27 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 812, height: 375 }
         const vip = page.getByRole("link", { name: "开通 / 管理 VIP", exact: true });
         const shortcuts = page.getByRole("navigation", { name: "个人中心快捷入口" });
         if (story === "own-public-profile" || story === "private-profile") {
-          await expect(vip).toHaveAttribute("href", "/membership");
-          expect(await vip.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-          await vip.focus(); await expect(vip).toBeFocused();
-          await expect(shortcuts.getByRole("link")).toHaveCount(5);
-          const knowledge = shortcuts.getByRole("link", { name: "知识库" });
-          await knowledge.focus();
-          for (const name of ["社区", "工具", "订阅", "我的会员"]) {
+          const membership = shortcuts.getByRole("link", { name: "我的会员", exact: true });
+          await expect(shortcuts.getByRole("link")).toHaveText(["我的会员"]);
+          await expect(membership).toHaveAttribute("href", "/membership");
+          expect(await membership.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+          if (story === "own-public-profile") {
+            await expect(vip).toHaveCount(0);
+            await expect(page.locator('a[href="/membership"]')).toHaveCount(1);
+            await page.getByRole("link", { name: "交易工作台" }).focus();
             await page.keyboard.press("Tab");
-            const link = shortcuts.getByRole("link", { name });
-            await expect(link).toBeFocused();
-            expect(await link.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+            await expect(membership).toBeFocused();
+          } else {
+            await expect(vip).toHaveAttribute("href", "/membership");
+            expect(await vip.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+            await membership.focus();
+            await page.keyboard.press("Tab");
+            await expect(vip).toBeFocused();
           }
         } else {
           await expect(vip).toHaveCount(0);
           await expect(shortcuts).toHaveCount(0);
+          await expect(page.locator('a[href="/membership"]')).toHaveCount(0);
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         await expect(page.getByRole("link", { name: "注册免费账户" })).toHaveCount(0);
@@ -136,6 +142,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       for (const button of await page.getByRole("button").all()) expect(await button.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
       for (const label of await page.locator("form label[for]").all()) { const target = await label.getAttribute("for"); await expect(page.locator(`[id="${target}"]`)).toHaveCount(1); }
       if (story.id.startsWith("membership-publicplans")) {
+        const sections = page.getByRole("navigation", { name: "订阅内容" });
+        await expect(sections.getByRole("link", { name: "会员方案" })).toHaveAttribute("aria-current", "page");
+        await expect(sections.getByRole("link", { name: "导师辅导" })).toHaveAttribute("href", "/subscribe?tab=mentors");
+        await expect(sections.getByRole("link", { name: "课程", exact: true })).toHaveAttribute("href", "/subscribe?tab=courses");
         await expect(page.getByRole("heading", { name: "免费账户", exact: true })).toHaveCount(0);
         await expect(page.getByRole("region", { name: "免费账户可用服务" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: "注册免费账户" })).toHaveCount(0);

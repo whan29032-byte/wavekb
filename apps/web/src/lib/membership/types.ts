@@ -40,14 +40,26 @@ export function parseGrantReceipt(value: unknown): MembershipGrant & { user_id:s
   return value as MembershipGrant & { user_id:string };
 }
 
+function membershipErrorMessage(error: unknown) {
+  return error instanceof Error ? error.message : record(error) ? String(error.message || "") : String(error);
+}
+
+const missingService = /PGRST202|schema cache|does not exist/;
+
+export function publicMembershipCatalogError(error: unknown) {
+  return missingService.test(membershipErrorMessage(error))
+    ? "会员服务尚未部署，暂时无法查看方案。"
+    : "暂时无法加载会员方案。请刷新页面重试，或先查看导师辅导。";
+}
+
 export function membershipError(error: unknown) {
-  const message = error instanceof Error ? error.message : record(error) ? String(error.message || "") : String(error);
+  const message = membershipErrorMessage(error);
   if (/membership_changed_concurrently|membership_already_active/.test(message)) return "记录已改变，请重新查询后再操作。";
   if (/membership_plan_disabled/.test(message)) return "方案尚未启用，请先确认方案内容。";
   if (/membership_extension_invalid|membership_dates_invalid/.test(message)) return "有效期应晚于当前时间；延长会员时必须晚于原到期时间，且不能超过五年。";
   if (/member_not_found/.test(message)) return "没有找到这个站内 UID，请核对后查询。";
   if (/admin_required|account_ineligible|authentication_required/.test(message)) return "当前账户无权操作，请重新登录并确认账户状态。";
   if (/membership_benefits_invalid|membership_input_invalid|request_conflict/.test(message)) return "配置或操作参数无效，请检查权益格式、原因与有效期后重试。";
-  if (/PGRST202|schema cache|does not exist/.test(message)) return "会员服务尚未部署，暂时不可使用。";
+  if (missingService.test(message)) return "会员服务尚未部署，暂时不可使用。";
   return "未获得有效回执。请先重新查询核对结果，不要直接重复授予或撤销。";
 }

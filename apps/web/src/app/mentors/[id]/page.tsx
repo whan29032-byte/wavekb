@@ -47,7 +47,7 @@ export default async function MentorDetailPage({ params, searchParams }: { param
 
   return (
     <AcademyPageShell title={mentor.display_name} description={mentor.headline || undefined}
-      actions={<Button asChild variant="secondary"><Link href={isCourseCheckout ? "/courses" : "/mentors"}><ArrowLeft aria-hidden size={17} />{isCourseCheckout ? "返回课程目录" : "返回导师目录"}</Link></Button>}
+      actions={<Button asChild variant="secondary"><Link href={isCourseCheckout ? "/subscribe?tab=courses" : "/subscribe?tab=mentors"}><ArrowLeft aria-hidden size={17} />{isCourseCheckout ? "返回课程目录" : "返回导师目录"}</Link></Button>}
       footerRail={<MentorSettlementRail />}
     >
       <div className="grid max-w-[52rem] gap-6">

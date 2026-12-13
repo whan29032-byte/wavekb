@@ -27,13 +27,16 @@ for (const mode of ["light", "dark"]) {
   });
 }
 
-test("reduced motion keeps premium material and decoration without looping effects", async ({ page }) => {
+test("reduced motion keeps black gold material without the wave or looping effects", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/iframe.html?id=member-identity-gallery--all-tiers&viewMode=story");
   const plate = page.locator('[data-tier="blackgold"] .identity-nameplate').first(); await expect(plate).toBeVisible();
   expect(await plate.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   expect(await plate.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("gradient");
-  await expect(plate.locator(".identity-drive-wave")).toBeAttached();
+  const badges = page.locator('[data-tier="blackgold"] .identity-nameplate');
+  await expect(badges).toHaveText(["UID 12345", "UID 12345"]);
+  await expect(badges.locator(".identity-drive-wave")).toHaveCount(0);
+  await expect(plate.locator(".identity-insignia")).toBeVisible();
 });
 
 test("the local reduced-motion setting survives reload without removing premium material", async ({ page }) => {

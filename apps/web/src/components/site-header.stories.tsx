@@ -9,6 +9,10 @@ export const Default: StoryObj<typeof meta> = {
   parameters: { nextjs: { navigation: { pathname: "/tools" } } },
 };
 
+export const LegacyCourse: StoryObj<typeof meta> = {
+  parameters: { nextjs: { navigation: { pathname: "/courses" } } },
+};
+
 const signedInAccount = {
   accountNavigation: <MobileAccountMenu profilePath="/member/123456" nameplate={<Nameplate uid={123456} style="blackgold" compact />} onSignOut={() => {}} />,
 };

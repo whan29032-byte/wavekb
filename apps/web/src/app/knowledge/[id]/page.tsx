@@ -12,6 +12,7 @@ import { knowledgeAssetSourceLabel, knowledgePageSourceLabels } from "@/lib/know
 import { SOURCE_BOOK_ID } from "@/lib/knowledge/book-catalog";
 import { publicMetadata } from "@/lib/seo";
 import { ReadingContents } from "../_components/reading-contents";
+import { ReadingPin } from "@/components/reading-shelf";
 import styles from "../reading.module.css";
 
 type PageProps = { params: Promise<{ id: string }> };
@@ -86,6 +87,7 @@ export default async function KnowledgeDetailPage({ params }: PageProps) {
           {knowledgePageSourceLabels(page).map((label) => <span key={label}>{label}</span>)}
         </div>
         <h1>{page.title}</h1>
+        <ReadingPin title={page.title} href={`/knowledge/${page.id}`} />
         {page.kind === "core" ? <p>这是现有整理条目的补充与版本对照视图，文字和图示保留各自实际来源；117条目中81条以第10版、36条以第11版为主来源，不代表第11版全文已逐条核验。<Link href={`/knowledge/books/${SOURCE_BOOK_ID}`} className={styles.inlineLink}>阅读第11版原书</Link></p> : null}
       </header>
 

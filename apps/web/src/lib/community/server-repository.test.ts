@@ -72,7 +72,7 @@ it("projects only three recent published posts from the approved community board
     { ...posts(1)[0], id: "legacy", board: "public_viewpoint", created_at: "2026-09-03" },
   ];
   expect((await listRecentPublishedPosts()).map((post) => post.id)).toEqual(["question", "post-0003", "post-0002"]);
-  expect(db.calls[0]).toMatchObject({ select: "id,board,title,created_at", orders: [["created_at", false], ["id", false]] });
+  expect(db.calls[0]).toMatchObject({ select: "id,board,title,created_at,body,status,author_id,post_images(id,storage_path,sort_order,caption)", orders: [["created_at", false], ["id", false]] });
   expect(db.calls).toHaveLength(1);
 });
 

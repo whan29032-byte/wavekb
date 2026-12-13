@@ -7,6 +7,43 @@ import { HomeGlyph } from "./home-glyph";
 import scene from "./home-scene.module.css";
 import styles from "./home-resources.module.css";
 
+const subscriptionSections = [
+  { label: "会员方案", detail: "比较年度权益与价格。", href: "/subscribe", glyph: "membership" },
+  { label: "导师辅导", detail: "选择导师，查看一对一辅导方案。", href: "/subscribe?tab=mentors", glyph: "mentor" },
+  { label: "课程", detail: "浏览课程内容与授课导师。", href: "/subscribe?tab=courses", glyph: "course" },
+] as const;
+
+export function HomeSubscription() {
+  return (
+    <section className={`${scene.scene} ${styles.learning}`} aria-labelledby="learning-title" data-nyatwa-scene="learning">
+      <div className={`${scene.frame} ${styles.frame}`}>
+        <nav className={`${scene.art} ${styles.art} ${styles.learningArt}`} aria-labelledby="learning-title">
+          <div className={styles.workbook}>
+            {subscriptionSections.map(({ label, detail, href, glyph }) => (
+              <Link key={href} href={href} prefetch={false} className={styles.workbookLink}>
+                <HomeGlyph kind={glyph} size={24} />
+                <span><strong>{label}</strong><span>{detail}</span></span>
+                <ArrowRight size={17} aria-hidden />
+              </Link>
+            ))}
+          </div>
+          <Link href="/tutoring" prefetch={false} className={`${styles.bubble} ${styles.left}`}>
+            <HomeGlyph kind="mentor" size={20} />
+            <span><strong>我的辅导</strong><span>查看会话与提问次数。</span></span>
+          </Link>
+          <Link href="/membership" prefetch={false} className={`${styles.bubble} ${styles.right}`}>
+            <HomeGlyph kind="account" size={20} />
+            <span><strong>我的会员</strong><span>查看权益与订单。</span></span>
+          </Link>
+        </nav>
+        <header className={`${scene.copy} ${styles.copy}`}>
+          <h2 id="learning-title">订阅</h2>
+        </header>
+      </div>
+    </section>
+  );
+}
+
 export function HomeResources({ directory }: { directory?: ReactNode }) {
   return (
     <>
@@ -34,33 +71,7 @@ export function HomeResources({ directory }: { directory?: ReactNode }) {
         </div>
       </section>
 
-      <section className={`${scene.scene} ${styles.learning}`} aria-labelledby="learning-title" data-nyatwa-scene="learning">
-        <div className={`${scene.frame} ${styles.frame}`}>
-          <nav className={`${scene.art} ${styles.art} ${styles.learningArt}`} aria-label="学习和会员服务">
-            <div className={styles.workbook}>
-              <Link href="/courses" prefetch={false} className={styles.workbookLink}>
-                <HomeGlyph kind="course" size={26} />
-                <span><strong>课程</strong><span>看课程内容与授课导师。</span></span>
-              </Link>
-              <Link href="/mentors" prefetch={false} className={styles.workbookLink}>
-                <HomeGlyph kind="mentor" size={26} />
-                <span><strong>导师</strong><span>看导师介绍与服务。</span></span>
-              </Link>
-            </div>
-            <Link href="/membership/plans" prefetch={false} className={`${styles.bubble} ${styles.left}`}>
-              <HomeGlyph kind="membership" size={20} />
-              <span><strong>订阅方案</strong><span>比较 VIP 和 SVIP 权益。</span></span>
-            </Link>
-            <Link href="/membership" prefetch={false} className={`${styles.bubble} ${styles.right}`}>
-              <HomeGlyph kind="account" size={20} />
-              <span><strong>我的会员</strong><span>查看权益与订单。</span></span>
-            </Link>
-          </nav>
-          <header className={`${scene.copy} ${styles.copy}`}>
-            <h2 id="learning-title">课程、导师和会员</h2>
-          </header>
-        </div>
-      </section>
+      <HomeSubscription />
 
       {directory ? (
         <section className={`${scene.scene} ${styles.external}`} aria-labelledby="external-directory-title" data-nyatwa-scene="resources">

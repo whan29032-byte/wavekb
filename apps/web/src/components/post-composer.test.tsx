@@ -111,7 +111,111 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("PostComposer writing and local preview", () => {
+  it("formats only the requested words or lines and keeps typing focus and the original draft", async () => {
+    render(<PostComposer board="idea_sharing" userId={actor} />);
+    await restored();
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "正文" });
+    change("正文", "核心判断\n首选计数\n备选计数");
+    field.setSelectionRange(0, 4);
+    fireEvent.click(screen.getByRole("button", { name: "加粗" }));
+    expect(field.value).toBe("**核心判断**\n首选计数\n备选计数");
+    expect(document.activeElement).toBe(field);
+    fireEvent.click(screen.getByRole("button", { name: "加粗" }));
+    expect(field.value).toBe("核心判断\n首选计数\n备选计数");
+    fireEvent.click(screen.getByRole("button", { name: "小标题" }));
+    field.setSelectionRange(field.value.indexOf("首选"), field.value.length);
+    fireEvent.click(screen.getByRole("button", { name: "列表" }));
+    expect(field.value).toBe("# 核心判断\n- 首选计数\n- 备选计数");
+    const draft = field.value;
+    fireEvent.click(screen.getByRole("button", { name: "预览" }));
+    expect(screen.getByRole("heading", { name: "核心判断" })).toBeDefined();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["首选计数", "备选计数"]);
+    expect(screen.queryByRole("button", { name: "发布内容" })).toBeNull();
+    fireEvent.submit(document.querySelector("form")!);
+    expect(mocks.getUser).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    expect(valueOf("正文")).toBe(draft);
+  });
+
+  it("previews local images in their chosen order with captions, then sends that exact order on explicit submit", async () => {
+    render(<PostComposer board="idea_sharing" userId={actor} />);
+    await restored(); fillSimple();
+    const first = selectImage();
+    const second = new File(["another chart"], "second.png", { type: "image/png" });
+    fireEvent.change(document.querySelector<HTMLInputElement>("#post-images")!, { target: { files: [second] } });
+    change("待发布图片 1 说明", "首选计数");
+    change("待发布图片 2 说明", "备选计数");
+    fireEvent.click(screen.getByRole("button", { name: "前移图片 2" }));
+    expect(valueOf("待发布图片 1 说明")).toBe("备选计数");
+    fireEvent.click(screen.getByRole("button", { name: "预览" }));
+    const preview = screen.getByRole("article", { name: "帖子预览" });
+    expect(Array.from(preview.querySelectorAll("figcaption"), (entry) => entry.textContent)).toEqual(["图 1 · 备选计数", "图 2 · 首选计数"]);
+    expect(preview.querySelector("img")?.getAttribute("src")).toBe("blob:offline-post-image");
+    expect(mocks.createPost).not.toHaveBeenCalled();
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "返回编辑" }));
+    submit();
+    await waitFor(() => expect(mocks.createPost).toHaveBeenCalledTimes(1));
+    expect(mocks.createPost.mock.calls[0][1]).toMatchObject({ files: [second, first], imageCaptions: ["备选计数", "首选计数"] });
+  });
+
+  it("shows the same structured sections and references without loading an embed or altering an edit", async () => {
+    const compiled = compileStructuredPost(structured, post.board);
+    render(<PostComposer board={post.board} userId={actor} post={{ ...post, body: compiled, chart_package: chart }} />);
+    await restored();
+    setAttachmentOpen("links", true);
+    change("媒体引用 1", "https://youtu.be/abcdefgh");
+    fireEvent.click(screen.getByRole("button", { name: "预览" }));
+    const preview = screen.getByRole("article", { name: "帖子预览" });
+    expect(preview.textContent).toContain(structured.thesis);
+    expect(preview.textContent).toContain("YouTube 视频");
+    expect(preview.textContent).toContain(chart.symbol);
+    expect(preview.querySelector("iframe")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(mocks.updatePost).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    expect(valueOf("核心观点")).toBe(structured.thesis);
+    expect(valueOf("媒体引用 1")).toBe("https://youtu.be/abcdefgh");
+  });
+
+  it("keeps the count with its drawing and does not expose private fields in a public copy", async () => {
+    const view = render(<PostComposer board="question_answers" userId={actor} exercise={{ a: 3, b: 8 }} />);
+    await restored();
+    fireEvent.click(screen.getByRole("button", { name: "预览" }));
+    const preview = screen.getByRole("article", { name: "帖子预览" });
+    expect(preview.textContent).toContain("A3（70）");
+    expect(preview.querySelector("svg")).not.toBeNull();
+    view.rerender(<PostComposer board="question_answers" userId={actor} source={{ ...source, instrument: "PRIVATE-FIELD" }} />);
+    await restored();
+    fireEvent.click(screen.getByRole("button", { name: "预览" }));
+    const copy = screen.getByRole("article", { name: "帖子预览" });
+    expect(copy.textContent).toContain(source.title);
+    expect(copy.textContent).not.toMatch(/PRIVATE-FIELD|A3（70）/);
+    expect(mocks.createPost).not.toHaveBeenCalled();
+  });
+});
+
 describe("PostComposer offline draft protection", () => {
+  it("previews a count in a separate draft and only sends user-selected content", async () => {
+    const view = render(<PostComposer board="question_answers" userId={actor} />);
+    await restored();
+    change("正文", "先保存我本来的问答草稿。");
+    fireEvent.blur(screen.getByLabelText("正文"));
+    view.rerender(<PostComposer board="question_answers" userId={actor} exercise={{ a: 3, b: 8 }} />);
+    await restored();
+    expect(valueOf("正文")).toContain("A3（70）→ B8（84）");
+    expect(screen.getByText("同图标浪 · 教学示意图")).toBeTruthy();
+    submit();
+    expect((await screen.findByRole("alert")).textContent).toContain("请在标注下方写出");
+    expect(mocks.createPost).not.toHaveBeenCalled();
+    change("正文", "我选择移除这条标注。");
+    expect(screen.queryByText("同图标浪 · 教学示意图")).toBeNull();
+    view.rerender(<PostComposer board="question_answers" userId={actor} />);
+    await restored();
+    expect(valueOf("正文")).toBe("先保存我本来的问答草稿。");
+    expect(mocks.createPost).not.toHaveBeenCalled();
+  });
   it("preserves an uncertain-save notice and draft without inviting a duplicate submission", async () => {
     mocks.updatePost.mockRejectedValue(new UncertainMutationError("帖子保存结果尚未确认，图片已保留，请先核对，不要直接重复提交。"));
     render(<PostComposer board="idea_sharing" userId={actor} post={post} />);

@@ -15,12 +15,16 @@ test("Next homepage reads the managed X and Discord directory without demo recor
 });
 
 test("Next homepage exposes core research links outside the directory fetch boundary", async () => {
-  const [page, scenes] = await Promise.all([
+  const [page, scenes, community, postLink] = await Promise.all([
     read("apps/web/src/app/page.tsx"),
     read("apps/web/src/components/home-feature-scenes.tsx"),
+    read("apps/web/src/components/home-community.tsx"),
+    read("apps/web/src/components/home-post-link.tsx"),
   ]);
   assert.match(page, /href="#home-community"/);
-  assert.match(page, /href="\/community\/idea_sharing\/new"/);
+  assert.match(page, /<StartPost\b/);
+  assert.match(community, /<HomePostLink\b[\s\S]*?<BoardLinks posting/);
+  assert.match(postLink, /href="\/community\/idea_sharing\/new"/);
   assert.match(`${page}\n${scenes}`, /href="\/knowledge#knowledge-search"/);
   assert.match(scenes, /href="\/community\/question_answers\/new"/);
   assert.match(page, /<Suspense\b[\s\S]*?<PublicDirectory\s*\/>\s*<\/Suspense>/);
@@ -166,7 +170,8 @@ test("floating friends stay on the profile while complete management uses one pr
 test("unified nameplates and semantic theme tokens cover migrated Next surfaces", async () => {
   const [plate, css, layout] = await Promise.all([read("apps/web/src/components/nameplate.tsx"), read("apps/web/src/app/globals.css"), read("apps/web/src/app/layout.tsx")]);
   for (const style of ["premium", "blackgold", "platinum", "purplegold", "rainbow", "newyear"]) assert.match(css, new RegExp(`data-nameplate=\\"${style}\\"`));
-  assert.match(plate, /identity-drive-wave/);
+  assert.doesNotMatch(plate, /identity-drive-wave/);
+  assert.doesNotMatch(css, /identity-drive-wave|blackgold-motive-wave\.svg/);
   for (const token of ["--background", "--surface-raised", "--sidebar", "--popover", "--foreground", "--muted-foreground", "--border", "--input", "--primary-hover", "--primary-selected", "--destructive", "--shadow-floating"]) assert.match(css, new RegExp(token));
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /identity-border-flow/);
@@ -183,7 +188,12 @@ test("the production member page uses the compact cross-cover profile hero", asy
     read("apps/web/src/app/globals.css"),
     read("apps/web/src/components/member-profile-actions.tsx"),
   ]);
-  for (const marker of ["data-profile-hero", "data-profile-cover", "data-profile-avatar", "data-profile-identity", "data-profile-actions"]) assert.match(page, new RegExp(marker));
+  const view = await read("apps/web/src/components/member-profile-view.tsx");
+  const card = await read("apps/web/src/components/profile-card.tsx");
+  assert.match(page, /<MemberProfileView /);
+  assert.match(view, /<ProfileCard /);
+  assert.match(view, /<MemberProfileActions /);
+  for (const marker of ["data-profile-hero", "data-profile-cover", "data-profile-avatar", "data-profile-identity", "data-profile-actions"]) assert.match(card, new RegExp(marker));
   assert.match(css, /\.profile-hero-cover \{ height: 12\.5rem/);
   assert.match(css, /\.identity-avatar-frame\[data-size="large"\] \{ --avatar-size: 7rem/);
   const ownActions = actions.slice(actions.indexOf("if (actorId === profileId)"), actions.indexOf("async function toggleFollow"));
@@ -192,8 +202,9 @@ test("the production member page uses the compact cross-cover profile hero", asy
 });
 
 test("research posts use reusable media, lightbox and immutable server-timed timeline infrastructure", async () => {
-  const [page, composer, media, mediaParser, lightbox, timeline, repository, migration] = await Promise.all([
+  const [page, reading, composer, media, mediaParser, lightbox, timeline, repository, migration] = await Promise.all([
     read("apps/web/src/app/community/post/[id]/page.tsx"),
+    read("apps/web/src/components/post-reading.tsx"),
     read("apps/web/src/components/post-composer.tsx"),
     read("apps/web/src/components/research-media.tsx"),
     read("apps/web/src/lib/community/external-media.ts"),
@@ -202,7 +213,9 @@ test("research posts use reusable media, lightbox and immutable server-timed tim
     read("apps/web/src/lib/community/client-repository.ts"),
     read("supabase/migrations/202608210001_research_timelines_media.sql"),
   ]);
-  for (const component of ["ResearchAuthor", "ResearchBody", "ResearchLightbox", "ResearchMedia", "ResearchTimeline"]) assert.match(page, new RegExp(component));
+  assert.match(page, /<PostReading\b/);
+  assert.match(page, /<ResearchMedia\b/);
+  for (const component of ["ResearchAuthor", "ResearchBody", "ResearchLightbox", "ResearchTimeline"]) assert.match(reading, new RegExp("<" + component + "\\b"));
   assert.match(composer, /MAX_EXTERNAL_REFERENCES/);
   assert.match(composer, /id="post-media-title"[\s\S]*?>外部链接<\/h2>/);
   assert.match(composer, /id="post-media-fields" hidden=\{!showReferences\}/);
@@ -247,7 +260,8 @@ test("the tools directory preserves rewards and leaderboard while the top menu s
   const ownActions = actions.slice(actions.indexOf("if (actorId === profileId)"), actions.indexOf("async function toggleFollow"));
   assert.match(ownActions, /编辑资料[\s\S]*?我的好友[\s\S]*?交易工作台/);
   assert.doesNotMatch(ownActions, /href="\/rewards"|积分商城/);
-  assert.match(ownActions, /grid-cols-1[\s\S]*?min-\[28rem\]:grid-cols-2[\s\S]*?sm:flex/);
+  assert.match(ownActions, /data-owner-actions[\s\S]*?flex-wrap/);
+  assert.doesNotMatch(ownActions, /开通 \/ 管理 VIP|href="\/membership"/);
 });
 
 test("post deletion is owner-scoped through the authenticated service gateway", async () => {

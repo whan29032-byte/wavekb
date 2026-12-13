@@ -23,8 +23,28 @@ export async function getMemberProfileByUid(uid: number): Promise<MemberProfile 
   const client = await createClient();
   const full = await client.rpc("search_profile_by_uid", { p_uid: uid });
   if (!full.error) {
-    const value = Array.isArray(full.data) ? full.data[0] : full.data;
-    return (value as MemberProfile | null) ?? null;
+    const profile = (Array.isArray(full.data) ? full.data[0] : full.data) as MemberProfile | null;
+    if (!profile || profile.public_uid !== uid || typeof profile.id !== "string" || !profile.id.trim()) return null;
+    // Older authenticated lookups omit these public tags. An empty list is an explicit choice.
+    const missing = (["markets", "timeframes"] as const).filter((key) => profile[key] == null);
+    if (!missing.length) return profile;
+    try {
+      const result = await client.rpc("get_public_profiles", { p_ids: [profile.id] })
+        .select(["id", "public_uid", ...missing].join(","))
+        .eq("public_uid", uid)
+        .maybeSingle();
+      const tags = result.data as Pick<MemberProfile, "id" | "public_uid" | "markets" | "timeframes"> | null;
+      if (result.error || !tags || tags.id !== profile.id || tags.public_uid !== uid) return profile;
+      const enriched = { ...profile };
+      for (const key of missing) {
+        const values = tags[key];
+        if (Array.isArray(values) && values.every((value) => typeof value === "string")) enriched[key] = values;
+      }
+      return enriched;
+    } catch {
+      // Optional public tags must not make an otherwise available profile unreadable.
+      return profile;
+    }
   }
 
   const basic = await client.rpc("get_public_profiles", { p_ids: null })

@@ -1,0 +1,39 @@
+.layout {
+  display: grid;
+  max-width: 42.25rem;
+  align-items: start;
+  gap: 2rem;
+}
+
+.guide {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.guide :is(th, td) {
+  border-bottom: 1px solid var(--academy-border);
+  padding-block: .5rem;
+  text-align: center;
+}
+
+.guide th:first-child {
+  color: var(--academy-muted);
+  font-weight: normal;
+  text-align: left;
+}
+
+.guide p {
+  margin-top: .25rem;
+  color: var(--academy-muted);
+  font-size: .875rem;
+  line-height: 1.7;
+}
+
+@media (min-width: 64rem) {
+  .layout {
+    max-width: 73rem;
+    grid-template-columns: minmax(0, 42.25rem) minmax(20rem, 1fr);
+    column-gap: clamp(2rem, 4vw, 4rem);
+  }
+}

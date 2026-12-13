@@ -4,11 +4,13 @@ import { ArrowLeft } from "@phosphor-icons/react/dist/ssr";
 import { BOARDS, isBoardSlug } from "@wavekb/domain";
 import { Button, PageHeader } from "@wavekb/ui";
 import { PostComposer } from "@/components/post-composer";
+import { PostComposerFrame } from "@/components/post-composer-frame";
 import { publicSupabaseConfig } from "@/lib/env";
 import { requireActiveMember } from "@/lib/auth/dal";
 import { getPrivateEntry } from "@/lib/workbench/server-repository";
+import { discussionPath, readCount } from "@/lib/knowledge/wave-example";
 
-type PageProps = { params: Promise<{ board: string }>; searchParams: Promise<{ source?: string }> };
+type PageProps = { params: Promise<{ board: string }>; searchParams: Promise<{ source?: string; count?: string }> };
 
 export default async function NewPostPage({ params, searchParams }: PageProps) {
   const { board } = await params;
@@ -22,16 +24,16 @@ export default async function NewPostPage({ params, searchParams }: PageProps) {
       </main>
     );
   }
-  const { source: sourceId } = await searchParams;
-  const returnPath = `${boardHref}/new${sourceId ? `?source=${encodeURIComponent(sourceId)}` : ""}`;
+  const { source: sourceId, count } = await searchParams;
+  const exercise = !sourceId && board === "question_answers" ? readCount(count) : null;
+  const returnPath = exercise ? discussionPath(exercise) : `${boardHref}/new${sourceId ? `?source=${encodeURIComponent(sourceId)}` : ""}`;
   const user = await requireActiveMember(returnPath);
   const source = sourceId ? await getPrivateEntry(sourceId, user.id) : null;
   if (sourceId && !source) notFound();
 
   return (
-    <main className="mx-auto grid max-w-4xl gap-7 px-4 py-10 md:px-6 md:py-14">
-      <PageHeader title={`发布到「${BOARDS[board].title}」`} description="贴张图，说说你是怎么数的。卡在哪儿，也一并写上。" actions={back} />
-      <PostComposer board={board} userId={user.id} source={source ?? undefined} />
-    </main>
+    <PostComposerFrame board={board}>
+      <PostComposer board={board} userId={user.id} source={source ?? undefined} exercise={exercise ?? undefined} />
+    </PostComposerFrame>
   );
 }

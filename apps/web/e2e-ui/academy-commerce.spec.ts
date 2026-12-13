@@ -3,10 +3,11 @@ import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
 const screens = [
-  { screen: "membership", story: "membership-publicplans--test-purchase-preview", heading: "订阅" },
-  { screen: "courses", story: "academy-course-catalog--published-offers", heading: "课程" },
-  { screen: "mentors", story: "academy-mentor-catalog--published", heading: "导师" },
+  { screen: "membership", story: "membership-publicplans--test-purchase-preview", section: "会员方案" },
+  { screen: "courses", story: "academy-course-catalog--published-offers", section: "课程" },
+  { screen: "mentors", story: "academy-mentor-catalog--published", section: "导师辅导" },
 ] as const;
+const publicLinks = ["知识库", "社区", "工具", "订阅"];
 const viewports = [
   { width: 320, height: 900 },
   { width: 390, height: 900 },
@@ -38,7 +39,7 @@ for (const viewport of viewports) {
       await page.setViewportSize(viewport);
       await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
       await page.goto(`/iframe.html?id=${entry.story}&viewMode=story`);
-      await expect(page.getByRole("heading", { level: 1, name: entry.heading })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("订阅");
       const shell = page.locator("main.academy-page-shell");
       await expect(shell).toHaveAttribute("data-academy-variant", "display");
       await expect(shell.locator(".academy-page-shell__landscape")).toHaveCount(0);
@@ -54,9 +55,9 @@ for (const viewport of viewports) {
       const capture = process.env.ACADEMY_CAPTURE_DIR;
       await page.screenshot({ path: capture ? join(capture, screenshot) : testInfo.outputPath(screenshot), animations: "disabled" });
 
-      const isCoursePage = entry.screen === "courses";
-      const current = isCoursePage ? "page" : "location";
       const header = page.getByRole("banner");
+      await expect(header).toHaveAttribute("data-academy-chrome", "top");
+      await expect(header).toHaveCSS("position", "sticky");
       if (viewport.width < 1024) {
         expect((await header.boundingBox())?.height).toBeLessThanOrEqual(65);
         const trigger = page.getByRole("button", { name: "展开主导航" });
@@ -64,12 +65,12 @@ for (const viewport of viewports) {
         await page.keyboard.press("Enter");
         const menu = page.getByRole("navigation", { name: "移动主导航" });
         const links = menu.getByRole("link");
-        await expect(links).toHaveText(["知识库", "社区", "工具", "订阅"]);
-        const subscription = menu.getByRole("link", { name: "订阅", exact: true });
-        await expect(subscription).toHaveAttribute("href", "/courses");
-        await expect(subscription).toHaveAttribute("aria-current", current);
+        await expect(links).toHaveText(publicLinks);
+        const active = menu.getByRole("link", { name: "订阅", exact: true });
+        await expect(active).toHaveAttribute("href", "/subscribe");
+        await expect(active).toHaveAttribute("aria-current", "page");
         await expect(links.first()).toBeFocused();
-        for (let index = 1; index < 4; index++) {
+        for (let index = 1; index < publicLinks.length; index++) {
           await page.keyboard.press("Tab");
           await expect(links.nth(index)).toBeFocused();
         }
@@ -78,10 +79,37 @@ for (const viewport of viewports) {
         await expect(trigger).toBeFocused();
       } else {
         const navigation = page.getByRole("navigation", { name: "主导航", exact: true });
-        const activeNavLabel = isCoursePage ? "课程" : "订阅";
-        await expect(navigation.getByRole("link", { name: activeNavLabel, exact: true })).toHaveAttribute("aria-current", current);
-        await expect(navigation.getByRole("link", { name: activeNavLabel, exact: true })).toHaveAttribute("href", "/courses");
-        await expect(header).toHaveCSS("position", isCoursePage ? "fixed" : "sticky");
+        await expect(navigation.getByRole("link")).toHaveText(publicLinks);
+        const tools = navigation.getByRole("link", { name: "工具", exact: true });
+        const subscribe = navigation.getByRole("link", { name: "订阅", exact: true });
+        await expect(tools).toHaveAttribute("href", "/tools");
+        await expect(subscribe).toHaveAttribute("href", "/subscribe");
+        await tools.focus();
+        await page.keyboard.press("Tab");
+        await expect(subscribe).toBeFocused();
+        await expect(subscribe).toHaveAttribute("aria-current", "page");
+      }
+      const sections = shell.getByRole("navigation", { name: "订阅内容" });
+      await expect(sections.getByRole("link")).toHaveText(["会员方案", "导师辅导", "课程"]);
+      const plans = sections.getByRole("link", { name: "会员方案" });
+      const mentors = sections.getByRole("link", { name: "导师辅导" });
+      const courses = sections.getByRole("link", { name: "课程", exact: true });
+      await expect(plans).toHaveAttribute("href", "/subscribe");
+      await expect(mentors).toHaveAttribute("href", "/subscribe?tab=mentors");
+      await expect(courses).toHaveAttribute("href", "/subscribe?tab=courses");
+      await expect(sections.locator('[aria-current="page"]')).toHaveText(entry.section);
+      await plans.focus();
+      for (const link of [mentors, courses]) {
+        await page.keyboard.press("Tab");
+        await expect(link).toBeFocused();
+      }
+      for (const link of [mentors, plans]) {
+        await page.keyboard.press("Shift+Tab");
+        await expect(link).toBeFocused();
+      }
+      if (entry.screen === "courses") {
+        await expect(shell.getByRole("link", { name: "我的课程与辅导", exact: true })).toHaveAttribute("href", "/login?next=%2Ftutoring");
+        await expect(shell.getByRole("navigation", { name: "学园入口" })).toHaveCount(0);
       }
       if (entry.screen === "membership") {
         if (viewport.width === 320 || viewport.width === 2007) {

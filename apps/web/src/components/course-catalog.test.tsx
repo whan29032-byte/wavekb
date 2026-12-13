@@ -48,6 +48,30 @@ beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", storageOrigin); });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 describe("CourseCatalog", () => {
+  it.each(["grouped", "standalone"])("explains the actual service for a %s course without a description", (kind) => {
+    const [course] = buildCourseCatalog(kind === "grouped" ? grouped : ungrouped, catalog);
+    render(<CourseCatalog courses={[{ ...course, description: "  " }]} />);
+    const panel = screen.getByRole("article");
+    expect(panel.textContent).toContain("导师一对一辅导");
+    expect(panel.textContent).toContain("年度会员不含辅导");
+    expect(panel.textContent).toContain("适合想和导师讨论数浪分歧");
+    expect(panel.textContent).toContain("用文字说明品种、周期");
+    expect(panel.textContent).toContain("每发一条计 1 次，周一重置");
+    expect(panel.textContent).toContain("导师确认收款后");
+    expect(panel.textContent).toContain("专属会话");
+    expect(panel.textContent).toContain("未统一规定回复时限");
+    expect(panel.textContent).not.toMatch(/未填写|小时|批改样例|上传截图/);
+    expect(screen.getByRole("link", { name: "立即查看并购买" }).getAttribute("href")).toContain(firstOfferId);
+  });
+
+  it("does not suggest a purchase or promise a tutoring conversation without an instructor", () => {
+    const [course] = buildCourseCatalog(grouped, catalog);
+    render(<CourseCatalog courses={[{ ...course, description: "", instructors: [] }]} />);
+    expect(screen.getByText("暂无可选导师")).toBeDefined();
+    expect(screen.queryByText(/专属会话/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "立即查看并购买" })).toBeNull();
+  });
+
   it("keeps one fixed course card and announces the newly selected instructor's terms without taking focus", () => {
     render(<CourseCatalog courses={buildCourseCatalog(grouped, catalog)} />);
     const selector = screen.getByRole<HTMLSelectElement>("combobox", { name: "授课导师" });

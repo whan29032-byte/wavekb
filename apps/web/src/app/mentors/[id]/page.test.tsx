@@ -59,6 +59,7 @@ it("passes only the explicitly verified course offer into checkout", async () =>
   const course = "95be0aa4-0173-4648-af04-958733ec452a";
   render(await MentorDetailPage({ params: Promise.resolve({ id: "mentor" }), searchParams: Promise.resolve({ offer: "active", course }) }));
   expect(boundary.available).toHaveBeenCalledWith(course, "mentor", "active");
+  expect(screen.getByRole("link", { name: "返回课程目录" }).getAttribute("href")).toBe("/subscribe?tab=courses");
   expect(boundary.checkout).toHaveBeenCalledWith(expect.objectContaining({ courseId: course, initialOfferId: "active", offers: [expect.objectContaining({ id: "active" })] }));
 });
 
@@ -68,5 +69,6 @@ it("blocks stale course checkout without switching to the first mentor offer", a
   boundary.actor.mockResolvedValue({ id: "buyer" });
   render(await MentorDetailPage({ params: Promise.resolve({ id: "mentor" }), searchParams: Promise.resolve({ offer: "active", course }) }));
   expect(screen.getByRole("alert").textContent).toContain("该导师已不可选");
+  expect(screen.getByRole("link", { name: "返回课程目录" }).getAttribute("href")).toBe("/subscribe?tab=courses");
   expect(boundary.checkout).toHaveBeenCalledWith(expect.objectContaining({ courseId: course, initialOfferId: undefined, offers: [] }));
 });

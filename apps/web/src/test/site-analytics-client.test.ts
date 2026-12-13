@@ -46,6 +46,8 @@ describe("first-party site analytics", () => {
     expect(analyticsAreaForPath("/knowledge/books/book-name")).toBe("library");
     expect(analyticsAreaForPath("/community/post/id")).toBe("community");
     expect(analyticsAreaForPath("/membership/plans")).toBe("membership");
+    expect(analyticsAreaForPath("/subscribe")).toBe("membership");
+    expect(analyticsAreaForPath("/subscribe/private")).toBeNull();
     for (const path of ["/activate-uid", "/admin/analytics", "/community/post/id/edit", "/community/idea_sharing/new/", "/messages/id",
       "/member/12345", "/workbench/entries/id", "/account/discord-link", "/mentors/manage", "/membership", "/rewards", "/payment/receipt", "/recover"]) {
       expect(analyticsAreaForPath(path), path).toBeNull();

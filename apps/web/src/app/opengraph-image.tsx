@@ -1,45 +1,31 @@
 import { ImageResponse } from "next/og";
+import { ACADEMY_LOGO } from "@/lib/academy-logo";
+import { academyLogoDataUrl } from "@/lib/academy-logo-image";
 
 export const alt = "学园都市 / ACADEMY CITY";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-export default function OpenGraphImage() {
+export default async function OpenGraphImage() {
+  const logo = await academyLogoDataUrl();
+  const width = 1120;
   return new ImageResponse(
     <div style={{
-      background: "#09515a",
-      color: "#f4fcfa",
+      background: "linear-gradient(145deg, #071a2c, #07101f)",
+      color: "#e2f4ff",
       display: "flex",
       flexDirection: "column",
+      alignItems: "center",
       height: "100%",
-      justifyContent: "space-between",
-      padding: "64px 78px",
+      justifyContent: "center",
       width: "100%",
     }}>
-      <span style={{ fontSize: 28, fontWeight: 700, letterSpacing: 3 }}>ACADEMY CITY</span>
-      <div style={{
-        display: "flex",
-        flexDirection: "column",
-        fontSize: 80,
-        fontWeight: 700,
-        letterSpacing: -3,
-        lineHeight: 1.05,
-      }}>
-        <span>ELLIOTT WAVE</span>
-        <span>RESEARCH COMMUNITY</span>
-      </div>
-      <div style={{
-        alignItems: "center",
-        alignSelf: "flex-start",
-        background: "#f4fcfa",
-        borderRadius: 28,
-        color: "#073c42",
-        display: "flex",
-        fontSize: 24,
-        padding: "10px 22px",
-      }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse embeds the local PNG. */}
+      <img alt="" src={logo} width={width} height={Math.round(width * ACADEMY_LOGO.height / ACADEMY_LOGO.width)} />
+      <span style={{ marginTop: -58, fontSize: 28, letterSpacing: 4 }}>ELLIOTT WAVE RESEARCH COMMUNITY</span>
+      <span style={{ marginTop: 32, color: "#8ccfff", fontSize: 24, letterSpacing: 2 }}>
         wavekb.com
-      </div>
+      </span>
     </div>,
     size,
   );

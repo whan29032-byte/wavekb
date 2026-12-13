@@ -23,6 +23,25 @@ function CourseCover({ src, title }: { src: string; title: string }) {
   );
 }
 
+function TutoringGuide() {
+  return (
+    <dl className="grid gap-2 text-sm leading-6">
+      <div className="flex gap-3">
+        <dt className="shrink-0 font-semibold">提问</dt>
+        <dd className="text-academy-muted">用文字说明品种、周期、数浪思路和疑问。每发一条计 1 次，周一重置。</dd>
+      </div>
+      <div className="flex gap-3">
+        <dt className="shrink-0 font-semibold">反馈</dt>
+        <dd className="text-academy-muted">导师确认收款后，在「我的课程与辅导」的专属会话里提问并查看导师回复。</dd>
+      </div>
+      <div className="flex gap-3">
+        <dt className="shrink-0 font-semibold">时限</dt>
+        <dd className="text-academy-muted">平台未统一规定回复时限。</dd>
+      </div>
+    </dl>
+  );
+}
+
 function CoursePanel({ course }: { course: CatalogCourse }) {
   const selectId = useId();
   const [selectedOfferId, setSelectedOfferId] = useState<string>();
@@ -40,17 +59,18 @@ function CoursePanel({ course }: { course: CatalogCourse }) {
         </div>
       </div>
       <div className="academy-course-panel__content">
-        <header className="academy-course-panel__heading"><h3>课程内容</h3></header>
-        <p className="academy-course-panel__description">
-          {course.description || (course.courseId
-            ? "暂未填写课程说明。"
-            : "导师暂未填写课程说明，请在购买前查看方案周期与每周提问次数。")}
-        </p>
+        <header className="academy-course-panel__heading">
+          <h3>{instructor ? "导师一对一辅导" : "课程内容"}</h3>
+          {instructor ? <p className="text-sm leading-6 text-academy-muted">课程单独购买，年度会员不含辅导。</p> : null}
+        </header>
+        {course.description?.trim() ? <p className="academy-course-panel__description">{course.description}</p> : null}
         {instructor ? <>
+          <p className="text-sm leading-6">适合想和导师讨论数浪分歧、复盘思路的学员。</p>
           <dl className="academy-course-panel__facts">
             <div><dt><CalendarBlank aria-hidden size={17} />服务周期</dt><dd>{instructor.duration_days} 天</dd></div>
             <div><dt><ChatsCircle aria-hidden size={17} />每周提问</dt><dd>{instructor.weekly_question_limit} 次</dd></div>
           </dl>
+          <TutoringGuide />
           {instructors.length > 1 ? (
             <Field className="academy-course-panel__mentor items-center">
               <Label htmlFor={selectId} className="shrink-0 text-academy-muted">授课导师</Label>
@@ -93,15 +113,17 @@ export function CourseCatalog({ courses }: { courses: CatalogCourse[] }) {
 
   return (
     <section className="academy-course-catalog" aria-label="课程目录">
-      <div className="academy-course-switcher" role="group" aria-label="课程切换">
-        <Button type="button" variant="outline" size="icon" aria-label="上一门课程" disabled={visibleIndex === 0} onClick={() => setIndex(visibleIndex - 1)}>
-          <ArrowLeft aria-hidden size={19} />
-        </Button>
-        <span aria-live="polite" className="academy-course-switcher__position">{position}</span>
-        <Button type="button" variant="outline" size="icon" aria-label="下一门课程" disabled={visibleIndex === courses.length - 1} onClick={() => setIndex(visibleIndex + 1)}>
-          <ArrowRight aria-hidden size={19} />
-        </Button>
-      </div>
+      {courses.length > 1 ? (
+        <div className="academy-course-switcher" role="group" aria-label="课程切换">
+          <Button type="button" variant="outline" size="icon" aria-label="上一门课程" disabled={visibleIndex === 0} onClick={() => setIndex(visibleIndex - 1)}>
+            <ArrowLeft aria-hidden size={19} />
+          </Button>
+          <span aria-live="polite" className="academy-course-switcher__position">{position}</span>
+          <Button type="button" variant="outline" size="icon" aria-label="下一门课程" disabled={visibleIndex === courses.length - 1} onClick={() => setIndex(visibleIndex + 1)}>
+            <ArrowRight aria-hidden size={19} />
+          </Button>
+        </div>
+      ) : null}
 
       <CoursePanel key={course.key} course={course} />
     </section>

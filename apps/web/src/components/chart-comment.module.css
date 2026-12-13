@@ -1,0 +1,76 @@
+.canvas {
+  display: block;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.canvas:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: .25rem;
+}
+
+.canvas img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.overlay {
+  --line: var(--primary);
+  --ink: var(--primary-foreground);
+}
+
+.overlay[data-reference="true"] {
+  --line: var(--warning);
+  --ink: var(--warning-foreground);
+}
+
+.overlay svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--line);
+  filter: drop-shadow(0 0 1px var(--surface));
+}
+
+.point,
+.cursor {
+  position: absolute;
+  width: .75rem;
+  height: .75rem;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--line);
+  box-shadow: 0 0 0 1px var(--foreground);
+}
+
+.overlay[data-reference="true"] .point {
+  border-radius: 0;
+}
+
+.point span {
+  position: absolute;
+  min-width: 1.25rem;
+  border: 1px solid var(--surface);
+  border-radius: .25rem;
+  background: var(--line);
+  color: var(--ink);
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+}
+
+.cursor {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-style: dashed;
+  background: transparent;
+}

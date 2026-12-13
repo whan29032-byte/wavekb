@@ -19,6 +19,7 @@ export function analyticsAreaForPath(pathname: string): AnalyticsArea | null {
     case "login":
     case "register": return "account";
     case "membership": return child === "plans" ? "membership" : null;
+    case "subscribe": return path === "/subscribe" ? "membership" : null;
     case "courses": return "learning";
     case "mentors": return child === "manage" ? null : "learning";
     case "research": return "research";

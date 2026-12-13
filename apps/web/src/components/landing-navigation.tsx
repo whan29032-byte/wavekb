@@ -7,7 +7,7 @@ import { HomeGlyphBadge } from "./home-glyph";
 import { ReadingPriorityLink as Link } from "./reading-priority-link";
 import styles from "./site-header.module.css";
 
-const landingLabels = ["LIBRARY", "COMMUNITY", "TOOLS", "COURSES & MEMBERSHIP"] as const;
+const landingLabels = { knowledge: "LIBRARY", community: "COMMUNITY", tools: "TOOLS", subscribe: "SUBSCRIBE" } as const;
 const secondaryLinks = [
   { href: "/research", label: "机构研报", display: "RESEARCH" },
   { href: "/terms", label: "服务条款", display: "TERMS OF USE" },
@@ -57,6 +57,11 @@ export function LandingNavigation({ children }: { children: ReactNode }) {
 
   return (
     <>
+      <nav className={styles.landingLinks} aria-label="首页快捷导航">
+        {PUBLIC_ACADEMY_NAVIGATION.map(({ href, label, section }) => (
+          <Link key={href} prefetch={false} href={section === "community" ? "#home-community" : href}>{label}</Link>
+        ))}
+      </nav>
       <button
         ref={trigger}
         type="button"
@@ -87,11 +92,11 @@ export function LandingNavigation({ children }: { children: ReactNode }) {
           <div className={styles.menuNavigation}>
             <nav ref={links} aria-label="主导航">
               <ul className={styles.menuLinks}>
-                {PUBLIC_ACADEMY_NAVIGATION.map(({ href, label, section }, index) => (
+                {PUBLIC_ACADEMY_NAVIGATION.map(({ href, label, section }) => (
                   <li key={href}>
                     <Link href={href} prefetch={false} aria-label={label} tabIndex={0} data-analytics-event={section === "community" ? "community_open" : undefined} onClick={closeMenu}>
                       <ArrowRight aria-hidden="true" weight="bold" />
-                      <span lang="en">{landingLabels[index]}</span><small aria-hidden="true">{label}</small>
+                      <span lang="en">{landingLabels[section]}</span><small aria-hidden="true">{label}</small>
                     </Link>
                   </li>
                 ))}

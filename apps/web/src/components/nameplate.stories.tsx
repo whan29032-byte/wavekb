@@ -10,3 +10,34 @@ function IdentityGallery() {
 }
 export default { title: "Member/Identity gallery", component: IdentityGallery, parameters: { layout: "fullscreen" } } satisfies Meta<typeof IdentityGallery>;
 export const AllTiers: StoryObj<typeof IdentityGallery> = {};
+
+const examples = [
+  ["classic", "经典"], ["premium", "金色"], ["blackgold", "黑金"], ["platinum", "铂光序列"],
+  ["purplegold", "紫曜鎏金"], ["rainbow", "炫彩"], ["newyear", "新岁星霜"],
+] as const;
+
+export const ProfileBadges: StoryObj<typeof IdentityGallery> = {
+  render: () => (
+    <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 text-foreground sm:px-8">
+      <header className="grid gap-2">
+        <h1 className="type-editorial text-3xl">身份铭牌</h1>
+        <p className="text-sm text-muted-foreground">样式预览 · 同一个号码在个人名片和帖子里的显示效果</p>
+      </header>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {examples.map(([style, label]) => (
+          <section key={style} data-tier={style} className="grid min-w-0 gap-4 rounded-xl border bg-surface p-5">
+            <h2 className="text-sm font-medium text-muted-foreground">{label}</h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <AvatarFrame profile={{ display_name: "听潮手记", avatar_url: null, nameplate_style: style }} />
+              <IdentityName profile={{ display_name: "听潮手记", nameplate_style: style }} className="font-semibold" />
+              <Nameplate uid={33333} style={style} featured />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-xs text-muted-foreground">
+              帖子中的铭牌 <Nameplate uid={33333} style={style} compact />
+            </div>
+          </section>
+        ))}
+      </div>
+    </main>
+  ),
+};
