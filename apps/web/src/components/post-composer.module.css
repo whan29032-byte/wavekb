@@ -13,6 +13,18 @@
   scroll-margin-top: 7rem;
 }
 
+/* Keep the 56rem writing column centered until it would meet a docked
+   friends panel (up to 320px wide plus the edge inset). */
+@media (min-width: 641px) {
+  body:has([data-floating-window="friends"][data-edge="right"]:not([data-minimized])) main:has(.editor) {
+    margin-right: max(332px, (100% - 56rem) / 2);
+  }
+
+  body:has([data-floating-window="friends"][data-edge="left"]:not([data-minimized])) main:has(.editor) {
+    margin-left: max(332px, (100% - 56rem) / 2);
+  }
+}
+
 .switches,
 .tools,
 .footer {
