@@ -61,7 +61,7 @@
   height: auto;
 }
 
-.icons > svg:nth-child(1) { --art-width: 9; --art-y: 10.4; --art-start: 39; rotate: -9deg; }
+.icons > svg:nth-child(1) { --art-width: 9; --art-y: 8; --art-start: 39; rotate: -9deg; opacity: .8; }
 .icons > svg:nth-child(2) { --art-width: 9; --art-end: .25; inset-block-start: 23%; }
 .icons > svg:nth-child(3) { --art-width: 12; --art-start: 65; inset-block-start: 63%; }
 .cloudTile picture:nth-child(1) { --art-width: 27.0298; --art-y: 31.3; --art-start: -8.8; }
@@ -112,7 +112,7 @@
   z-index: -1;
   pointer-events: none;
   inset: -5rem -7rem;
-  background: radial-gradient(ellipse closest-side, rgb(56 39 125 / 32%) 32%, transparent);
+  background: radial-gradient(ellipse closest-side, rgb(56 39 125 / 40%) 46%, transparent);
   content: "";
 }
 

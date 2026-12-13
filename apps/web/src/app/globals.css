@@ -808,8 +808,17 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--primary); }
 }
 
 @media (max-width: 639px) {
-  .academy-course-switcher { justify-content: space-between; }
-  .academy-course-panel__purchase > a { width: 100%; }
+  .academy-course-catalog, .academy-plan-grid, .academy-plan-card { grid-template-columns: minmax(0, 1fr); }
+  .academy-course-switcher { justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .academy-course-switcher button { --control-height: 44px; }
+  .academy-course-switcher__position { min-width: 0; overflow-wrap: anywhere; }
+  .academy-course-panel__content, .academy-plan-card__body, .academy-mentor-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: min(1.25rem, 4.5vw);
+    overflow-wrap: anywhere;
+  }
+  .academy-course-panel__facts > div { flex-wrap: wrap; gap: .25rem .5rem; }
+  .academy-course-panel__purchase > a { width: 100%; padding-inline: .5rem; }
 }
 
 @media (max-width: 359px) {

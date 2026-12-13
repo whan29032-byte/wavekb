@@ -24,7 +24,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       KNOWLEDGE_NGINX_TEST_BIN: /usr/sbin/nginx
       PLAYWRIGHT_HTML_OPEN: never

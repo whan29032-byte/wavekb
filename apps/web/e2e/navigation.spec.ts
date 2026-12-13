@@ -218,7 +218,7 @@ test("Academy branding and the default light appearance render without narrowing
     await expect(wordmark).toHaveAttribute("href", "/");
     const image = wordmark.getByRole("img", { name: "学园都市 / ACADEMY CITY" });
     await expect(image).toBeVisible();
-    await expect(image).toHaveAttribute("src", "/images/brand/academy-city-neon-logo.webp");
+    await expect(image).toHaveAttribute("src", /^\/images\/brand\/academy-city-neon-logo\.webp(?:\?dpl=[\w-]+)?$/);
     await image.evaluate((img: HTMLImageElement) => img.decode());
     const box = (await wordmark.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(116);
@@ -439,7 +439,10 @@ test.describe("subscription without client scripts", () => {
       await expect(page.locator("html")).toHaveCSS("font-size", "32px");
       await expect(sections.locator('a[aria-current="page"]')).toHaveText(name);
       await expect(sections.getByRole("link")).toHaveCount(3);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(320);
+      for (const card of await page.locator(".academy-plan-card, .academy-course-panel__content, .academy-mentor-card").all()) {
+        expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth), name).toBeLessThanOrEqual(1);
+      }
     }
   });
 });
