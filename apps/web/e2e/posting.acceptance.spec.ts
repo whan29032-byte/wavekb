@@ -147,7 +147,18 @@ test.describe("authenticated posting acceptance", () => {
       stage = "delete persisted own comment";
       const disposableComment = page.locator('article[id^="comment-"]').filter({ hasText: commentMarker });
       await expect(disposableComment).toHaveCount(1);
-      await disposableComment.getByRole("button", { name: "删除", exact: true }).click();
+      // The submit button becomes enabled when the reloaded discussion is hydrated.
+      await expect(page.getByRole("button", { name: "发表评论", exact: true })).toBeEnabled({ timeout: 15_000 });
+      await Promise.all([
+        page.waitForEvent("dialog").then(async (dialog) => {
+          if (dialog.type() !== "confirm" || dialog.message() !== "确定删除这条评论吗？删除后无法撤销。") {
+            await dialog.dismiss();
+            throw new Error("Unexpected dialog while deleting the acceptance comment.");
+          }
+          await dialog.accept();
+        }),
+        disposableComment.getByRole("button", { name: "删除", exact: true }).click(),
+      ]);
       await expect(disposableComment).toHaveCount(0, { timeout: 20_000 });
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(marker);
@@ -251,7 +262,7 @@ test.describe("authenticated posting acceptance", () => {
       if (await accountMenu.isVisible().catch(() => false)) await accountMenu.click();
       await page.getByRole("button", { name: "退出登录" }).click();
       await expect(page).toHaveURL("/");
-      await expect(page.getByRole("link", { name: "登录" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "登录", exact: true })).toBeVisible();
       } catch (cleanupError) {
         console.log("Posting cleanup failed", cleanupError instanceof Error ? cleanupError.message : String(cleanupError));
         if (!lifecycleFailed) throw cleanupError;
