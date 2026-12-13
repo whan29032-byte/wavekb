@@ -86,6 +86,38 @@ for (const width of [320, 390, 768, 1280, 1440]) {
   });
 }
 
+test("the open friends panel leaves editing and saving reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/iframe.html?id=community-post-composer--editing-with-friends&viewMode=story");
+  const friends = page.getByRole("region", { name: "好友与聊天" });
+  const mode = page.getByRole("button", { name: "专业分析", exact: true });
+  const save = page.getByRole("button", { name: "保存修改" });
+  await expect(friends).toBeVisible();
+  await expect(mode).toBeEnabled();
+  for (const width of [1280, 1024, 768, 641, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 720 });
+    const panel = await friends.boundingBox();
+    const editor = await page.locator("main form").boundingBox();
+    expect(editor!.x + editor!.width, `editor at ${width}px`).toBeLessThanOrEqual(panel!.x);
+    await mode.click();
+    await expect(mode).toHaveAttribute("aria-pressed", "true");
+    await save.click({ trial: true });
+    await mode.click();
+    await expect(mode).toHaveAttribute("aria-pressed", "false");
+    await expect(friends).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await friends.evaluate((panel) => {
+    panel.dataset.edge = "left";
+    panel.style.left = "8px";
+  });
+  const leftPanel = await friends.boundingBox();
+  expect((await page.locator("main form").boundingBox())!.x).toBeGreaterThanOrEqual(leftPanel!.x + leftPanel!.width);
+  await page.getByRole("button", { name: "预览", exact: true }).click();
+  await expect(page.getByRole("article", { name: "帖子预览" })).toBeVisible();
+});
+
 for (const width of [320, 1440]) {
   test(`professional editing round-trips without external embeds at ${width}px`, async ({ page, baseURL }) => {
     const external: string[] = [];

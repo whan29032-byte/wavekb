@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { PostComposer } from "./post-composer";
 import { PostComposerFrame } from "./post-composer-frame";
+import floating from "./social-desktop.module.css";
 import { compileStructuredPost } from "@/lib/community/research-catalog";
 
 const post = {
@@ -36,3 +37,15 @@ export const ProfessionalEditing: Story = {
   }, "idea_sharing") } },
 };
 export const LegacyEditing: Story = {};
+export const EditingWithFriends: Story = {
+  decorators: [(Story) => (
+    <>
+      <div className="h-16" aria-hidden="true" />
+      <Story />
+      <section aria-label="好友与聊天" data-floating-window="friends" data-edge="right"
+        className={floating.friendPanel} style={{ left: "calc(100vw - 324px)", top: 82 }}>
+        <header className={floating.panelTitle}>好友与聊天</header>
+      </section>
+    </>
+  )],
+};

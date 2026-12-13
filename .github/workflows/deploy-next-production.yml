@@ -36,7 +36,8 @@ jobs:
   build-and-deploy:
     needs: verify-release
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # Leave room for authenticated acceptance and rollback after slow browser builds.
+    timeout-minutes: 65
     environment: next-preview
     steps:
       - name: Check out complete history for comparison with the live release
