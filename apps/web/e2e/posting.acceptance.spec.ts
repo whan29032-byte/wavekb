@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { verifyGuestHomeAccount } from "./guest-home-steps";
 
 const identifier = process.env.E2E_POSTING_IDENTIFIER;
 const password = process.env.E2E_POSTING_PASSWORD;
@@ -261,8 +262,7 @@ test.describe("authenticated posting acceptance", () => {
       }
       if (await accountMenu.isVisible().catch(() => false)) await accountMenu.click();
       await page.getByRole("button", { name: "退出登录" }).click();
-      await expect(page).toHaveURL("/");
-      await expect(page.getByRole("link", { name: "登录", exact: true })).toBeVisible();
+      await verifyGuestHomeAccount(page);
       } catch (cleanupError) {
         console.log("Posting cleanup failed", cleanupError instanceof Error ? cleanupError.message : String(cleanupError));
         if (!lifecycleFailed) throw cleanupError;
