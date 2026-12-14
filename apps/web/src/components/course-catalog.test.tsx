@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MentorCatalogItem } from "@wavekb/domain";
@@ -229,4 +230,18 @@ it("only remembers same-tab course visits, including keyboard activation", () =>
     document.removeEventListener("click", stopNavigation);
     vi.unstubAllGlobals();
   }
+});
+
+it("keeps prices and links readable but prevents changing the offer before the panel can update", () => {
+  const courses = buildCourseCatalog(grouped, catalog);
+  const html = renderToStaticMarkup(<CourseCatalog courses={courses} availability={open} />);
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  expect(doc.querySelector("article a")?.getAttribute("href")).toContain(firstOfferId);
+  expect(doc.querySelectorAll("select")).toHaveLength(2);
+  expect(doc.querySelectorAll("button:enabled,select:enabled")).toHaveLength(0);
+
+  const view = render(<CourseCatalog courses={courses} availability={open} />);
+  expect(view.container.querySelectorAll("select:enabled")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "下一门课程" }));
+  expect(screen.getByRole("article").textContent).toContain("同名但独立的课程");
 });

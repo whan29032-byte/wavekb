@@ -3,7 +3,8 @@
 /* eslint-disable @next/next/no-img-element -- Avatars and stickers are user-managed Supabase objects. */
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { usePathname } from "next/navigation";
+import { Activity, useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { Bell, ChatCircleDots, Check, DotsThree, MagnifyingGlass, Minus, PaperPlaneRight, PushPin, PushPinSlash, Smiley, SpeakerHigh, SpeakerSlash, UserPlus, UsersThree, X } from "@phosphor-icons/react";
 import { formatMentorPrice, type ChatSticker, type DirectConversation, type DirectMessage, type FriendshipConnection, type MemberProfile, type MentorAccess, type MentorPaymentClaim, type MentorStudent, type PublicProfile } from "@wavekb/domain";
 import { MessageBody } from "@/components/chat-message-body";
@@ -152,6 +153,8 @@ function FloatingChat({ actorId, chat, onClose, onFocus, onPatch, onRead }: { ac
 }
 
 export function SocialDesktop() {
+  const pathname = usePathname() ?? "";
+  const shopping = /^\/(subscribe|courses|mentors|membership)(?:\/|$)/.test(pathname);
   const [actor, setActor] = useState<PublicProfile | null>(null);
   const [connections, setConnections] = useState<FriendshipConnection[]>([]);
   const [conversations, setConversations] = useState<DirectConversation[]>([]);
@@ -298,7 +301,9 @@ export function SocialDesktop() {
   const unreadConversations = conversations.filter((item) => Number(item.unread_count || 0) > 0);
   const submittedClaims = paymentClaims.filter((item) => item.status === "submitted");
   const notificationTotal = unread + submittedClaims.length;
-  return <>
+  // Pause the windows (including chat read receipts), keeping drafts and the
+  // user's saved layout. Account changes must still clear the session above.
+  return <Activity mode={shopping ? "hidden" : "visible"}>
     {!panel.open ? <button type="button" className={styles.launcher} onClick={() => setPanel((value) => ({ ...value, open: true }))} aria-label={`打开好友面板${notificationTotal ? `，${notificationTotal}条待处理通知` : ""}`}><UsersThree />{notificationTotal ? <span>{notificationTotal > 99 ? "99+" : notificationTotal}</span> : null}</button> : null}
     {panel.open ? <section ref={panelRef} className={styles.friendPanel} aria-label="好友与聊天" data-floating-window="friends" data-minimized={panel.minimized || undefined} data-autohidden={autoHidden || undefined} data-edge={panel.edge} data-window-dragging={panelDrag.isDragging || undefined} style={{ left: panel.x, top: panel.y }} onMouseEnter={() => setAutoHidden(false)} onMouseLeave={() => { if (!panel.pinned && !panelDrag.isActive()) setAutoHidden(true); }}>
       <header className={styles.panelTitle} data-drag-handle="friends" {...panelDrag.handleProps}>
@@ -316,5 +321,5 @@ export function SocialDesktop() {
       </> : tab === "new" ? <><form className={styles.friendSearch} onSubmit={search}><input aria-label="搜索好友 UID" inputMode="numeric" placeholder="输入 5–6 位 UID" value={query} onChange={(event) => setQuery(event.target.value.replace(/\D/g, "").slice(0,6))} /><button type="submit" aria-label="搜索"><MagnifyingGlass /></button></form>{searchResult && searchResult.id !== actor.id ? <div className={styles.searchResult}><AvatarFrame profile={searchResult} size="small" /><span><IdentityName profile={searchResult} as="strong" /><Nameplate uid={searchResult.public_uid} style={searchResult.nameplate_style} compact /></span>{searchConnection?.status === "accepted" ? <button type="button" onClick={() => void chatWith(searchConnection)}><ChatCircleDots />聊天</button> : searchConnection?.status === "pending" ? <span>{searchConnection.direction === "incoming" ? "请在下方处理请求" : "等待对方接受"}</span> : <button type="button" onClick={() => void request(searchResult)}><UserPlus />添加</button>}</div> : null}<div className={styles.rows}>{requests.length ? requests.map((item) => <div key={item.friendship_id} className={styles.requestRow}><AvatarFrame profile={{ display_name: item.display_name || "用户", avatar_url: item.avatar_url ?? null, nameplate_style: item.nameplate_style }} size="small" /><span><IdentityName profile={{ display_name: item.display_name || "用户", nameplate_style: item.nameplate_style }} as="strong" /><small>{item.direction === "incoming" ? "请求添加你为好友" : "等待对方接受"}</small></span>{item.direction === "incoming" ? <div><button type="button" onClick={() => void respond(item,true)} aria-label="接受"><Check /></button><button type="button" onClick={() => void respond(item,false)} aria-label="拒绝"><X /></button></div> : null}</div>) : <p className={styles.empty}>没有待处理请求。</p>}</div></> : <div className={styles.rows}>{unreadConversations.map((item) => <button type="button" className={styles.notificationRow} key={item.conversation_id} onClick={() => openChat(item)}><Bell /><span><strong>{item.display_name} 发来新消息</strong><small>{chatPreview(item.last_message)}</small></span><b>{item.unread_count}</b></button>)}{submittedClaims.map((claim) => <Link href="/mentor/manage" className={styles.notificationRow} key={claim.claim_id}><Bell /><span><strong>{claim.display_name || "用户"} 已提交付款确认</strong><small>{claim.offer_name || "辅导服务"} · {formatMentorPrice(claim.amount_cents, claim.currency)}</small></span><b>待核对</b></Link>)}{notificationTotal ? null : <p className={styles.empty}>暂无新消息通知。</p>}</div>}{message ? <p className={styles.error} role="status">{message}</p> : null}<Link href="/friends" prefetch={false} className={styles.fullManagement}>完整管理 →</Link></div></> : null}
     </section> : null}
     {chats.map((chat) => <FloatingChat key={chat.conversation_id} actorId={actor.id} chat={{ ...chat, ...chatIdentities[chat.other_id] }} onClose={() => { openConversations.current.delete(chat.conversation_id); setChats((current) => current.filter((item) => item.conversation_id !== chat.conversation_id)); }} onFocus={() => { z.current += 1; setChats((current) => current.map((item) => item.conversation_id === chat.conversation_id ? { ...item, z: z.current } : item)); }} onPatch={(value) => setChats((current) => current.map((item) => item.conversation_id === chat.conversation_id ? { ...item, ...value } : item))} onRead={() => { setConversations((current) => current.map((item) => item.conversation_id === chat.conversation_id ? { ...item, unread_count: 0 } : item)); setChats((current) => current.map((item) => item.conversation_id === chat.conversation_id ? { ...item, unread_count: 0 } : item)); }} />)}
-  </>;
+  </Activity>;
 }

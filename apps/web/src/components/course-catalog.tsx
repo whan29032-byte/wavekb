@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- Course covers are managed Supabase URLs with a local runtime fallback. */
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { usePathname, useSearchParams } from "next/navigation";
 import { resolveSelection, type CourseSelection } from "@/lib/mentor/course-selection";
 import styles from "./course-directory.module.css";
@@ -54,6 +55,7 @@ function CoursePanel({ course, availability, instructor, onSelect }: {
   instructor?: CatalogCourse["instructors"][number];
   onSelect: (id: string) => void;
 }) {
+  const hydrated = useHydrated();
   const selectId = useId();
   const { instructors } = course;
   const purchase = useRef<HTMLAnchorElement>(null);
@@ -108,7 +110,7 @@ function CoursePanel({ course, availability, instructor, onSelect }: {
           {instructors.length > 1 ? (
             <Field className="academy-course-panel__mentor items-center">
               <Label htmlFor={selectId} className="shrink-0 text-academy-muted">授课导师</Label>
-              <Select id={selectId} className="max-w-full min-w-0 flex-[1_1_8rem] truncate border-border-strong" value={instructor.offer_id}
+              <Select id={selectId} disabled={!hydrated} className="max-w-full min-w-0 flex-[1_1_8rem] truncate border-border-strong" value={instructor.offer_id}
                 title={instructor.mentor_name} onChange={(event) => onSelect(event.target.value)}>
                 {instructors.map((option) => <option key={option.offer_id} value={option.offer_id}>{option.mentor_name}</option>)}
               </Select>
@@ -154,6 +156,7 @@ function instructorLabel(course: CatalogCourse) {
 }
 
 export function CourseCatalog({ courses, availability = {} }: { courses: CatalogCourse[]; availability?: MentorAvailability }) {
+  const hydrated = useHydrated();
   const coursePickerId = useId();
   const path = usePathname();
   const params = useSearchParams();
@@ -185,7 +188,7 @@ export function CourseCatalog({ courses, availability = {} }: { courses: Catalog
       {courses.length > 1 && (
         <div className="academy-course-switcher" role="group" aria-label="课程切换">
           <Label htmlFor={coursePickerId}>选择课程</Label>
-          <Select id={coursePickerId} value={current?.item.key ?? ""} title={current?.item.title}
+          <Select id={coursePickerId} disabled={!hydrated} value={current?.item.key ?? ""} title={current?.item.title}
             onChange={event => {
               const item = courses.find(option => option.key === event.target.value);
               if (item) choose(item);
@@ -195,11 +198,11 @@ export function CourseCatalog({ courses, availability = {} }: { courses: Catalog
               <option key={item.key} value={item.key}>{String(i + 1).padStart(2, "0")}　{item.title} · {instructorLabel(item)}</option>
             ))}
           </Select>
-          <Button type="button" variant="outline" size="icon" aria-label="上一门课程" disabled={index <= 0} onClick={() => choose(courses[index - 1])}>
+          <Button type="button" variant="outline" size="icon" aria-label="上一门课程" disabled={!hydrated || index <= 0} onClick={() => choose(courses[index - 1])}>
             <ArrowLeft aria-hidden size={19} />
           </Button>
           <span aria-live="polite" className="academy-course-switcher__position">{position}</span>
-          <Button type="button" variant="outline" size="icon" aria-label="下一门课程" disabled={index >= courses.length - 1} onClick={() => choose(courses[index + 1])}>
+          <Button type="button" variant="outline" size="icon" aria-label="下一门课程" disabled={!hydrated || index >= courses.length - 1} onClick={() => choose(courses[index + 1])}>
             <ArrowRight aria-hidden size={19} />
           </Button>
         </div>
@@ -209,7 +212,7 @@ export function CourseCatalog({ courses, availability = {} }: { courses: Catalog
           {courses.map((item, i) => {
             const offer = item.instructors.length === 1 ? item.instructors[0] : undefined;
             return <li key={item.key}>
-              <button type="button" aria-pressed={index === i} onClick={() => { if (index !== i) choose(item); }}>
+              <button type="button" aria-pressed={index === i} disabled={!hydrated} onClick={() => { if (index !== i) choose(item); }}>
                 <span className={styles.number}>{String(i + 1).padStart(2, "0")}</span>
                 <span className={styles.info}>
                   <strong>{item.title}</strong>
@@ -224,7 +227,7 @@ export function CourseCatalog({ courses, availability = {} }: { courses: Catalog
           instructor={current.instructor} onSelect={id => choose(current.item, id)} /> :
           <div className="grid justify-items-start gap-4 rounded-panel border p-6">
             <p role="alert">原课程或导师方案已不可选，请重新选择。</p>
-            <Button type="button" variant="secondary" onClick={() => choose(courses[0])}>查看第一门课程</Button>
+            <Button type="button" variant="secondary" disabled={!hydrated} onClick={() => choose(courses[0])}>查看第一门课程</Button>
           </div>}
       </div>
     </section>

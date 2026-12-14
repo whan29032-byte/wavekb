@@ -3,11 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button, Field, FieldMessage, Input, Label } from "@wavekb/ui";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { trackAnalytics } from "@/lib/analytics/client";
 import { safeReturnPath } from "@/lib/auth/forms";
 import { replaceAuthLocation } from "@/lib/auth/return-path";
 
 export function LoginForm() {
+  const hydrated = useHydrated();
   const searchParams = useSearchParams();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -37,7 +39,7 @@ export function LoginForm() {
   }
 
   return (
-    <form className="grid gap-5" onSubmit={submit}>
+    <form method="post" className="grid gap-5" onSubmit={submit}>
       <Field>
         <Label htmlFor="identifier">邮箱或 UID</Label>
         <Input id="identifier" name="identifier" autoComplete="username" required inputMode="email" aria-describedby={error ? "login-error" : undefined} />
@@ -47,7 +49,7 @@ export function LoginForm() {
         <Input id="password" name="password" type="password" autoComplete="current-password" required minLength={1} aria-describedby={error ? "login-error" : undefined} />
       </Field>
       {error ? <FieldMessage id="login-error" role="alert">{error}</FieldMessage> : null}
-      <Button type="submit" size="large" disabled={pending}>{pending ? "正在登录" : "登录"}</Button>
+      <Button type="submit" size="large" disabled={!hydrated || pending}>{pending ? "正在登录" : "登录"}</Button>
     </form>
   );
 }

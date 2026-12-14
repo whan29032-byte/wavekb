@@ -7,7 +7,7 @@ import { useMemberPresence } from "@/hooks/use-member-presence";
 import { installBrowserStorage } from "@/test/browser-storage";
 
 const boundary = vi.hoisted(() => ({ client: {} as Record<string, unknown>, router: { replace: vi.fn() } }));
-vi.mock("next/navigation", () => ({ useRouter: () => boundary.router }));
+vi.mock("next/navigation", () => ({ useRouter: () => boundary.router, usePathname: () => "/friends" }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => boundary.client }));
 vi.mock("@/lib/member/friends-api-client", () => ({
   readFriends: async () => ({ actorId: "actor", actor: { id: "actor", public_uid: 12345, display_name: "测试成员", avatar_url: null, display_title: "", nameplate_style: "classic", role: "member" }, connections: [], conversations: [] }),
