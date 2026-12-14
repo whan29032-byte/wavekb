@@ -4,6 +4,15 @@ import { RewardCenter } from "./reward-center";
 import story from "./reward-center.stories";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 afterEach(cleanup);
+it("keeps redemption and ledger shortcuts inside the points page and retains the review action", () => {
+  const { container } = render(<RewardCenter {...story.args} />);
+  const actions = within(screen.getByRole("navigation", { name: "积分入口" }));
+  for (const label of ["查看商品", "积分明细"]) {
+    const hash = actions.getByRole("link", { name: label }).getAttribute("href")!;
+    expect(container.querySelector(hash)?.getAttribute("tabindex")).toBe("-1");
+  }
+  expect(actions.getByRole("link", { name: "去写复盘" }).getAttribute("href")).toBe("/workbench/entries/new?kind=review");
+});
 it("shows the actual nameplate renderer in product previews and dated ledger notes", () => {
   const { container } = render(<RewardCenter {...story.args} />);
   const product = screen.getByRole("heading", { name: "紫曜鎏金铭牌" }).closest("article")!;

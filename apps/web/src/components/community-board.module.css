@@ -112,6 +112,7 @@
 @container board (width < 36rem) {
   .heading { display: flex; flex-wrap: wrap; justify-content: space-between; padding-bottom: .5rem; }
   .heading p, .tab svg { display: none; }
+  .heading > div:first-child { flex: 0 1 auto; }
   .heading h1 { font-size: 1.625rem; }
   .heading :is(button,a) { padding-inline: .75rem; }
   .tab { font-size: .875rem; padding-inline: 0; }

@@ -7,7 +7,7 @@ const meta = {
   title: "Mentors/Tutoring thread",
   component: MentorThread,
   parameters: { layout: "fullscreen" },
-  decorators: [(Story) => <main className="mx-auto max-w-4xl px-4 py-8 md:px-6 md:py-10"><Story /></main>],
+  decorators: [(Story) => <main className="academy-page academy-page--compact"><Story /></main>],
   args: {
     actorId: studentId,
     thread: {

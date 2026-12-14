@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_APPEARANCE, normalizeAppearance, readableAccent, textOnColor, customAccentPalette, contrastRatio } from "./appearance";
 
 describe("appearance settings", () => {
+  it("opens on the light Academy wave palette and respects explicit legacy palettes", () => {
+    expect(normalizeAppearance(null)).toMatchObject({ theme: "wave", mode: "light" });
+    expect(normalizeAppearance({ theme: "violet", mode: "dark" })).toMatchObject({ theme: "violet", mode: "dark" });
+  });
   it.each([undefined, null, {}, { mode: "sepia" }])("defaults to light without a valid saved mode (%j)", (value) => {
     expect(normalizeAppearance(value).mode).toBe("light");
   });

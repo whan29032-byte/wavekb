@@ -4,7 +4,7 @@
 
 ## AcademyBrand
 
-- `apps/web/src/components/academy-brand.tsx` 提供页头与页脚共用的首页链接，名称为「学园都市首页」。矢量晶塔和文字组成同一个键盘焦点，点击区至少 44 × 44px。
+- `apps/web/src/components/academy-brand.tsx` 提供页头、页脚与管理后台共用的首页链接，名称为「学园都市首页」。矢量晶塔和文字组成同一个键盘焦点，点击区至少 44 × 44px。
 - 桌面默认显示 40px 晶塔与两行中英文。品牌链接可用宽度小于 9.125rem 时收起英文，小于 7.5rem 时只留晶塔。由容器宽度决定显示内容，目录、登录或菜单可以占用更多空间。
 - 颜色跟随页面主题。首页使用冰蓝晶塔，浅色和深色内页使用主题的 `--info` 和 `--foreground`。浏览器图标、安装图标与分享卡片仍保留原始图像。
 
@@ -42,7 +42,7 @@
 
 - 位置：`packages/ui/src/page-header.tsx`
 - 组成：eyebrow、icon、title、description、actions
-- 规则：页面只用一个 `h1`，与首页、登录、课程和管理页共享 `type-editorial` 衬线标题。eyebrow 使用短英文分类或明确中文短语，actions 放在桌面右侧、移动端换行。
+- 规则：页面只用一个 `h1`，与首页、登录、课程和管理页共享 `type-editorial` 衬线标题。eyebrow 使用短英文分类或明确中文短语，操作区在宽屏靠右，放不下时换行。社区标题与发帖按钮优先保持同行。
 
 ## 导航
 
@@ -51,7 +51,7 @@
 - `CommunityBoard` 在宽屏并列展示帖子和规则练习。`BoardNavigation` 使用板块链接，`BoardPicker` 列出各板块发帖入口。筛选只作用于当前页上传配图的帖子，切页和换板块时重置。导航、选课及订阅页面根据内容区实际可用宽度和根字号换行。
 - `SubscriptionShell` 统一三个订阅栏目的标题、链接和当前状态。会员方案使用 `/subscribe`，导师辅导使用 `/subscribe?tab=mentors`，课程使用 `/subscribe?tab=courses`。个人订单和辅导会话保留各自的登录回跳。旧目录共用对应栏目，顶栏用 `aria-current="location"` 标记所属入口。
 - `MobileNavigation`：移动端菜单，点击链接后关闭；Escape 关闭并返回触发按钮。
-- `AdminNavigation`：后台侧栏，当前后台页面使用 `primary-selected` 背景。
+- `AdminNavigation` 在 64rem 起显示常驻侧栏。窄屏默认收起，展开后可用 Escape 收起并回到菜单按钮。当前后台页面使用 `primary-selected` 背景。
 - 规则：所有导航项至少 44px 高；当前项有 `aria-current="page"`；图标仅装饰时 `aria-hidden`。
 
 ## 个人资料
@@ -86,6 +86,8 @@
 | `DirectoryGroup` | 外链卡片，显示来源平台、名称、摘要和外部箭头 |
 
 ## Academy 商业组合
+
+会员订单根据卡片可用宽度排列金额、时间和收款信息。窄屏允许地址和交易哈希换行，金额保留接口精度。积分中心使用页内锚点，切换区域时保留当前加载状态。
 
 | 组件 | 契约 |
 | --- | --- |

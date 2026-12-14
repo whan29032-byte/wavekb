@@ -32,17 +32,17 @@ execution:
     - production_deployment
 
 brand:
-  character: 'Nyatwa 紫色云景 Hero 统一全站配色、衬线标题和按钮。图书馆沿用 Stripe Press 书架布局与动作'
+  character: '学园都市晶塔、山湖夜景、深蓝和冰蓝配色，内页共用衬线标题与胶囊按钮。图书馆沿用 Stripe Press 书架布局与动作'
   references:
     - 'https://nyatwa.com/'
     - 'https://stripe.press/'
-  logo_path: 'apps/web/public/images/brand/academy-city-neon-logo.png'
+  logo_path: 'apps/web/src/components/academy-brand.tsx'
   preserve_existing_brand: true
   core_colors:
-    primary: '#826ee6'
+    primary: '#185580'
     secondary: '#ffffff'
-    tertiary: '#292929'
-  neutral_family: 'violet'
+    tertiary: '#10263b'
+  neutral_family: 'blue'
   allow_custom_palette: true
 
 design:
@@ -86,9 +86,9 @@ quality:
 
 notes:
   confirmed_decisions:
-    - '首页使用授权的 Nyatwa 云景、本地优化素材、中文社区文案和现有业务入口'
-    - '首页前四屏依次呈现社区介绍、最近讨论、问答和图书馆；首页推荐书来自现有可扩充书目'
-    - '沿用站点名称、五套主题与自定义强调色'
+    - '首页使用学园都市山湖夜景、本地优化素材、中文社区文案和现有业务入口'
+    - '首页首屏提供阅读入口和交互图解，按访客与会员的需要排列讨论、问答和书目'
+    - '沿用站点名称、六套主题与自定义强调色'
     - '无偏好时默认明亮，沿用已保存的亮色、深色或跟随系统偏好'
     - '单一主操作色；成功、警告、危险、信息使用独立状态色'
     - '阅读页优先保证正文行宽、行高与数字稳定性'

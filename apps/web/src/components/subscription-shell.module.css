@@ -1,8 +1,5 @@
 .shell :global(.academy-page-shell__main) {
-  grid-template-columns: minmax(0, 1fr);
-  width: min(100% - 2 * var(--site-gutter), var(--site-content));
-  padding: var(--page-top) 0 3rem;
-  margin-inline: auto;
+  padding-block-end: 3rem;
   gap: 1.5rem;
 }
 .shell :global(.academy-page-shell__content) { container: subscription / inline-size; }

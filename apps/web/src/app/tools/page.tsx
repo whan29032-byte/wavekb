@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
-import { Card, PageHeader } from "@wavekb/ui";
+import { PageHeader } from "@wavekb/ui";
+import styles from "./tools.module.css";
 import { SiteGlyph } from "@/components/home-glyph";
 
 export const metadata: Metadata = {
@@ -20,37 +21,33 @@ const TOOLS = [
 
 export default function ToolsPage() {
   return (
-    <main className="mx-auto grid max-w-6xl gap-8 px-4 py-12 md:gap-10 md:px-6 md:py-16">
+    <main className="academy-page">
       <PageHeader
         title="工具"
-        icon={<SiteGlyph kind="tools" className="text-primary" />}
         description="查阅资料、交流观点、记录交易与复盘。"
+        actions={<Link className="academy-section-link" href="/knowledge/ask">查波浪规则 <ArrowUpRight aria-hidden size={17} /></Link>}
       />
-      <Card asChild padding="none" className="overflow-hidden shadow-none">
-        <nav aria-label="工具入口">
-          <ul role="list" className="grid auto-rows-fr gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
-            {TOOLS.map(({ id, href, title, description, glyph }) => (
-              <li key={id} className="min-w-0">
-                <Link
-                  href={href}
-                  data-analytics-event="tool_open"
-                  tabIndex={0}
-                  aria-labelledby={`tool-${id}`}
-                  aria-describedby={`tool-description-${id}`}
-                  className="group grid h-full min-h-24 grid-cols-[auto_minmax(0,1fr)] content-start items-start gap-2 bg-surface px-3 py-4 transition-colors hover:bg-surface-subtle focus-visible:-outline-offset-4! min-[420px]:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-3 sm:p-5"
-                >
-                  <SiteGlyph kind={glyph} size={22} className="mt-0.5 text-primary" />
-                  <div className="grid gap-1">
-                    <h2 id={`tool-${id}`} className="type-heading text-lg">{title}</h2>
-                    <p id={`tool-description-${id}`} className="text-sm leading-6 text-muted-foreground">{description}</p>
-                  </div>
-                  <ArrowUpRight aria-hidden size={18} className="mt-1 hidden text-muted-foreground group-hover:text-primary group-focus-visible:text-primary min-[420px]:block" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </Card>
+      <nav aria-label="工具入口">
+        <ul role="list" className={styles.list}>
+          {TOOLS.map(({ id, href, title, description, glyph }) => (
+            <li key={id}>
+              <Link
+                href={href}
+                data-analytics-event="tool_open"
+                aria-labelledby={`tool-${id}`}
+                aria-describedby={`tool-description-${id}`}
+              >
+                <SiteGlyph kind={glyph} size={26} className="text-primary" />
+                <div>
+                  <h2 id={`tool-${id}`}>{title}</h2>
+                  <p id={`tool-description-${id}`}>{description}</p>
+                </div>
+                <ArrowUpRight aria-hidden size={18} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </main>
   );
 }

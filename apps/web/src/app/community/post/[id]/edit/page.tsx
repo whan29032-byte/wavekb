@@ -13,7 +13,7 @@ export default async function EditPostPage({ params }: PageProps) {
   if (!post || post.author_id !== user.id || post.status === "hidden") notFound();
 
   return (
-    <main className="mx-auto grid max-w-4xl gap-7 px-4 py-10 md:px-6 md:py-14">
+    <main className="academy-page academy-page--prose">
       <PageHeader
         title={`编辑「${post.title}」`}
         description={`帖子仍属于${BOARDS[post.board].title}。保存时会重新校验正文、图片和外部链接。`}

@@ -7,7 +7,7 @@
 .track::after {
   display: block;
   block-size: min(34svh, 19rem);
-  background: linear-gradient(to bottom, var(--showcase-ink), var(--background));
+  background: var(--background);
   content: "";
 }
 
@@ -27,7 +27,7 @@
   --primary-foreground: var(--showcase-on-action);
   --ring: var(--showcase-ring);
   --focus-ring: var(--ring);
-  background: var(--hero-cloud-background);
+  background: var(--shelf-background);
   color: var(--foreground);
 }
 
@@ -101,8 +101,6 @@
 .titles button:not([aria-pressed="true"]) .titleLabel { scale: .76; }
 
 .scene {
-  --cloud-left: url("/images/nyatwa/cloud-1.webp");
-  --cloud-right: url("/images/nyatwa/cloud-4.webp");
   position: relative;
   isolation: isolate;
   block-size: var(--exhibit-height);
@@ -117,8 +115,9 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--cloud-left) left -7vw top 12% / 42% auto no-repeat, var(--cloud-right) right -15vw bottom 8% / 87% auto no-repeat;
-  opacity: .32;
+  background: var(--academy-landscape) center 64% / cover no-repeat;
+  mask-image: linear-gradient(transparent, black 42%);
+  opacity: .8;
   pointer-events: none;
   content: "";
 }
@@ -262,11 +261,15 @@
 
 .dock {
   display: grid;
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+  --primary-button: var(--showcase-action);
+  --primary-button-hover: var(--showcase-action-hover);
   grid-template-columns: minmax(0, 1fr) auto;
   min-block-size: var(--dock-height);
   gap: .25rem 1rem;
   align-items: center;
-  padding-inline: var(--site-gutter);
+  padding-inline: var(--site-edge);
 }
 
 .dock :is(button, a), .previewControls :is(button, a) { border-radius: var(--radius-pill); }
@@ -299,8 +302,8 @@
 .browseOptions button[aria-pressed="true"] { background: var(--surface-subtle); color: var(--foreground); }
 
 .preview {
-  --paper: #f8f7fc;
-  --paper-text: #221a30;
+  --paper: #f7f9fc;
+  --paper-text: #14283b;
   --latch-duration: 780ms;
   --turn-duration: 720ms;
   --paper-ease: cubic-bezier(.39, .12, .22, 1);
@@ -696,13 +699,6 @@
   .actions, .browse { grid-column: 1; justify-content: center; }
   .actions { grid-row: 1; }
   .browse { grid-row: 2; }
-}
-
-@media (max-width: 759px) {
-  .scene {
-    --cloud-left: url("/images/nyatwa/cloud-1-mobile.webp");
-    --cloud-right: url("/images/nyatwa/cloud-4-mobile.webp");
-  }
 }
 
 @media (max-width: 480px) {

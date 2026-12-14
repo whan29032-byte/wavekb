@@ -28,9 +28,9 @@ export default async function KnowledgeChapterPage({ params }: PageProps) {
   if (!chapter) notFound();
 
   return (
-    <main className="mx-auto grid max-w-4xl gap-8 px-4 py-10 md:px-6 md:py-14">
+    <main className="academy-page academy-page--prose">
       <a href={`/knowledge/books/${UNIT_BOOK_ID}?section=chapters#core-chapters`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><ArrowLeft aria-hidden size={17} />返回原书目录</a>
-      <header className="grid gap-3 border-b pb-7"><span className="text-sm font-medium text-primary">补充与版本对照 · 原有章节索引</span><h1 className="text-3xl font-semibold tracking-[-0.035em] md:text-5xl">{chapterTitles[id] || id}</h1><p className="text-sm leading-6 text-muted-foreground">本页只维护顺序与 Unit 引用；正文、类型、来源和图片均由同一 Unit 数据生成。</p></header>
+      <header className="grid gap-3 border-b pb-7"><span className="text-sm font-medium text-primary">补充与版本对照 · 原有章节索引</span><h1 className="type-editorial text-title">{chapterTitles[id] || id}</h1><p className="text-sm leading-6 text-muted-foreground">本页只维护顺序与 Unit 引用；正文、类型、来源和图片均由同一 Unit 数据生成。</p></header>
       <ol className="grid gap-3">
         {chapter.unit_ids.map((unitId, index) => {
           const page = getKnowledgePage(`unit-${unitId}`);

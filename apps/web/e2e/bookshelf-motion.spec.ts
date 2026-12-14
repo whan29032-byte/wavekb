@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-test("the bookcase keeps the cloud palette, shared serif title and action color", async ({ page }) => {
+test("the bookcase uses the Academy night scene, shared serif title and action color", async ({ page }) => {
   await page.goto("/");
   const hero = page.locator("[data-nyatwa-hero]");
   const font = await hero.getByRole("heading", { level: 1 }).evaluate((element) => getComputedStyle(element).fontFamily);
   const palette = await hero.evaluate((element) => {
     const swatch = document.createElement("div");
-    swatch.style.background = "var(--hero-cloud-background) var(--showcase-action)";
+    swatch.style.background = "var(--shelf-background) var(--showcase-action)";
     element.append(swatch);
     const { backgroundImage, backgroundColor } = getComputedStyle(swatch);
     swatch.remove();
@@ -17,6 +17,8 @@ test("the bookcase keeps the cloud palette, shared serif title and action color"
   const shelf = page.getByRole("region", { name: "立体书架", exact: true });
   await expect(shelf.locator("[data-book-camera]")).toHaveCSS("background-image", palette.backgroundImage);
   await expect(shelf.getByRole("group", { name: "选择图书" }).getByRole("button", { pressed: true })).toHaveCSS("font-family", font);
+  const scene = await shelf.locator("[data-book-shelf]").evaluate((el) => getComputedStyle(el, "::before").backgroundImage);
+  expect(scene).toContain("academy-city-landscape.webp");
   const launch = shelf.getByRole("button", { name: "翻开试读", exact: true });
   await expect(launch).toHaveCSS("background-color", palette.backgroundColor);
   await expect(launch).toHaveCSS("border-radius", "999px");

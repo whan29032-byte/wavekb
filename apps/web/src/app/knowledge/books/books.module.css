@@ -6,11 +6,11 @@
 
 .shelf {
   display: grid;
-  inline-size: min(100%, 84rem);
+  inline-size: min(100% - 2 * var(--site-gutter), var(--site-content));
   gap: 1rem;
   margin-inline: auto;
   scroll-margin-block-start: calc(var(--site-header-height) + 1rem);
-  padding: clamp(2rem, 5vw, 4rem) var(--site-gutter);
+  padding-block: clamp(2rem, 5vw, 4rem);
 }
 
 .shelfHeader {
