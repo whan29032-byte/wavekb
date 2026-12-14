@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { verifyGuestHomeAccount } from "./guest-home-steps";
 
 test("privacy and terms are public, connected to the footer and readable without horizontal overflow", async ({ page }) => {
   const errors: string[] = [];
@@ -21,9 +22,8 @@ test("guests use the original registration flow without separate free membership
   const learning = page.getByRole("main").getByRole("navigation", { name: "订阅", exact: true });
   await expect(learning.getByRole("link", { name: /^会员方案/ })).toHaveAttribute("href", "/subscribe");
   await expect(page.getByRole("link", { name: /免费会员/ })).toHaveCount(0);
-  const header = page.getByRole("banner");
-  if (page.viewportSize()!.width < 960) await header.getByRole("button", { name: "展开主导航", exact: true }).click();
-  await header.getByRole("link", { name: "登录", exact: true }).click();
+  const login = await verifyGuestHomeAccount(page);
+  await login.click();
   await page.getByRole("link", { name: "创建账号", exact: true }).click();
   await expect(page).toHaveURL(/\/register$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("加入学园都市");

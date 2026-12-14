@@ -452,7 +452,8 @@ describe("mentor payment reliability", () => {
     claims = [{ ...claim, status: "confirmed" }];
     fireEvent.click(screen.getByRole("button", { name: "刷新付款状态" }));
     await screen.findByText("导师已确认");
-    expect(boundary.router.refresh).toHaveBeenCalledOnce();
+    // The effect refreshes server-owned rights after the confirmed label renders.
+    await waitFor(() => expect(boundary.router.refresh).toHaveBeenCalledOnce());
   });
 
   it("opens the right order for renewals and sends unmatched claims to the service list", async () => {
