@@ -209,3 +209,24 @@ it("names the instructor in the picker and shows voice-specific guidance", () =>
   expect(panel.textContent).toContain("预约方式");
   expect(panel.textContent).not.toMatch(/用文字说明|数浪分歧/);
 });
+
+it("only remembers same-tab course visits, including keyboard activation", () => {
+  const setItem = vi.fn();
+  vi.stubGlobal("sessionStorage", { setItem, getItem: () => null });
+  const stopNavigation = (event: MouseEvent) => event.preventDefault();
+  document.addEventListener("click", stopNavigation);
+  try {
+    render(<CourseCatalog courses={buildCourseCatalog(grouped, catalog)} />);
+    const link = screen.getByRole("link", { name: "查看方案" });
+    for (const options of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+      fireEvent.click(link, options);
+    }
+    expect(setItem).not.toHaveBeenCalled();
+    fireEvent.click(link, { button: 0, detail: 0 });
+    expect(setItem).toHaveBeenCalledOnce();
+    expect(JSON.parse(setItem.mock.calls[0][1])).toEqual({ offerId: firstOfferId, y: window.scrollY });
+  } finally {
+    document.removeEventListener("click", stopNavigation);
+    vi.unstubAllGlobals();
+  }
+});

@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- Course covers are managed Supabase URLs with a local runtime fallback. */
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { resolveSelection, type CourseSelection } from "@/lib/mentor/course-selection";
@@ -59,7 +59,9 @@ function CoursePanel({ course, availability, instructor, onSelect }: {
   const purchase = useRef<HTMLAnchorElement>(null);
   const offerId = instructor?.offer_id;
   // The URL restores the selection. Only a visit from this tab restores focus and scroll.
-  function rememberPosition() {
+  function rememberPosition(event: MouseEvent<HTMLAnchorElement>) {
+    // A modified click opens another tab or window. Keep this tab’s return position untouched.
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     try {
       sessionStorage.setItem(courseReturnKey, JSON.stringify({ offerId, y: window.scrollY }));
     } catch { /* Private browsing may disable session storage. */ }
@@ -133,7 +135,7 @@ function CoursePanel({ course, availability, instructor, onSelect }: {
               </p>
             </div>
             <Button asChild size="large" variant={status === "open" ? "primary" : "secondary"}>
-              <Link ref={purchase} onNavigate={rememberPosition} href={`/mentors/${encodeURIComponent(instructor.mentor_id)}?offer=${encodeURIComponent(instructor.offer_id)}${courseQuery}`}>{status === "open" ? "立即查看并购买" : "查看方案"}</Link>
+              <Link ref={purchase} onClick={rememberPosition} href={`/mentors/${encodeURIComponent(instructor.mentor_id)}?offer=${encodeURIComponent(instructor.offer_id)}${courseQuery}`}>{status === "open" ? "立即查看并购买" : "查看方案"}</Link>
             </Button>
           </footer>
         </> : (
