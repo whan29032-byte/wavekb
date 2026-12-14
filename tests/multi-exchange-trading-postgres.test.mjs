@@ -246,34 +246,37 @@ test("legacy Binance data migrates in place and credentials remain shared until 
   }
 });
 
+async function addSecondPublicAccount(database) {
+  const migrated = await database.query(
+    "select credential_set_id from public.exchange_connections where id = $1",
+    [connectionOne],
+  );
+  await database.query(`
+    insert into public.exchange_connections (
+      id, owner_id, exchange, market, label, public_enabled, status,
+      api_key_last_four, read_only_ack_at, started_at, last_synced_at,
+      public_amounts_consented_at, provider, credential_set_id,
+      account_label, account_identifier_mask, account_currency,
+      capabilities, equity_tracking_started_at, sync_status
+    ) values (
+      $1, $2, 'binance', 'usdm_futures', 'Second public account', true, 'active',
+      'EFGH', now(), now() - interval '5 days', now() - interval '4 minutes',
+      now() - interval '5 days', 'binance', $3, 'Second public account',
+      '••••EFGH', 'USDT', '{}'::jsonb, now() - interval '5 days', 'idle'
+    )
+  `, [connectionTwo, ownerOne, migrated.rows[0].credential_set_id]);
+  await database.query(`
+    insert into public.trading_return_summaries (
+      connection_id, owner_id, return_factor, sample_count, updated_at,
+      current_equity_usdt, cumulative_profit_usdt
+    ) values ($1, $2, 1.1, 2, now() - interval '4 minutes', 500, 50)
+  `, [connectionTwo, ownerOne]);
+}
+
 test("public leaderboard keeps its response shape and aggregates opted-in connections into one user row", async () => {
   const database = await migratedDatabase();
   try {
-    const migrated = await database.query(
-      "select credential_set_id from public.exchange_connections where id = $1",
-      [connectionOne],
-    );
-    await database.query(`
-      insert into public.exchange_connections (
-        id, owner_id, exchange, market, label, public_enabled, status,
-        api_key_last_four, read_only_ack_at, started_at, last_synced_at,
-        public_amounts_consented_at, provider, credential_set_id,
-        account_label, account_identifier_mask, account_currency,
-        capabilities, equity_tracking_started_at, sync_status
-      ) values (
-        $1, $2, 'binance', 'usdm_futures', 'Second public account', true, 'active',
-        'EFGH', now(), now() - interval '5 days', now() - interval '4 minutes',
-        now() - interval '5 days', 'binance', $3, 'Second public account',
-        '••••EFGH', 'USDT', '{}'::jsonb, now() - interval '5 days', 'idle'
-      )
-    `, [connectionTwo, ownerOne, migrated.rows[0].credential_set_id]);
-    await database.query(`
-      insert into public.trading_return_summaries (
-        connection_id, owner_id, return_factor, sample_count, updated_at,
-        current_equity_usdt, cumulative_profit_usdt
-      ) values ($1, $2, 1.1, 2, now() - interval '4 minutes', 500, 50)
-    `, [connectionTwo, ownerOne]);
-
+    await addSecondPublicAccount(database);
     const leaderboard = await database.query(
       "select * from public.list_trading_leaderboard('realtime', 50) where user_id = $1",
       [ownerOne],
@@ -288,6 +291,98 @@ test("public leaderboard keeps its response shape and aggregates opted-in connec
     ].sort());
   } finally {
     await database.close();
+  }
+});
+
+test("multi-account public equity respects admin overrides without reweighting performance or exposing other accounts", async () => {
+  const db = new PGlite();
+  const script = (name) => fs.readFile(new URL(`../supabase/migrations/${name}.sql`, import.meta.url), "utf8");
+  const board = async () => (await db.query("select * from public.list_trading_leaderboard('realtime', 50)")).rows;
+  const setDisplay = (value) => db.query(
+    "select public.admin_set_exchange_display_equity($1, $2, $3, 'display test')", [ownerTwo, connectionOne, value],
+  );
+  try {
+    await createLegacyDatabase(db);
+    await db.exec(`
+      alter table public.profiles add column role text default 'member';
+      update public.profiles set role = 'admin' where id = '${ownerTwo}';
+      create table public.user_moderation_audit (
+        actor_id uuid, target_id uuid, action text, reason text, before_state jsonb, after_state jsonb
+      );
+    `);
+    await db.exec(await script("202610080001_admin_custom_trading_display"));
+    await setDisplay("777.12");
+    assert.equal(Number((await board())[0].current_equity_usdt), 777.12);
+    await db.exec(await fs.readFile(migrationUrl, "utf8"));
+    await addSecondPublicAccount(db);
+    // Different returns make an unintended change to performance weights observable.
+    await db.query("update public.trading_return_summaries set return_factor = 1.2 where connection_id = $1", [connectionTwo]);
+    // A 14% return falls above the real weighted return (~13.1%) but below
+    // the incorrect return if the first connection were weighted at zero.
+    await db.exec(`
+      insert into public.exchange_credential_sets (id, owner_id, provider, label, status)
+      values ('${credentialTwo}', '${ownerTwo}', 'binance', 'Other owner', 'active');
+      insert into public.exchange_connections (
+        id, owner_id, label, provider, credential_set_id, account_label, account_identifier_mask,
+        account_currency, public_enabled, last_synced_at, public_amounts_consented_at, equity_tracking_started_at
+      ) values (
+        gen_random_uuid(), '${ownerTwo}', 'Other', 'binance', '${credentialTwo}', 'Other',
+        '••••2002', 'USDT', true, now(), now(), now()
+      );
+      insert into public.trading_return_summaries (
+        connection_id, owner_id, return_factor, sample_count, updated_at, current_equity_usdt, cumulative_profit_usdt
+      ) select id, owner_id, 1.14, 2, now(), 1140, 140 from public.exchange_connections where owner_id = '${ownerTwo}';
+    `);
+    const [leader, before] = await board();
+    assert.equal(leader.user_id, ownerTwo);
+    assert.equal(before.user_id, ownerOne);
+    assert.equal(Number(before.rank_no), 2);
+    const migration = await script("202612140001_restore_public_trading_equity");
+    await assert.rejects(db.exec(migration), /public_trading_equity_requires_academy_schema/);
+    await db.exec("rollback");
+    assert.deepEqual(await board(), [leader, before]);
+    // Model the expected marker without loading the unrelated Academy commerce schema.
+    await db.exec(`create or replace function public.wavekb_schema_version() returns text language sql stable
+      as $$ select '202611290007'::text $$;`);
+    await db.exec(migration);
+    const [first, after] = await board();
+    assert.deepEqual(first, leader);
+    assert.deepEqual(after, { ...before, current_equity_usdt: "1277.12000000" });
+    assert.equal(Number(after.cumulative_profit_usdt), 150);
+    assert.equal((await db.query("select public.wavekb_schema_version() as marker")).rows[0].marker, "202612140001");
+    await db.exec("set role anon");
+    assert.deepEqual(await board(), [leader, after]);
+    await assert.rejects(setDisplay("1"), /permission denied/);
+    await db.exec("reset role; set role authenticated");
+    assert.deepEqual(await board(), [leader, after]);
+    await assert.rejects(setDisplay("1"), /permission denied/);
+    await db.exec("reset role");
+    await assert.rejects(setDisplay("-1"), /invalid_display_equity/);
+    await setDisplay("0");
+    assert.deepEqual(await board(), [leader, { ...before, current_equity_usdt: "500.00000000" }]);
+    await setDisplay(null);
+    assert.deepEqual(await board(), [leader, { ...before, current_equity_usdt: "1600.00000000" }]);
+    await setDisplay("777.12");
+    for (const condition of [
+      "public_enabled = false",
+      "public_amounts_consented_at = null",
+      "last_synced_at = now() - interval '7 hours'",
+      "data_hidden_at = now()",
+      "status = 'disabled'",
+      "status = 'error', last_error_code = 'exchange_sync_gap_too_large'",
+    ]) {
+      await db.exec("begin");
+      await db.query(`update public.exchange_connections set ${condition} where id = $1`, [connectionOne]);
+      const visible = (await board()).find(row => row.user_id === ownerOne);
+      assert.equal(Number(visible.current_equity_usdt), 500, condition);
+      await db.exec("rollback");
+      assert.deepEqual(await board(), [leader, after]);
+    }
+    const summary = await db.query("select current_equity_usdt from public.trading_return_summaries where connection_id=$1", [connectionOne]);
+    assert.equal(Number(summary.rows[0].current_equity_usdt), 1100);
+    assert.equal((await db.query("select * from public.user_moderation_audit where action='set_display_equity'")).rows.length, 4);
+  } finally {
+    await db.close();
   }
 });
 

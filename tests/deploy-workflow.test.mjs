@@ -76,12 +76,17 @@ sleep() { echo "drain-$1" >&2; }
   assert.equal(first.stderr.match(/receipt-verified/g)?.length, 1);
   assert.equal(first.stderr.match(/edge-probe/g)?.length, 8);
   assert.equal(first.stderr.match(/drain-60/g)?.length, 7);
-  for (const failure of [{ ACADEMY_BACKUP_RECEIPT: "" }, { FIXTURE_RECEIPT: "false" }, { FIXTURE_EDGE: "false" }, { FIXTURE_SCHEMA: "202611270004" }]) {
+  for (const failure of [
+    { ACADEMY_BACKUP_RECEIPT: "" }, { FIXTURE_RECEIPT: "false" }, { FIXTURE_EDGE: "false" }, { FIXTURE_SCHEMA: "202611270004" },
+    { GITHUB_SHA: "invalid" }, { DEPLOY_USER: "invalid user" }, { FIXTURE_SCHEMA: "202612140002" },
+  ]) {
     assert.notEqual(run(failure).status, 0, JSON.stringify(failure));
   }
-  const rerun = run({ FIXTURE_SCHEMA: "202611290007", ACADEMY_BACKUP_VERIFIED: "false", ACADEMY_BACKUP_RECEIPT: "" });
-  assert.equal(rerun.status, 0, rerun.stderr);
-  assert.equal(rerun.stderr.trim(), "edge-probe");
+  for (const marker of ["202611290007", "202612140001"]) {
+    const rerun = run({ FIXTURE_SCHEMA: marker, ACADEMY_BACKUP_VERIFIED: "false", ACADEMY_BACKUP_RECEIPT: "" });
+    assert.equal(rerun.status, 0, rerun.stderr);
+    assert.equal(rerun.stderr.trim(), "edge-probe");
+  }
 });
 
 test("full book and real image completion gates run before upload and before finalizing production without retries", () => {
@@ -604,6 +609,7 @@ test("backend markers preserve the Discord and BSC cutover and select the chart 
     "202611270003_public_strategy_snapshots.sql",
     "202611270004_public_strategy_publish.sql",
     "202611270005_strategy_marker_comments.sql",
+    "202612140001_restore_public_trading_equity.sql",
   ];
   const program = `set -eu
 schema_before="$WAVEKB_TEST_SCHEMA"
@@ -625,14 +631,17 @@ ${selection}`;
     ["202611240001", 17], ["202611240002", 18], ["202611250001", 19],
     // A legacy Discord draft marker keeps the existing replay of final Discord and wallet DDL.
     ["202611250002", 19], ["202611260001", 21], ["202611270001", 22], ["202611270002", 23],
-    ["202611270003", 24], ["202611270004", 25], ["202611270005", 26], ["202611290007", 26],
+    ["202611270003", 24], ["202611270004", 25], ["202611270005", 26], ["202611290007", 26], ["202612140001", 27],
   ]) {
     const result = spawnSync("bash", ["-s"], { input: program, env: { PATH: process.env.PATH, WAVEKB_TEST_SCHEMA: marker }, encoding: "utf8" });
     assert.equal(result.status, 0, `${marker}: ${result.stderr}`);
     const selected = result.stdout.split(/\r?\n/).filter((line) => line.startsWith("supabase/migrations/"));
     const expected = migrations.slice(offset);
     assert.deepEqual(selected, expected.map((name) => `supabase/migrations/${name}`), marker);
-    assert.equal(result.stdout.split("scripts/academy-commerce-cutover.sql").length - 1, marker === "202611290007" ? 0 : 1, marker);
+    assert.equal(result.stdout.split("scripts/academy-commerce-cutover.sql").length - 1, marker >= "202611290007" ? 0 : 1, marker);
+    if (marker < "202611290007") {
+      assert.ok(result.stdout.indexOf("scripts/academy-commerce-cutover.sql") < result.stdout.indexOf("202612140001_restore_public_trading_equity.sql"));
+    }
   }
   for (const marker of ["", "202609090001", "202610100006", "202611280001", "invalid"]) {
     const result = spawnSync("bash", ["-s"], { input: program, env: { PATH: process.env.PATH, WAVEKB_TEST_SCHEMA: marker }, encoding: "utf8" });
