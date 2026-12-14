@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { LoginForm } from "./login-form";
@@ -34,4 +35,11 @@ it("rejects an external return after successful login",async()=>{
   vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response("{}",{status:200})));
   render(<LoginForm />);fireEvent.change(screen.getByLabelText("邮箱或 UID"),{target:{value:"12345"}});fireEvent.change(screen.getByLabelText("密码"),{target:{value:"short"}});fireEvent.click(screen.getByRole("button",{name:"登录"}));
   await waitFor(()=>expect(mocks.navigate).toHaveBeenCalledWith("/community/idea_sharing"));
+});
+
+it("keeps the pre-login form from sending credentials in the URL before scripts load", () => {
+  const doc = new DOMParser().parseFromString(renderToStaticMarkup(<LoginForm />), "text/html");
+  const form = doc.querySelector("form")!;
+  expect(form.method).toBe("post");
+  expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
 });

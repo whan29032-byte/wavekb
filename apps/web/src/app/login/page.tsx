@@ -24,6 +24,7 @@ export default async function LoginPage({ searchParams }: { searchParams?: Promi
         <Link className="font-semibold text-primary hover:underline" href="/recover">忘记密码</Link>
       </>}
     >
+      <noscript>请启用 JavaScript 后再使用邮箱或 UID 登录。</noscript>
       <Suspense><LoginForm /></Suspense>
       <SocialLoginForm returnPath={returnPath} error={socialError} />
     </AuthCard>

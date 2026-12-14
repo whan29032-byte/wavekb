@@ -7,6 +7,9 @@ import { installBrowserStorage } from "@/test/browser-storage";
 import { notifyIdentityChanged } from "@/lib/member/identity-events";
 import { playSocialTone, setSocialSound } from "@/hooks/use-social-sound";
 
+const route = vi.hoisted(() => ({ pathname: "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
+
 const fixture = vi.hoisted(() => ({ client: {} as Record<string, unknown>, uploads: [] as File[], reads: [] as number[], sends: [] as string[], rows: [] as DirectMessage[], connections: [] as FriendshipConnection[], conversations: [] as DirectConversation[], identities: [] as Record<string, unknown>[], audio: 0, tones: 0,
   students: [] as Record<string, unknown>[],
   actorId: "actor" as string | null, authChanged: (() => {}) as (event: string, session: { user: { id: string } } | null) => void, deferredFriends: null as (() => Promise<unknown>) | null,
@@ -33,6 +36,7 @@ async function openDesktop() {
   return screen.getByRole("region", { name: "与好友聊天" });
 }
 beforeEach(() => {
+  route.pathname = "/";
   installBrowserStorage(); localStorage.clear(); vi.useFakeTimers();
   setSocialSound(true);
   fixture.uploads = []; fixture.reads = []; fixture.sends = []; fixture.rows = [message(1)]; fixture.connections = []; fixture.conversations = []; fixture.identities = []; fixture.audio = 0;
@@ -376,4 +380,41 @@ it.each(["floating", "full-page"])("%s stages clipboard images without sending a
   fireEvent.drop(root.querySelector("form")!, { dataTransfer: { types: ["Files"], files: [new File(["text"], "notes.txt", { type: "text/plain" })], items: [] } });
   await tick(); expect(fixture.uploads).toEqual([file]); expect(fixture.sends).toEqual([]);
   expect(within(root as HTMLElement).getByRole("alert").textContent).toContain("PNG");
+});
+
+it.each(["/subscribe", "/courses", "/mentors", "/mentors/selected", "/membership", "/membership/plans"])(
+  "keeps the friends panel off purchase controls on %s, even after a refresh",
+  async (pathname) => {
+    route.pathname = pathname;
+    localStorage.setItem("wavekb:social-desktop:v2", JSON.stringify({ userId: "actor", panel: { open: true, pinned: true } }));
+    const view = render(<SocialDesktop />);
+    await tick(9000);
+    expect(screen.queryByRole("region", { name: "好友与聊天" })).toBeNull();
+    route.pathname = "/community/idea_sharing";
+    view.rerender(<SocialDesktop />);
+    expect(screen.getByRole("region", { name: "好友与聊天" })).toBeDefined();
+  },
+);
+
+it("pauses floating chat reads during checkout and returns with the draft and closed panel intact", async () => {
+  const view = render(<SocialDesktop />);
+  await tick();
+  fireEvent.click(within(screen.getByRole("region", { name: "好友与聊天" })).getByRole("button", { name: "关闭" }));
+  act(() => { window.dispatchEvent(new CustomEvent("wavekb:open-chat", { detail: { conversation } })); });
+  await tick();
+  const chat = screen.getByRole("region", { name: "与好友聊天" });
+  fireEvent.change(within(chat).getByRole("textbox"), { target: { value: "留给好友的草稿" } });
+  route.pathname = "/membership";
+  view.rerender(<SocialDesktop />);
+  expect(screen.queryByRole("region", { name: "与好友聊天" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /打开好友面板/ })).toBeNull();
+  fixture.rows = [message(1), message(2)];
+  await tick(9000);
+  expect(fixture.reads).not.toContain(2);
+  route.pathname = "/friends";
+  view.rerender(<SocialDesktop />);
+  await tick();
+  expect(screen.getByRole("button", { name: /打开好友面板/ })).toBeDefined();
+  expect(screen.getByDisplayValue("留给好友的草稿")).toBeDefined();
+  expect(fixture.reads).toContain(2);
 });
