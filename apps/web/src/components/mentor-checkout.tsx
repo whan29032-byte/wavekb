@@ -9,6 +9,7 @@ import { Button, Field, FieldMessage, Input, Label } from "@wavekb/ui";
 import { createClient } from "@/lib/supabase/client";
 import { getMyMentorOfferQuote, isDefiniteMentorCheckoutFailure, submitManualMentorPayment, type MentorOfferQuote, type MembershipMentorQuote } from "@/lib/mentor/client-repository";
 import { isPurchasableMentorOffer } from "@/lib/mentor/offer-eligibility";
+import styles from "./checkout.module.css";
 import { MentorPaymentSummary, useBuyerMentorClaims } from "@/components/mentor-payment-status";
 
 const retiredRecipientMessage = "导师的收款地址已变更或停用。若已转账，请联系导师核对原转账，勿重复转账。";
@@ -75,9 +76,12 @@ function transferPinMatches(key: string, raw: string) {
 export function MentorOfferComparison({ offers, selectedOfferId, onSelect, blockedReason }: { offers: MentorOffer[]; selectedOfferId: string; onSelect: (offerId: string) => void; blockedReason: string }) {
   const activeOffers = offers.filter((offer) => offer.active !== false);
   return <section className="grid gap-4 rounded-xl border bg-surface p-5 md:p-6" aria-label="辅导方案比较">
-    <header className="grid gap-2"><h2 className="text-xl font-semibold">查看与比较辅导方案</h2><p className="text-sm leading-6 text-muted-foreground">可以切换查看现有方案；此处显示目录原价，不是新的付款报价，切换不会创建或修改订单。</p></header>
-    <p role="note" className="rounded-lg bg-muted p-3 text-sm leading-6">{blockedReason}核对完成前不展示收款信息，也不能发起新的付款声明；请勿重复转账。</p>
-    {activeOffers.length ? <fieldset className="grid gap-3"><legend className="text-sm font-semibold">服务方案（仅比较）</legend>{activeOffers.map((offer) => <label key={offer.id} className={`grid min-h-11 cursor-pointer gap-2 rounded-xl border p-4 ${selectedOfferId === offer.id ? "border-primary ring-2 ring-primary/15" : "hover:border-primary/45"}`}><span className="flex flex-wrap items-start gap-3"><input type="radio" name="mentor-offer-comparison" value={offer.id} checked={selectedOfferId === offer.id} onChange={() => onSelect(offer.id)} className="mt-1 accent-primary" /><span className="min-w-0 flex-1 basis-40"><strong className="block">{offer.name}</strong><span className="mt-1 block text-sm leading-6 text-muted-foreground">{offer.description || `有效期 ${offer.duration_days} 天，每周可提问 ${offer.weekly_questions} 次。`}</span></span><strong className="ml-7 break-words tabular-nums sm:ml-0">目录原价 {formatMentorPrice(offer.price_cents, offer.currency)}</strong></span><span className="ml-7 text-xs text-muted-foreground">有效期 {offer.duration_days} 天，每周 {offer.weekly_questions} 次</span></label>)}</fieldset> : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">这位导师暂未开放可购买方案；原付款记录仍保留，请继续核对。</p>}
+    <details>
+      <summary className="min-h-11 cursor-pointer py-2 text-lg font-semibold">查看与比较辅导方案</summary>
+      <p className="my-3 text-sm leading-6 text-muted-foreground">此处显示目录原价，不是新的付款报价，切换不会创建或修改订单。</p>
+      <p role="note" className="mb-3 rounded-lg bg-muted p-3 text-sm leading-6">{blockedReason}核对完成前不展示收款信息，也不能发起新的付款声明。请勿重复转账。</p>
+      {activeOffers.length ? <fieldset className="grid gap-3"><legend className="text-sm font-semibold">服务方案（仅比较）</legend>{activeOffers.map((offer) => <label key={offer.id} className={`grid min-h-11 cursor-pointer gap-2 rounded-xl border p-4 ${selectedOfferId === offer.id ? "border-primary ring-2 ring-primary/15" : "hover:border-primary/45"}`}><span className="flex flex-wrap items-start gap-3"><input type="radio" name="mentor-offer-comparison" value={offer.id} checked={selectedOfferId === offer.id} onChange={() => onSelect(offer.id)} className="mt-1 accent-primary" /><span className="min-w-0 flex-1 basis-40"><strong className="block">{offer.name}</strong><span className="mt-1 block text-sm leading-6 text-muted-foreground">{offer.description || `有效期 ${offer.duration_days} 天，每周可提问 ${offer.weekly_questions} 次。`}</span></span><strong className="ml-7 break-words tabular-nums sm:ml-0">目录原价 {formatMentorPrice(offer.price_cents, offer.currency)}</strong></span><span className="ml-7 text-xs text-muted-foreground">有效期 {offer.duration_days} 天，每周 {offer.weekly_questions} 次</span></label>)}</fieldset> : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">这位导师暂未开放可购买方案；原付款记录仍保留，请继续核对。</p>}
+    </details>
   </section>;
 }
 
@@ -420,7 +424,11 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, payme
     </section>
     <MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} />
   </div>;
-  if (pendingClaims.length || claims.pendingOrders.length || claims.error || uncertain) return <div className="grid gap-4"><MentorOfferComparison offers={activeOffers} selectedOfferId={chosenOfferId} onSelect={setOfferId} blockedReason={claims.error ? "付款状态暂时无法核实，请先重新查询。" : uncertain ? "上次付款请求的结果尚未核实，请先核对原请求。" : "你已有待核对付款，请继续处理原订单。"} />{uncertain ? <section className="grid gap-3 rounded-xl border bg-surface p-5"><p role="alert" className="text-sm text-destructive">{error}</p>{attempt?.requestId && attempt.offerId && attempt.paymentMethodId ? <><p className="text-sm text-muted-foreground">付款声明采用同一请求编号核对；网络恢复后重试不会创建重复订单或要求再次转账。</p><Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={status === "submitting" || Boolean(claims.error)} onClick={() => void submitAttempt(attempt)}>{status === "submitting" ? "正在核对原请求" : "核对并重试原付款声明"}</Button></> : <p className="text-sm text-muted-foreground">如有原订单，请在下方补交声明；没有记录的旧提交请联系导师核实，不要再次转账。</p>}</section> : null}<MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} /></div>;
+  if (pendingClaims.length || claims.pendingOrders.length || claims.error || uncertain) return <div className="grid gap-4">
+    {uncertain ? <section className="grid gap-3 rounded-xl border bg-surface p-5"><p role="alert" className="text-sm text-destructive">{error}</p>{attempt?.requestId && attempt.offerId && attempt.paymentMethodId ? <><p className="text-sm text-muted-foreground">付款声明采用同一请求编号核对；网络恢复后重试不会创建重复订单或要求再次转账。</p><Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={status === "submitting" || Boolean(claims.error)} onClick={() => void submitAttempt(attempt)}>{status === "submitting" ? "正在核对原请求" : "核对并重试原付款声明"}</Button></> : <p className="text-sm text-muted-foreground">如有原订单，请在下方补交声明；没有记录的旧提交请联系导师核实，不要再次转账。</p>}</section> : null}
+    <MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} />
+    <MentorOfferComparison offers={activeOffers} selectedOfferId={chosenOfferId} onSelect={setOfferId} blockedReason={claims.error ? "付款状态暂时无法核实，请先重新查询。" : uncertain ? "上次付款请求的结果尚未核实，请先核对原请求。" : "你已有待核对付款，请继续处理原订单。"} />
+  </div>;
   if (paymentMethodsError) return <MentorPaymentSummary claims={claims.claims} pendingOrders={claims.pendingOrders} error={claims.error} refresh={claims.refresh} onOrderResolved={orderResolved} />;
   if (transferProblem || (transfer && !pin) || pinUnavailable || pinQuoteChanged) return <section className="grid gap-3 rounded-xl border bg-surface p-5">
     <p role="alert" className="text-sm text-destructive">
@@ -436,43 +444,80 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, payme
   if (status === "submitted") return <section className="grid gap-4 rounded-xl border border-primary/30 bg-primary/8 p-6"><CheckCircle aria-hidden size={30} weight="duotone" className="text-primary" /><div><h2 className="text-xl font-semibold">付款声明已提交</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">声明不代表已到账。导师核实收款后才发放权益并创建专属会话，确认前请勿重复转账。</p></div><Button asChild variant="secondary" className="min-h-11 w-fit"><Link href="/tutoring">查看我的辅导</Link></Button></section>;
 
   return (
-    <form className="grid gap-6 rounded-xl border bg-surface p-5 md:p-6" onSubmit={submit}>
-      <header className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><LockKey aria-hidden size={20} weight="duotone" /></span><div><h2 className="text-xl font-semibold">选择辅导方案</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">付款由你直接转给{mentorName}。平台只记录声明，导师确认后才发放权益。</p></div></header>
-      <fieldset className="grid gap-3" disabled={Boolean(pin) || status === "submitting"}><legend className="text-sm font-semibold">服务方案</legend>{activeOffers.map((offer) => <label key={offer.id} className={`grid cursor-pointer gap-2 rounded-xl border p-4 ${offerId === offer.id ? "border-primary ring-2 ring-primary/15" : "hover:border-primary/45"}`}><span className="flex items-start gap-3"><input type="radio" name="mentor-offer" value={offer.id} checked={offerId === offer.id} onChange={() => { if (offer.id !== offerId) setQuoteResult(null); setOfferId(offer.id); }} className="mt-1 accent-primary" /><span className="min-w-0 flex-1"><strong className="block">{offer.name}</strong><span className="mt-1 block text-sm leading-6 text-muted-foreground">{offer.description || `有效期 ${offer.duration_days} 天，每周可提问 ${offer.weekly_questions} 次。`}</span></span><strong className="shrink-0 tabular-nums">原价 {formatMentorPrice(offer.price_cents, offer.currency)}</strong></span><span className="ml-7 text-xs text-muted-foreground">有效期 {offer.duration_days} 天，每周 {offer.weekly_questions} 次</span></label>)}</fieldset>
-      <fieldset className="grid gap-3">
-        <legend className="text-sm font-semibold">导师 USDT 收款网络</legend>
-        <div className="flex flex-wrap gap-3">
-          {availableMethods.map((method) => (
-            <label key={method.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border px-4 py-2 text-sm hover:border-primary focus-within:ring-2 focus-within:ring-ring has-[:checked]:border-primary">
-              <input type="radio" name="mentor-payment-method" value={method.id} checked={methodId === method.id}
-                disabled={Boolean(pin) || status === "submitting"}
-                onChange={() => { setMethodId(method.id); setCopyStatus(""); }} className="accent-primary" />
-              <strong>USDT {method.network}</strong>
+    <form className={styles.columns} onSubmit={submit}>
+      <div className={styles.options}>
+        <header>
+          <h2 className="text-xl font-semibold">选择辅导方案</h2>
+          <p className="text-sm leading-6 text-muted-foreground">付款由你直接转给{mentorName}。平台只记录声明，导师确认后才发放权益。</p>
+        </header>
+        <fieldset className="grid gap-3" disabled={Boolean(pin) || status === "submitting"}>
+          <legend className="sr-only">服务方案</legend>
+          {activeOffers.map(offer => (
+            <label key={offer.id} className={styles.offer}>
+              <input type="radio" name="mentor-offer" value={offer.id} checked={offerId === offer.id}
+                onChange={() => { if (offer.id !== offerId) setQuoteResult(null); setOfferId(offer.id); }} className="accent-primary" />
+              <span className={styles.offerInfo}>
+                <span>
+                  <strong>{offer.name}</strong>
+                  <span className="text-sm tabular-nums text-muted-foreground">原价 {formatMentorPrice(offer.price_cents, offer.currency)}</span>
+                </span>
+                <span className="text-sm">有效期 {offer.duration_days} 天，每周 {offer.weekly_questions} 次</span>
+                {offer.description && <span className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{offer.description}</span>}
+              </span>
             </label>
           ))}
-        </div>
-        {selectedMethod && verifiedTransfer ? <div className="grid gap-2">
-          <p className="text-sm text-muted-foreground">{selectedMethod.network === "TRC20" ? "TRON" : "BNB Smart Chain"} 收款地址</p>
-          <p className="break-all rounded-lg bg-muted p-3 font-mono text-sm">{selectedMethod.account_value}</p>
-          <p className="text-xs text-muted-foreground">请使用当前浏览器提交付款声明，便于核对本次地址和金额。</p>
-          <Button type="button" variant="secondary" size="small" className="min-h-11 w-fit" onClick={copyAccount}><Copy aria-hidden size={16} />复制收款地址</Button>
-          {copyStatus ? <p role="status" className="text-xs text-muted-foreground">{copyStatus}</p> : null}
-        </div> : null}
-      </fieldset>
-      <Field><Label htmlFor="mentor-payment-note">付款备注或转账编号（可选）</Label><Input className="min-h-11" id="mentor-payment-note" value={buyerNote} onChange={(event) => setBuyerNote(event.target.value)} maxLength={1000} placeholder="填写便于导师核对的转账信息" /></Field>
-      <section aria-label="服务端付款报价" className="rounded-lg border p-3 text-sm">
-        {quote ? <><p>本次应付：<strong>{formatMentorPrice(quote.price_cents, quote.currency)}</strong></p>{quote.discount_bps > 0 ? <p className="mt-1 text-muted-foreground">原价 {formatMentorPrice(quote.base_price_cents, quote.currency)} · 有效会员优惠 {quote.discount_bps / 100}%（{(10000 - quote.discount_bps) / 1000} 折）</p> : null}<p className="mt-1 text-xs text-muted-foreground">以服务器核实的当前权益报价转账；成功创建订单后金额冻结，不随之后的会员变更重算。</p></> : <p role={quoteError ? "alert" : "status"}>{quoteError || "正在核实服务器报价，请勿按原价先行转账。"}</p>}
+        </fieldset>
+      </div>
+      <section aria-label="导师付款" className={styles.summary}>
+        <header>
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <LockKey aria-hidden size={20} weight="duotone" className="shrink-0 text-primary" />
+            {pin ? "核对转账信息" : "确认辅导费用"}
+          </h2>
+          <p className="text-sm text-muted-foreground">{mentorName} · {selectedOffer?.name}</p>
+        </header>
+        <section aria-label="服务端付款报价" aria-live="polite" className="grid gap-1 border-y py-3 text-sm">
+          {quote ? <>
+            <p>本次应付<strong className={styles.amount}>{formatMentorPrice(quote.price_cents, quote.currency)}</strong></p>
+            {quote.discount_bps > 0 && <p className="text-muted-foreground">原价 {formatMentorPrice(quote.base_price_cents, quote.currency)} · 有效会员优惠 {quote.discount_bps / 100}%（{(10000 - quote.discount_bps) / 1000} 折）</p>}
+            <p className="text-xs leading-5 text-muted-foreground">以当前核实的权益报价转账，订单创建后金额固定。</p>
+          </> : <p role={quoteError ? "alert" : "status"}>{quoteError || "正在核实服务器报价，请勿按原价先行转账。"}</p>}
+        </section>
+        <fieldset className="grid gap-3">
+          <legend className="text-sm font-semibold">导师 USDT 收款网络</legend>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8.5rem,100%),1fr))] gap-2">
+            {availableMethods.map((method) => (
+              <label key={method.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-control border px-3 py-2 text-sm hover:border-primary focus-within:ring-2 focus-within:ring-ring has-[:checked]:border-primary has-[:checked]:bg-primary-selected">
+                <input type="radio" name="mentor-payment-method" value={method.id} checked={methodId === method.id}
+                  disabled={Boolean(pin) || status === "submitting"}
+                  onChange={() => { setMethodId(method.id); setCopyStatus(""); }} className="accent-primary" />
+                <strong>USDT {method.network}</strong>
+              </label>
+            ))}
+          </div>
+          {selectedMethod && verifiedTransfer ? <div className="grid gap-2" data-mentor-recipient="">
+            <p className="text-sm text-muted-foreground">{selectedMethod.network === "TRC20" ? "TRON" : "BNB Smart Chain"} 收款地址</p>
+            <p className="break-all rounded-lg bg-muted p-3 font-mono text-sm">{selectedMethod.account_value}</p>
+            <p className="text-xs text-muted-foreground">请使用当前浏览器提交付款声明，便于核对本次地址和金额。</p>
+            <Button type="button" variant="secondary" size="small" className="min-h-11 w-fit" onClick={copyAccount}><Copy aria-hidden size={16} />复制收款地址</Button>
+            {copyStatus ? <p role="status" className="text-xs text-muted-foreground">{copyStatus}</p> : null}
+          </div> : null}
+        </fieldset>
+        {verifiedTransfer && <Field><Label htmlFor="mentor-payment-note">付款备注或转账编号（可选）</Label><Input className="min-h-11" id="mentor-payment-note" value={buyerNote} onChange={(event) => setBuyerNote(event.target.value)} maxLength={1000} placeholder="填写便于导师核对的转账信息" /></Field>}
+        {verifiedTransfer && <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground"><WarningCircle aria-hidden size={17} className="mt-0.5 shrink-0 text-primary" /><span>请先完成转账，再点击“我已付款”。点击后只会提交待核对声明，不代表平台已经确认到账。</span></div>}
+        {error ? <FieldMessage role="alert" className="rounded-lg border border-destructive/35 bg-destructive/10 p-3">{error}</FieldMessage> : null}
+        {pin ? (
+          <Button type="button" variant="secondary" disabled={status === "submitting"}
+            onClick={restartUnpaidAttempt}>确认未转账，重新选择方案或网络</Button>
+        ) : (
+          <Button type="button" size="large" disabled={!quote || !selectedOffer || !selectedMethod}
+            onClick={revealTransfer}>查看收款地址</Button>
+        )}
+        <Button type="submit" variant={verifiedTransfer ? "primary" : "ghost"} size={verifiedTransfer ? "large" : "small"}
+          disabled={status === "submitting" || !verifiedTransfer}>
+          {status === "submitting" ? "正在提交付款声明" : "我已付款，通知导师"}
+        </Button>
       </section>
-      <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground"><WarningCircle aria-hidden size={17} className="mt-0.5 shrink-0 text-primary" /><span>请先完成转账，再点击“我已付款”。点击后只会提交待核对声明，不代表平台已经确认到账。</span></div>
-      {error ? <FieldMessage role="alert" className="rounded-lg border border-destructive/35 bg-destructive/10 p-3">{error}</FieldMessage> : null}
-      {pin ? (
-        <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={status === "submitting"}
-          onClick={restartUnpaidAttempt}>确认未转账，重新选择方案或网络</Button>
-      ) : (
-        <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={!quote || !selectedOffer || !selectedMethod}
-          onClick={revealTransfer}>查看收款地址</Button>
-      )}
-      <Button type="submit" size="large" disabled={status === "submitting" || !verifiedTransfer}>{status === "submitting" ? "正在提交付款声明" : "我已付款，通知导师"}</Button>
     </form>
   );
 }

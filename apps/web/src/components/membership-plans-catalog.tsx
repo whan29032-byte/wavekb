@@ -79,7 +79,7 @@ export function MembershipPlansCatalog({ catalog, error = "", walletCatalog, wal
   }
   const walletOpen = wallet?.purchase_available === true;
   const plans = annualMembershipChoices(catalog?.plans ?? []);
-  const offers = <section className="grid min-w-0 content-start gap-4" aria-labelledby="paid-membership-title">
+  const offers = <section className="academy-plan-container grid min-w-0 content-start gap-4" aria-labelledby="paid-membership-title">
     <h2 id="paid-membership-title" className="sr-only">年度会员方案</h2>
     {!catalog ? <p role="alert" className="text-sm leading-6 text-academy-muted">{error || "暂时无法读取公开会员方案，请稍后重新打开本页。"}</p>
       : plans.length ? <div className="academy-plan-grid">{plans.map(({ plan, price }) => {

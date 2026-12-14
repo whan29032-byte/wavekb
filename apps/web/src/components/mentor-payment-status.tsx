@@ -136,8 +136,8 @@ export function MentorPaymentSummary({ claims, pendingOrders = [], error, refres
   const unresolvedCount = unresolvedClaims.length + pendingOrders.length;
   return <section className="grid gap-3 rounded-xl border bg-surface p-5" aria-label="付款待核对摘要">
     <h2 className="text-xl font-semibold">{error ? "付款状态暂时无法核实" : `${unresolvedCount} 项待核对付款`}</h2>
-    <p className="text-sm leading-6 text-muted-foreground">{error ? "请先重新查询付款状态；在核实前请勿重复转账或提交。" : "包含已提交的付款声明或尚未提交声明的待处理订单。完整状态和历史记录请在“我的辅导”中查看。"}</p>
-    {unresolvedClaims.map((claim) => <article key={claim.id} className="grid gap-1 rounded-lg border p-3"><strong className="text-sm">待导师核对</strong><OrderTerms order={claim.order} /><span className="text-xs text-muted-foreground">提交时间：<time dateTime={claim.submitted_at}>{new Date(claim.submitted_at).toLocaleString("zh-CN")}</time></span></article>)}
+    <p className="text-sm leading-6 text-muted-foreground">{error ? "请先重新查询付款状态；在核实前请勿重复转账或提交。" : "请先核对原订单，勿重复转账。完整记录可在「我的辅导」查看。"}</p>
+    {unresolvedClaims.map((claim) => <article key={claim.id} className="grid gap-2 rounded-lg border border-primary/40 bg-primary-selected p-4"><strong className="text-base text-primary">待导师核对</strong><OrderTerms order={claim.order} /><span className="text-xs text-muted-foreground">提交时间：<time dateTime={claim.submitted_at}>{new Date(claim.submitted_at).toLocaleString("zh-CN")}</time></span></article>)}
     {pendingOrders.map((order) => <article key={order.id} className="grid gap-3 rounded-lg border p-3"><strong className="text-sm">原订单待补交声明</strong><OrderTerms order={order} /><PendingOrderRecovery order={order} refresh={refresh} onResolved={onOrderResolved} /></article>)}
     {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
     <div className="flex flex-wrap gap-3"><Button type="button" variant="secondary" className="min-h-11 w-fit" onClick={() => void refresh()}>{error ? "重试查询状态" : "刷新付款状态"}</Button><Link className="flex min-h-11 items-center self-center text-sm font-medium text-primary hover:underline" href="/tutoring">查看完整付款记录</Link></div>

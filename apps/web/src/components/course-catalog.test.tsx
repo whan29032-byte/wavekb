@@ -189,3 +189,23 @@ describe("CourseCatalog", () => {
     expect(screen.getByRole("img", { name: "服务器第一课课程封面" }).getAttribute("src")).toBe("/images/academy/course-default.png");
   });
 });
+
+it("keeps the instructor for a matching grouped link and fails closed for a removed offer", async () => {
+  const { resolveSelection } = await import("@/lib/mentor/course-selection");
+  const courses = buildCourseCatalog(grouped, catalog);
+  expect(resolveSelection(courses, {course: groupedId, offer: secondOfferId})?.instructor?.mentor_id).toBe(secondInstructorId);
+  expect(resolveSelection(courses, {course: sameTitleCourseId, offer: firstOfferId})).toBeNull();
+  expect(resolveSelection(courses, {offer: secondOfferId})).toBeNull();
+  expect(resolveSelection(courses, {offer: "offer-b"})?.index).toBe(2);
+  expect(resolveSelection(courses, {offer: "removed"})).toBeNull();
+});
+
+it("names the instructor in the picker and shows voice-specific guidance", () => {
+  const courses = buildCourseCatalog(ungrouped, catalog);
+  render(<CourseCatalog courses={[{...courses[0], title: "语音陪伴", description: ""}, courses[2]]} />);
+  const picker = screen.getByRole("combobox", {name: "选择课程"});
+  expect(within(picker).getByRole("option", { name: /语音陪伴 · 林澈/ })).toBeDefined();
+  const panel = screen.getByRole("article");
+  expect(panel.textContent).toContain("预约方式");
+  expect(panel.textContent).not.toMatch(/用文字说明|数浪分歧/);
+});

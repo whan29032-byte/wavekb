@@ -49,3 +49,14 @@ it.each([
   expect(screen.getByText("88 USDT 起")).toBeDefined();
   expect(screen.getByRole("link", { name: /查看方案/ }).getAttribute("href")).toBe("/mentors/mentor-1");
 });
+
+it("ties the lowest price to its service and lists the other available terms", () => {
+  const voice = { ...offer, name: "语音陪伴", id: "voice", price_cents: 1000, duration_days: 1 };
+  render(<MentorAcademyCatalog catalog={[{...mentor, specialties:["全部"], offers:[offer, voice]}]} />);
+  const terms = screen.getByText("10 USDT 起").parentElement!;
+  expect(terms.firstElementChild?.textContent).toBe("语音陪伴");
+  expect(terms.textContent).toContain("服务 1 天");
+  expect(terms.textContent).toContain("交易复盘");
+  expect(terms.textContent).toContain("128 USDT / 30 天");
+  expect(screen.queryByText("全部")).toBeNull();
+});

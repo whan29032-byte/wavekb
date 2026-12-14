@@ -48,30 +48,41 @@ export function MentorAcademyCatalog({ catalog, availability = {}, plans = [], e
             const StatusIcon = status === "open" ? CheckCircle : status === "closed" ? Clock : Info;
             const offers = mentor.offers.filter(isPurchasableMentorOffer);
             const startingOffer = offers.reduce<MentorOffer | null>((best, offer) => !best || offer.price_cents < best.price_cents ? offer : best, null);
+            const specialties = mentor.specialties.filter(value => value && value !== "全部");
+            const otherOffers = offers.filter(offer => offer !== startingOffer);
             return (
               <li key={mentor.mentor_id} className="min-w-0">
                 <Card asChild radius="panel" padding="none" className={cards.card}>
                   <article>
                     <header>
-                      <MentorAvatar name={mentor.display_name} url={mentor.avatar_url} />
+                      <MentorAvatar name={mentor.display_name} url={mentor.avatar_url} size="large" />
                       <div>
                         <h3>{mentor.display_name}</h3>
                         {mentor.verification_label && <p>{mentor.verification_label}</p>}
+                        {startingOffer && <p className={cards.availability} data-state={status}>
+                          <StatusIcon aria-hidden size={17} weight="bold" />
+                          {status === "closed" ? "暂未开放下单" : status === "open" ? "已开放下单" : "请在详情页核实下单状态"}
+                        </p>}
                       </div>
                     </header>
                     <div className={cards.expertise}>
-                      {mentor.headline && <p>{mentor.headline}</p>}
-                      {mentor.specialties.length > 0 && <p>{mentor.specialties.join(" · ")}</p>}
+                      {(mentor.headline || mentor.bio) && <p className="line-clamp-3">{mentor.headline || mentor.bio}</p>}
+                      {specialties.length > 0 && <p>{specialties.join(" · ")}</p>}
                       {mentor.languages.length > 0 && <p>授课语言　{mentor.languages.join("、")}</p>}
                     </div>
                     <div className={cards.terms}>
                       {startingOffer ? <>
-                        <p className={cards.availability} data-state={status}>
-                          <StatusIcon aria-hidden size={17} weight="bold" />
-                          {status === "closed" ? "暂未开放下单" : status === "open" ? "已开放下单" : "请在详情页核实下单状态"}
-                        </p>
+                        <strong className={cards.service}>{startingOffer.name}</strong>
                         <p className={cards.price}>{formatMentorPrice(startingOffer.price_cents)} 起</p>
                         <p>服务 {startingOffer.duration_days} 天 · 每周可提问 {startingOffer.weekly_questions} 次</p>
+                        {otherOffers.slice(0, 2).map(offer => (
+                          <div className={cards.other} key={offer.id}>
+                            <strong>{offer.name}</strong>
+                            <span>{formatMentorPrice(offer.price_cents)} / {offer.duration_days} 天</span>
+                            <span>每周可提问 {offer.weekly_questions} 次</span>
+                          </div>
+                        ))}
+                        {otherOffers.length > 2 && <p>另有 {otherOffers.length - 2} 项方案，可在详情查看。</p>}
                         {discount && status !== "closed" && <p className={cards.discount}>{discount}，以结算报价为准</p>}
                       </> : <p>暂未上架 USDT 方案</p>}
                     </div>
@@ -102,7 +113,7 @@ export function MentorAcademyCatalog({ catalog, availability = {}, plans = [], e
         <h2 id="tutoring-guide-title" className="text-xl font-semibold">一对一辅导说明</h2>
         <section>
           <h3 className="font-semibold">如何选方案？</h3>
-          <p>先看擅长方向，再比较起价对应的服务天数和每周提问次数。点「查看方案」了解服务详情。</p>
+          <p>先选择服务内容，再比较相应的价格、服务天数和每周提问次数。查看方案可了解具体安排。</p>
         </section>
         <section>
           <h3 className="font-semibold">会员有哪些优惠？</h3>
