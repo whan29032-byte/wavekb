@@ -21,7 +21,11 @@ const post: CommunityPost = {
 const meta = {
   title: "Member/Profile page", component: MemberProfileView,
   parameters: { layout: "fullscreen", nextjs: { navigation: { pathname: "/member/28419" } } },
-  decorators: [(Story) => <AcademyStoryFrame><Story /></AcademyStoryFrame>],
+  decorators: [(Story, { args }) => (
+    <AcademyStoryFrame accountNavigation={args.actorId ? <span className="text-sm text-muted-foreground">本地预览</span> : undefined}>
+      <Story />
+    </AcademyStoryFrame>
+  )],
   args: {
     profile, actorId: profile.id, social: { following: false, connection: null },
     personal: { points: 1240, reviews: 16, journals: 32, drafts: 3, analyses: 9 },

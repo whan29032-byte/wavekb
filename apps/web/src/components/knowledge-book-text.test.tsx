@@ -10,6 +10,10 @@ describe("reviewed book text", () => {
     expect([...container.querySelectorAll("p > span")].map(el => el.textContent)).toEqual([
       "首选浪形的回撤\n需要核对 61.8%。", "图 1-23", "例子中的 5-3-5 与 (A) 不变。",
     ]);
+    expect(container.querySelector("p > span > span")?.textContent).toBe("\n");
+    rerender(<KnowledgeBookText text={"The Elliott Wave\nPrinciple 61.8%"} reflow />);
+    expect(container.querySelector("p > span > span")).toBeNull();
+    expect(container.querySelector("p")?.textContent).toBe("The Elliott Wave\nPrinciple 61.8%");
     rerender(<KnowledgeBookText text={text} />);
     expect(container.querySelector("p")?.textContent).toEqual(text);
   });

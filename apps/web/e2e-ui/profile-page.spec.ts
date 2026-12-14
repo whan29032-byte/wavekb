@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 async function openProfile(page: Page, story: string) {
@@ -25,6 +26,10 @@ for (const width of [320, 390, 768, 1440]) {
     const actions = page.locator("[data-profile-actions]");
     await expect(actions.getByRole("link", { name: "编辑资料" })).toHaveAttribute("href", "/member/profile");
     await expect(page.getByRole("region", { name: "个人研究统计" })).toContainText("仅自己可见");
+    const output = process.env.PROFILE_CAPTURE_DIR;
+    if (output && (width === 390 || width === 1440)) {
+      await page.screenshot({ path: join(output, `profile-owner-${width}.png`), animations: "disabled" });
+    }
     const post = page.getByRole("link", { name: "发帖" });
     await post.press("Enter");
     await expect(page.getByRole("dialog").getByRole("link")).toHaveCount(4);
@@ -32,8 +37,11 @@ for (const width of [320, 390, 768, 1440]) {
     await expect(post).toBeFocused();
     await expect(actions.getByRole("link", { name: "开通 / 管理 VIP" })).toHaveCount(0);
     const shortcuts = page.getByRole("navigation", { name: "个人中心快捷入口" });
-    await expect(shortcuts.getByRole("link")).toHaveText(["我的会员"]);
-    await expect(shortcuts.getByRole("link")).toHaveAttribute("href", "/membership");
+    await expect(shortcuts.getByRole("link")).toHaveText(["我的会员", "会员订单", "我的辅导"]);
+    await expect(shortcuts.getByRole("link", { name: "我的会员" })).toHaveAttribute("href", "/membership");
+    await expect(shortcuts.getByRole("link", { name: "会员订单" })).toHaveAttribute("href", "/membership?view=orders#membership-orders");
+    await expect(shortcuts.getByRole("link", { name: "我的辅导" })).toHaveAttribute("href", "/tutoring");
+    for (const link of await shortcuts.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     if (width === 1440) {
       const edits = (await actions.getByRole("link", { name: "编辑资料" }).boundingBox())!;
       const workspace = (await actions.getByRole("link", { name: "交易工作台" }).boundingBox())!;
@@ -43,7 +51,7 @@ for (const width of [320, 390, 768, 1440]) {
     await openProfile(page, "visitor");
     await expect(actions.getByRole("link", { name: "关注" })).toHaveAttribute("href", "/login?next=%2Fmember%2F28419");
     await expect(page.getByRole("region", { name: "公开研究" }).getByRole("article")).toHaveCount(2);
-    await expect(page.getByText(/研究积分|我的好友|仅自己可见|编辑资料|我的会员/)).toHaveCount(0);
+    await expect(page.getByText(/研究积分|我的好友|仅自己可见|编辑资料|我的会员|会员订单|我的辅导/)).toHaveCount(0);
     await expect(page.getByRole("link", { name: "发帖" })).toHaveCount(0);
     await fits(page);
   });

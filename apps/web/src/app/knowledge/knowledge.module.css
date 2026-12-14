@@ -1,0 +1,75 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-inline: auto;
+  width: min(100%, 78rem);
+  padding: clamp(1.25rem, 3vw, 3rem) var(--site-gutter) 4rem;
+  gap: 1.5rem clamp(2rem, 5.5vw, 5rem);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.page > * { min-width: 0; }
+.heading, .page > [id="knowledge-search"] { grid-column: 1 / -1; }
+.heading, .heading nav, .heading nav a, .shelf header, .shelf header a, .guide h2, .guide a {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+.heading, .heading nav { flex-wrap: wrap; }
+.heading { justify-content: space-between; gap: .5rem 1.25rem; }
+.heading nav { gap: 0 clamp(.9rem, 2.6vw, 2rem); }
+.heading nav a, .shelf header a { color: var(--foreground-secondary); font-size: .9rem; min-height: 44px; }
+.page > [id="knowledge-search"] {
+  padding-block: 1.25rem .2rem;
+  border-block: 1px solid var(--border);
+}
+.page [id="knowledge-explorer-title"] {
+  position: absolute;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+}
+.page input[type="search"] {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  min-height: 3.5rem;
+  font-size: 1.0625rem;
+  padding-left: 2.8rem;
+}
+.shelf { scroll-margin-top: calc(var(--site-header-height) + 1rem); }
+.shelf header, .guide h2 { justify-content: space-between; min-height: 3.8rem; border-bottom: 1px solid var(--border); }
+.shelf header { flex-wrap: wrap; }
+.book {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(.75rem, 2vw, 1.6rem);
+  align-items: center;
+  padding-block: 1.125rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cover { position: relative; width: min(15vw, 4.25rem); aspect-ratio: .71; }
+.cover img { filter: drop-shadow(1px 3px 4px rgb(0 0 0 / .14)); }
+.meta, .guide small { font: 400 .8125rem/1.6 var(--font-ui); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.meta span { margin: 0 .25rem; }
+.book h3 { margin-top: .35em; font-size: clamp(1.0625rem, 1.65vw, 1.4rem); line-height: 1.48; text-wrap: pretty; }
+.guide { display: grid; gap: 1.75rem; }
+.guide a { min-height: 3rem; padding-block: .6rem; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); font-size: .95rem; line-height: 1.65; }
+.guide section a { gap: 1rem; padding-block: 1rem; font-weight: 550; }
+.guide section a > :nth-child(2) { flex: 1; }
+.guide small { display: block; }
+.number { font: italic 1.15rem var(--font-display); color: var(--muted-foreground); }
+.guide nav small { flex-shrink: 0; }
+.page :is(.book, .guide a, .heading nav a, .shelf header a):hover { color: var(--primary); text-decoration: underline; text-underline-offset: .24em; }
+@media (min-width: 58rem) {
+  .page { grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); }
+  .heading nav { margin-inline-start: auto; margin-inline-end: .5rem; }
+}
+@media (max-width: 43rem) {
+  .heading nav { order: 1; flex-basis: 100%; }
+  .heading nav a { font-size: .85rem; }
+  .book > svg { display: none; }
+  .book { grid-template-columns: auto minmax(0, 1fr); }
+  .page { row-gap: 1rem; }
+  .page > [id="knowledge-search"] { padding-top: 1rem; }
+}

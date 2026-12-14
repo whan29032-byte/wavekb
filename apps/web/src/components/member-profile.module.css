@@ -14,12 +14,13 @@
 }
 .summary { gap: .25rem 1rem; }
 .summary p { color: var(--muted-foreground); font-size: .875rem; font-variant-numeric: tabular-nums; }
-.publications { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); padding-inline: clamp(1rem,2vw,1.6rem); }
-.columns { display: grid; align-items: start; grid-template-columns: minmax(0,1fr) minmax(18rem, 29%); gap: 1.75rem; }
+.publications { border-block: 1px solid var(--border); }
+.columns { display: grid; align-items: start; grid-template-columns: minmax(0,1fr) minmax(18rem, 29%); gap: clamp(1.75rem, 5vw, 4.5rem); }
 .feed, .aside, .stats { display: grid; gap: 1rem; min-width: 0; grid-template-columns: minmax(0,1fr); }
 .row { justify-content: space-between; gap: .65rem; }
 .row h2 { scroll-margin-top: 6rem; }
-.empty, .stats { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: clamp(1rem,2vw,1.5rem); }
+.stats { padding: .8rem 0; border-block: 1px solid var(--border); }
+.empty { border-block: 1px solid var(--border); padding-block: 1.5rem; }
 .empty { color: var(--muted-foreground); font-size: .9375rem; line-height: 1.8; }
 .private { gap: .3rem; color: var(--muted-foreground); font-size: .8125rem; }
 .numbers { display: grid; gap: 1rem; grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -35,7 +36,20 @@
 .shortcuts svg { color: var(--primary); flex: none; }
 .shortcuts a:hover { color: var(--primary); text-decoration: underline; text-underline-offset: .3em; }
 .shortcuts a:focus-visible { outline: 2px solid var(--ring); outline-offset: .2rem; }
-.aside .shortcuts a { flex: 1; background: var(--primary-selected); color: var(--primary); padding: .55rem .8rem; }
+.shortcuts[data-orders] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-block: 1px solid var(--border);
+  padding-block: .5rem;
+}
+.shortcuts[data-orders] a { min-width: 0; padding: .5rem clamp(.5rem, 2.4vw, 2rem); border-radius: 0; }
+.shortcuts[data-orders] a + a { border-inline-start: 1px solid var(--border); }
+.shortcuts[data-orders] a:hover { background: var(--surface-subtle); }
+@media (max-width: 40rem) {
+  .shortcuts[data-orders] a { flex-direction: column; justify-content: center; font-size: .875rem; gap: .25rem; }
+  .shortcuts[data-orders] a svg:last-child { display: none; }
+}
 .shortcuts svg:last-child { margin-inline-start: auto; }
 .channel { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
 .channel summary { padding: 1rem clamp(1rem,2vw,1.5rem); cursor: pointer; color: var(--primary); font-weight: 600; }

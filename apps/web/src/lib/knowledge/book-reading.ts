@@ -1,5 +1,6 @@
 import type { KnowledgeAsset, KnowledgeBookIllustration, KnowledgeData } from "@wavekb/knowledge";
 import { UNIT_BOOK_ID, getKnowledgeBook, getKnowledgeBookCatalog, type KnowledgeBookCatalogEntry } from "./book-catalog";
+import { originalChapters } from "./reading-guide";
 import { readingTextToPlainText } from "./reading-text";
 
 export type BookSearchDocument = {
@@ -107,7 +108,9 @@ export function buildBookReadingModel(bookId: string, data: KnowledgeData): Book
   ]);
   return {
     book,
-    hero: { primaryHref: "#book-text", primaryLabel: "开始网页阅读" },
+    hero: originalSource && source.edition === 11 && pages.some(page => page.page === originalChapters[0].page)
+      ? { primaryHref: `#page-${originalChapters[0].page}`, primaryLabel: "从第一章读起" }
+      : { primaryHref: "#book-text", primaryLabel: "开始网页阅读" },
     searchDocuments: pages.filter((page) => !page.imageOnly).map((page) => ({
       id: `${book.id}::page::p${String(page.page).padStart(4, "0")}`,
       title: `第 ${page.page} 页`, text: normalizedText(readingTextToPlainText(page.text)), meta: originalSource ? `第${source.edition}版原书 PDF 第 ${page.page} 页` : "网页正文",

@@ -9,8 +9,14 @@ function assetUrl(assetPath: string) {
   return `${base}/${assetPath}`;
 }
 
-// Preserve extract text and whitespace. Sentence endings, captions and short
-// headings start new lines. The browser can wrap the other lines to fit.
+// Retain the source bytes in the DOM for original-line mode. A collapsed newline
+// between two Chinese characters otherwise becomes a visible space in Chromium.
+function softWraps(group: string) {
+  return group.split(/(?<=[\p{Script=Han}，、。！？：；）》」])([ \t]*\n[ \t]*)(?=[\p{Script=Han}，。！？、）》「（《])/u)
+    .map((part, index) => index % 2 ? <span key={index} className="[display:var(--book-soft-break,none)] whitespace-pre">{part}</span> : part);
+}
+
+// Sentence endings, captions and short headings start new lines.
 function flowingParagraph(text: string) {
   const lines = text.split("\n");
   const standalone = (line: string) => /^(?:图|表)\s*\d|^(?:\d+[.、](?!\d)|[一二三四五六七八九十]+、)|^.{1,12}（[\d-]+）$/.test(line);
@@ -24,7 +30,7 @@ function flowingParagraph(text: string) {
     }
   });
   return groups.map((group, i) => (
-    <span key={i} className="block [white-space:var(--book-wrap,normal)] not-first:mt-[var(--book-paragraph-gap,.8em)]">{group}</span>
+    <span key={i} className="block [white-space:var(--book-wrap,normal)] not-first:mt-[var(--book-paragraph-gap,.8em)]">{softWraps(group)}</span>
   ));
 }
 

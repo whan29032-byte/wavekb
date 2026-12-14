@@ -181,9 +181,9 @@
 
 .detailHeader .plate {
   place-items: center;
-  border-color: var(--showcase-border);
-  border-radius: var(--radius-panel);
-  background: var(--showcase-background);
+  border-color: var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--academy-night) url("/images/academy/academy-city-landscape.webp") center 68% / cover;
 }
 .detailHeader .cover { inline-size: min(72%, 15rem); }
 
@@ -194,7 +194,8 @@
   overflow-wrap: anywhere;
 }
 
-.detailCopy .title { font-size: clamp(2rem, 4.2vw, 3.65rem); }
+.editionNote { display: block; margin-block-start: .45rem; color: var(--muted-foreground); font: 500 1rem/1.6 var(--font-ui); }
+.detailCopy .title { font-size: clamp(1.875rem, 3.4vw, 2.75rem); line-height: 1.32; text-wrap: pretty; }
 
 .detailActions {
   display: flex;

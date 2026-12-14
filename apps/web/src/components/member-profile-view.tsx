@@ -22,7 +22,7 @@ function ResearchStats({ summary }: { summary: PersonalSpaceSummary | null }) {
   return (
     <section className={styles.stats} id="personal-research" aria-label="个人研究统计" tabIndex={-1}>
       <div className={styles.row}>
-        <h2 className="type-heading text-lg">研究记录</h2>
+        <h2 className="type-editorial text-xl">研究记录</h2>
         <span className={styles.private}><LockSimple aria-hidden size={15} />仅自己可见</span>
       </div>
       {summary ? <>
@@ -37,7 +37,6 @@ function ResearchStats({ summary }: { summary: PersonalSpaceSummary | null }) {
         </dl>
         <dl className={styles.points}><dt>研究积分</dt><dd>{summary.points.toLocaleString("zh-CN")}</dd></dl>
       </> : <p className="text-sm text-muted-foreground">暂时无法读取研究统计，请稍后刷新。</p>}
-      <PersonalCenterShortcuts />
     </section>
   );
 }
@@ -49,11 +48,12 @@ export function MemberProfileView({ profile, actorId, personal, published, socia
       <ProfileCard profile={profile} actions={
         <MemberProfileActions actorId={actorId} profileId={profile.id} initialFollowing={social.following} initialConnection={social.connection} profile={profile} />
       } />
+      {owner && <PersonalCenterShortcuts includeOrders />}
       <div className={owner ? styles.columns : undefined}>
         <section className={styles.feed} aria-labelledby="member-posts-title">
           <div className={styles.row}>
             <div className={styles.summary}>
-              <h2 id="member-posts-title" className="type-heading text-2xl">{owner ? "我的公开研究" : "公开研究"}</h2>
+              <h2 id="member-posts-title" className="type-editorial text-heading">{owner ? "我的公开研究" : "公开研究"}</h2>
               <p>{published.total.toLocaleString("zh-CN")} 篇 · {published.boardCount} 个板块</p>
             </div>
             {owner ? <div className="flex flex-wrap items-center gap-3">

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { authContinuationPath } from "@/lib/auth/return-path";
+import { MEMBER_ORDER_LINKS } from "./academy-navigation";
 import { AcademyPageShell } from "./academy-page-shell";
 import { AcademyNetworkBadges } from "./academy-payment-rail";
 import { HomeGlyph } from "./home-glyph";
@@ -27,17 +28,13 @@ export function SubscriptionShell({ section, signedIn, actions, children }: {
 }) {
   const plans = section === "plans";
   const courses = section === "courses";
-  const orderLinks = [
-    { label: "会员订单", href: "/membership?view=orders#membership-orders" },
-    { label: courses ? "我的课程与辅导" : "我的辅导", href: "/tutoring" },
-  ];
   return (
     <AcademyPageShell title="订阅" className={styles.shell}
       actions={<>
         <nav aria-label="我的订单" className="flex flex-wrap items-center gap-x-4">
-          {orderLinks.map(({ href, label }) => (
+          {MEMBER_ORDER_LINKS.map(({ href, label }) => (
             <Link key={href} href={signedIn ? href : authContinuationPath("/login", href)} className="academy-section-link min-h-11" prefetch={false}>
-              {label} <ArrowUpRight aria-hidden size={16} />
+              {courses && href === "/tutoring" ? "我的课程与辅导" : label} <ArrowUpRight aria-hidden size={16} />
             </Link>
           ))}
         </nav>

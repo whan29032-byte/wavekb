@@ -19,7 +19,7 @@ vi.mock("@/lib/member/server-repository", () => ({
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const props = () => ({ params: Promise.resolve({ uid: "12345" }) });
 
-it("keeps only the owner's membership shortcut without duplicating the top navigation", async () => {
+it("separates the owner's membership, orders and tutoring links", async () => {
   mocks.actor.mockResolvedValue({ id: "owner" });
   render(await Page(props()));
 
@@ -29,6 +29,8 @@ it("keeps only the owner's membership shortcut without duplicating the top navig
   const shortcuts = within(screen.getByRole("navigation", { name: "个人中心快捷入口" }));
   expect(shortcuts.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
     ["我的会员", "/membership"],
+    ["会员订单", "/membership?view=orders#membership-orders"],
+    ["我的辅导", "/tutoring"],
   ]);
 });
 

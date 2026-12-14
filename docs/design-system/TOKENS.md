@@ -4,7 +4,7 @@
 
 ## 新版首页主视觉
 
-桌面与手机首页使用学园都市夜景，其他页面保留云景紫与明暗纸面。页级标题使用同一套衬线字型，主要按钮使用胶囊形状。
+桌面与手机首页、图书详情的封面区使用学园都市夜景。其他页面保留云景紫与明暗纸面。页级标题使用同一套衬线字型，主要按钮使用胶囊形状。
 
 | Token | 值 | 用途 |
 | --- | --- | --- |
@@ -12,6 +12,7 @@
 | `--landing-bar-height`、`--landing-edge` | 64–72px、5vw 与最大版芯 74rem | 首页导航高度、锚点和主内容边距。 |
 | `--landing-accent`、`--landing-rule`、`--landing-threshold` | 冰蓝与白色混合、17% 白、`#ffdc89` | 主按钮、图表分隔线和验证虚线。 |
 | `--hero-cloud-background`、`--showcase-surface`、`--showcase-ink` | 紫到白渐变、`#826ee6`、`#ffffff` | 图书馆、翻页和重点展示。 |
+| `--book-soft-break` | `none` 或 `inline` | 原书正文局部样式。重排时隐藏中文行内断行，选择原换行时显示，保留原始字符。 |
 | `--showcase-action`、`--showcase-on-action` | `#292929`、`#ffffff` | 云景上的实心按钮与默认明亮主题主按钮。 |
 | `--site-header-height`、`--site-gutter` | 64px／72px（标准字号）；`clamp(1rem, 4vw, 3rem)` | 共享站点页头和主要内容边距。 |
 | `--font-display` | 本地 Fraunces Soft 600、Georgia | 拉丁字母展示字体。 |
