@@ -77,7 +77,8 @@ describe("MembershipPlansCatalog", () => {
   it("shows confirmed prices and numeric benefits while payment is closed", () => {
     render(<MembershipPlansCatalog catalog={membershipPreviewCatalog()} />);
     expect(screen.getByText("52")).toBeDefined(); expect(screen.getByText("188")).toBeDefined();
-    expect(screen.getByText("AI 每日 50 次 · 导师服务 9 折")).toBeDefined();
+    expect(screen.getByText("AI 每日 50 次")).toBeDefined();
+    expect(screen.getByText("导师服务 9 折")).toBeDefined();
     expect(screen.queryByRole("link", { name: /立即订阅/ })).toBeNull();
     expect(screen.queryByRole("heading", { name: "免费账户" })).toBeNull();
     expect(screen.queryByRole("link", { name: "注册免费账户" })).toBeNull();

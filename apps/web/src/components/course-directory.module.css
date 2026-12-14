@@ -1,0 +1,43 @@
+.layout { min-width: 0; }
+.directory { display: none; }
+
+@container catalog (width >= 60rem) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(14rem, 24%) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.5rem;
+  }
+  .directory {
+    display: grid;
+    gap: .5rem;
+    max-height: min(44rem, 72dvh);
+    overflow-y: auto;
+    padding: .25rem;
+    margin: -.25rem;
+  }
+  .directory button {
+    display: flex;
+    width: 100%;
+    align-items: baseline;
+    gap: .875rem;
+    padding: 1rem;
+    text-align: start;
+    background: var(--academy-surface);
+    border-radius: var(--radius-card);
+    border: 1px solid var(--academy-border);
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  .directory button:hover { border-color: var(--academy-accent); }
+  .directory button[aria-pressed=true] {
+    border-color: var(--academy-accent);
+    background: var(--primary-selected);
+    box-shadow: inset .2rem 0 var(--academy-accent);
+  }
+  .number { color: var(--academy-accent); font-weight: 600; }
+  .info { display: grid; min-width: 0; overflow-wrap: anywhere; gap: .25rem; }
+  .info > span { font-size: .875rem; color: var(--academy-muted); }
+  .info strong { color: var(--academy-text); font-size: 1.0625rem; }
+  .layout :global(.academy-course-panel__content) { padding: clamp(1.25rem, 2vw, 2rem); }
+}

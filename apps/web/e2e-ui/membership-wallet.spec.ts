@@ -72,3 +72,24 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 812, height: 375 }
     }
   }
 }
+
+for (const width of [320, 390, 1280]) {
+  test(`preselected annual plan keeps both choices usable and the base price separate at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/iframe.html?id=membership-wallet--selected-annual&viewMode=story");
+    const choices = page.getByRole("group", { name: "选择年度会员方案" });
+    const vip = choices.getByRole("radio", { name: /^VIP 会员方案/ });
+    const svip = choices.getByRole("radio", { name: /^SVIP 会员方案/ });
+    const summary = page.getByRole("complementary", { name: "订单摘要" });
+    await expect(svip).toBeChecked();
+    await expect(vip).toBeVisible();
+    await expect(svip).toBeVisible();
+    await expect(summary).toContainText("188 USDT");
+    await expect(summary).toContainText("方案基价");
+    await expect(page.getByRole("checkbox")).not.toBeChecked();
+    await vip.check();
+    await expect(summary).toContainText("52 USDT");
+    await expect(page.locator("[data-wallet-recipient]")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "生成钱包付款订单" })).toBeDisabled();
+  });
+}

@@ -8,17 +8,22 @@ import { createClient } from "@/lib/supabase/client";
 import { membershipCommerceRepository } from "@/lib/membership/commerce-client-repository";
 import { MembershipWalletCheckoutError, membershipWalletRepository } from "@/lib/membership/wallet-client-repository";
 import { clearWalletAttempt, readWalletAttempt, walletAttemptKey, writeWalletAttempt, type WalletAttempt } from "@/lib/membership/wallet-recovery";
-import { membershipWalletError, parseWalletQuote, walletAmountDecimal, walletExpectedQuote, walletNetworkLabel, walletTransferHash, type MyMembershipWallet, type WalletOrder, type WalletRouteId, type WalletVerification } from "@/lib/membership/wallet-types";
+import { membershipWalletError, parseWalletQuote, walletAmountDecimal, walletExpectedQuote, walletNetworkLabel, walletRouteLabel, walletTransferHash, type MyMembershipWallet, type WalletOrder, type WalletPurchaseGrant, type WalletRouteId, type WalletVerification } from "@/lib/membership/wallet-types";
 import type { CommercePlan, MembershipPrice } from "@/lib/membership/commerce-types";
 import { membershipDate } from "@/components/membership-center";
 import { effectiveMembershipLabel, membershipDiscount } from "@/components/membership-plans-catalog";
 import { MembershipPlanSelector } from "@/components/membership-plan-selector";
-import { annualMembershipChoices, type AnnualMembershipTier } from "@/components/membership-plan-card";
+import { annualAmount, annualMembershipChoices, type AnnualMembershipTier } from "@/components/membership-plan-card";
 import { AcademyPaymentRail } from "@/components/academy-payment-rail";
+import styles from "./checkout.module.css";
 
+function unresolvedOrder(mine: MyMembershipWallet, order: WalletOrder, now: number) {
+  return (["pending", "review"].includes(order.status) && Date.parse(order.expires_at) > now)
+    || (!["paid", "revoked"].includes(order.status) && mine.verifications.some((proof) =>
+      proof.order_id === order.id && ["queued", "leased", "waiting"].includes(proof.status)));
+}
 function unresolved(mine: MyMembershipWallet, now = Date.now()) {
-  return mine.orders.some((order) => ["pending", "review"].includes(order.status) && Date.parse(order.expires_at) > now)
-    || mine.verifications.some((proof) => ["queued", "leased", "waiting"].includes(proof.status) && mine.orders.some((order) => order.id === proof.order_id && !["paid", "revoked"].includes(order.status)));
+  return mine.orders.some((order) => unresolvedOrder(mine, order, now));
 }
 function attemptReceipt(mine: MyMembershipWallet, attempt: WalletAttempt): boolean {
   if (attempt.kind === "checkout") {
@@ -137,23 +142,80 @@ export function walletOrderLabel(order: WalletOrder, verification?: WalletVerifi
   if (verification?.status === "waiting") return "等待链上确认"; if (verification && ["queued", "leased"].includes(verification.status)) return "正在核验转账";
   return order.status === "expired" || now !== null && Date.parse(order.expires_at) <= now ? "报价已过期" : "等待付款";
 }
-function WalletInvoice({ order, verification, pending, blocked, preview, now, onSubmit }: { order: WalletOrder; verification?: WalletVerification; pending: boolean; blocked: boolean; preview: boolean; now: number | null; onSubmit: (order: WalletOrder, hash: string) => void }) {
+const grantStatus = { active: "生效中", scheduled: "尚未生效", expired: "已到期", disabled: "方案已停用", revoked: "已撤销" };
+
+function WalletInvoice({ order, grant, verification, pending, blocked, preview, now, onSubmit }: { order: WalletOrder; grant?: WalletPurchaseGrant; verification?: WalletVerification; pending: boolean; blocked: boolean; preview: boolean; now: number | null; onSubmit: (order: WalletOrder, hash: string) => void }) {
   const [hash, setHash] = useState(""); const [error, setError] = useState(""); const [copyStatus, setCopyStatus] = useState(""); const id = `wallet-hash-${order.id}`;
   const expired = order.status === "expired" || now !== null && Date.parse(order.expires_at) <= now; const payable = now !== null && order.status === "pending" && !expired && !verification;
   const terminal = ["paid", "revoked"].includes(order.status);
+  const checking = !terminal && order.status !== "review" && verification && ["queued", "leased", "waiting"].includes(verification.status);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const correcting = checking && editingId === verification.id;
   async function copy(kind: "recipient" | "amount") { try { await navigator.clipboard.writeText(kind === "recipient" ? order.recipient : order.amount_decimal); setCopyStatus(kind === "recipient" ? "收款地址已复制，请再次核对网络。" : "完整 6 位金额已复制，不含钱包手续费。"); } catch { setCopyStatus("无法复制，请手动核对并复制完整内容。"); } }
+  const details = (
+    <dl className={styles.invoice}>
+      <div>
+        <dt>网络与币种（必须一致）</dt>
+        <dd className="font-semibold">{walletNetworkLabel(order.chain)} · {order.asset}</dd>
+      </div>
+      <div>
+        <dt>转账期限（北京时间）</dt>
+        <dd><time dateTime={order.expires_at}>{membershipDate(order.expires_at)}</time> · 创建后 30 分钟</dd>
+      </div>
+      <div>
+        <dt>实际到账金额（完整 6 位）</dt>
+        <dd className={styles.value}>
+          <span className={styles.amount} data-wallet-amount>{order.amount_decimal} {order.asset}</span>
+          {payable ? <Button type="button" variant="secondary" disabled={preview || pending || blocked} onClick={() => void copy("amount")}>复制完整金额</Button> : null}
+        </dd>
+        <dd className="text-xs leading-5 text-muted-foreground">基价 {walletAmountDecimal(order.base_amount_units, order.token_decimals)} {order.asset}，含订单唯一尾数，附加最多 0.009999。不能省略尾数，钱包网络手续费另付。</dd>
+      </div>
+      <div>
+        <dt>本订单冻结的收款地址</dt>
+        <dd className={styles.value}>
+          <span className="rounded-lg bg-muted/40 px-3 py-2 font-mono leading-6" data-wallet-recipient>{preview ? "虚拟测试地址 · 不可转账" : order.recipient}</span>
+          {payable ? <Button type="button" variant="secondary" disabled={preview || pending || blocked} onClick={() => void copy("recipient")}>复制收款地址</Button> : null}
+        </dd>
+      </div>
+    </dl>
+  );
   return <article className="@container grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-card border bg-surface p-4 [overflow-wrap:anywhere] md:p-6" aria-labelledby={`wallet-order-${order.id}`}>
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 id={`wallet-order-${order.id}`} className="text-lg font-semibold">{order.title_snapshot} · {order.term_months === 1 ? "月度" : "年度"}</h3><span className="rounded-lg bg-muted px-3 py-1 text-sm font-medium">{walletOrderLabel(order, verification, now)}</span></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 id={`wallet-order-${order.id}`} className="text-lg font-semibold">{order.title_snapshot} · {order.term_months === 1 ? "月度" : "年度"}</h3><span aria-live="polite" className="rounded-lg bg-primary-selected px-3 py-1 text-sm font-semibold text-academy-text">{walletOrderLabel(order, verification, now)}</span></div>
     <p className="break-all text-xs leading-5 text-muted-foreground">订单 {order.id}</p>
-    <dl className="grid grid-cols-[minmax(0,1fr)] gap-4 border-y border-border-subtle py-4 text-sm tabular-nums @min-[42rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"><div><dt className="text-muted-foreground">网络与币种（必须一致）</dt><dd className="mt-1 font-semibold">{walletNetworkLabel(order.chain)} · {order.asset}</dd></div><div><dt className="text-muted-foreground">实际到账金额（完整 6 位）</dt><dd className="mt-1 break-all font-mono text-2xl font-semibold tabular-nums" data-wallet-amount>{order.amount_decimal} {order.asset}</dd><dd className="mt-1 text-xs leading-5 text-muted-foreground">基价 {walletAmountDecimal(order.base_amount_units, order.token_decimals)} {order.asset}，包含订单唯一尾数，附加最多 0.009999。不能仅转基价或省略尾数。钱包网络手续费另付，不包含在此到账金额里。</dd></div><div><dt className="text-muted-foreground">本订单冻结的收款地址</dt><dd className="mt-1 break-all rounded-lg bg-muted/40 p-3 font-mono leading-6" data-wallet-recipient>{preview ? "虚拟测试地址 · 不可转账" : order.recipient}</dd></div><div><dt className="text-muted-foreground">转账期限（北京时间）</dt><dd className="mt-1"><time dateTime={order.expires_at}>{membershipDate(order.expires_at)}</time> · 创建后 30 分钟</dd></div></dl>
-    {payable ? <div className="grid gap-3"><p className="text-sm leading-6">请在期限内通过同链同币完成转账，确保收款地址实际收到上述完整金额。不要向其他网络发送资产。</p><div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" className="min-h-11" disabled={preview || pending || blocked} onClick={() => void copy("recipient")}>复制收款地址</Button><Button type="button" variant="secondary" className="min-h-11" disabled={preview || pending || blocked} onClick={() => void copy("amount")}>复制完整金额</Button></div></div> : null}
-    {copyStatus ? <p role="status" className="text-sm text-muted-foreground">{copyStatus}</p> : null}
+    {order.status === "paid" && (
+      <div className="grid gap-1 text-sm leading-6">
+        {grant ? <>
+          <strong className="text-lg">{grant.title} · {grantStatus[grant.status]}</strong>
+          <p>本单权益（北京时间）</p>
+          <p>{membershipDate(grant.starts_at)} — {membershipDate(grant.ends_at)}</p>
+        </> : <p>已确认到账。暂未读取到本单生效记录，请核对下方实际会员权益。</p>}
+      </div>
+    )}
+    {terminal || checking ? (
+      <details>
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-academy-accent">查看本单转账明细</summary>
+        {details}
+        {terminal && verification && <p className="mt-2 break-all font-mono text-xs">交易哈希　{verification.tx_hash}</p>}
+      </details>
+    ) : details}
+    {payable ? <p className="text-sm leading-6">请在期限内通过同链同币完成转账，确保收款地址实际收到上述完整金额。不要向其他网络发送资产。</p> : null}
+    {payable && copyStatus ? <p role="status" className="text-sm text-muted-foreground">{copyStatus}</p> : null}
     {!terminal && (order.status === "review" || verification?.status === "review") ? <p className="rounded-lg border bg-muted/40 p-4 text-sm leading-6">金额不足、超付、币种 / 网络不符或迟到的付款需要人工核对，不会自动退款或自动开通。请保留交易哈希，不要再次转账。</p> : null}
     {terminal && verification?.status === "review" ? <p className="text-sm leading-6 text-muted-foreground">此订单的额外哈希需人工核对，不更改既有付款状态，不重复授予 VIP，不自动退款。</p> : null}
     {expired && order.status !== "paid" ? <p className="text-sm leading-6 text-muted-foreground">此付款报价已经过期，请勿继续转账。若已在期限内转账，仍可提交原交易哈希；链上确认晚到不等于重新付款。真正迟到的到账将进入人工核对。</p> : null}
-    {verification ? <div className="grid gap-2 rounded-lg bg-muted/40 p-4 text-sm"><p>{terminal ? "本订单已终结，旧哈希的等待状态不会阻止续费或反复轮询；请以实际权益为准。" : "已提交交易哈希，系统只在页面可见且聚焦时每 15 秒核对本人订单。请勿重复转账。"}</p><code className="break-all text-xs">{verification.tx_hash}</code></div> : null}
-    {["pending", "expired", "review"].includes(order.status) && (!verification || verification.status !== "settled") ? <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); setError(""); try { const value = walletTransferHash(order.chain, hash); onSubmit(order, value); } catch (failure) { setError(membershipWalletError(failure)); event.currentTarget.querySelector<HTMLInputElement>("input")?.focus(); } }}><Field><Label htmlFor={id}>{verification ? "核对后的正确交易哈希" : "已转账的交易哈希"}</Label><Input id={id} className="min-h-11 font-mono" value={hash} onChange={(event) => { setHash(event.target.value); setError(""); }} autoComplete="off" spellCheck={false} maxLength={66} required disabled={pending || blocked || preview} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : `${id}-hint`} /><p id={`${id}-hint`} className="text-xs leading-5 text-muted-foreground">填写该网络完整交易哈希。提交仅进入核验队列，不代表已付款或已开通。若原哈希填错，可核对后提交正确哈希，不要另行转账。</p></Field>{error ? <FieldMessage id={`${id}-error`} role="alert">{error}</FieldMessage> : null}<Button type="submit" className="min-h-11 w-fit" disabled={pending || blocked || preview}>{pending ? "正在核对…" : verification ? "提交修正哈希核验" : "提交交易哈希核验"}</Button></form> : null}
-    {order.status === "paid" ? <p className="text-sm leading-6">服务端已确认到账。VIP 权益和到期时间以上方实际权益及下方生效记录为准。</p> : null}
+    {verification && !terminal ? (
+      <div className="grid gap-2 rounded-lg bg-muted/40 p-4 text-sm leading-6">
+        {checking ? <><strong>已提交交易哈希，无需再次操作。</strong><p>保持页面打开并停留在此页，系统每 15 秒核对一次。请勿重复转账。</p></> : <p>已提交的交易哈希</p>}
+        <code className="break-all text-xs">{verification.tx_hash}</code>
+      </div>
+    ) : null}
+    {checking ? (
+      <Button type="button" variant="secondary" className="min-h-11 w-fit" aria-expanded={Boolean(correcting)} disabled={pending || blocked}
+        onClick={() => { setEditingId(correcting ? null : verification.id); setHash(""); setError(""); }}>
+        {correcting ? "取消修正" : "交易哈希填错了？"}
+      </Button>
+    ) : null}
+    {(!checking || correcting) && ["pending", "expired", "review"].includes(order.status) && (!verification || verification.status !== "settled") ? <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); setError(""); try { const value = walletTransferHash(order.chain, hash); onSubmit(order, value); } catch (failure) { setError(membershipWalletError(failure)); event.currentTarget.querySelector<HTMLInputElement>("input")?.focus(); } }}><Field><Label htmlFor={id}>{verification ? "核对后的正确交易哈希" : "已转账的交易哈希"}</Label><Input id={id} className="min-h-11 font-mono" value={hash} onChange={(event) => { setHash(event.target.value); setError(""); }} autoComplete="off" spellCheck={false} maxLength={66} required disabled={pending || blocked || preview} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : `${id}-hint`} /><p id={`${id}-hint`} className="text-xs leading-5 text-muted-foreground">填写该网络完整交易哈希。提交仅进入核验队列，不代表已付款或已开通。若原哈希填错，可核对后提交正确哈希，不要另行转账。</p></Field>{error ? <FieldMessage id={`${id}-error`} role="alert">{error}</FieldMessage> : null}<Button type="submit" className="min-h-11 w-fit" disabled={pending || blocked || preview}>{pending ? "正在核对…" : verification ? "提交修正哈希核验" : "提交交易哈希核验"}</Button></form> : null}
   </article>;
 }
 
@@ -173,35 +235,78 @@ export function MembershipWalletSummary({ mine, plans, initialPlanKey, error = "
   const hasUnresolved = Boolean(mine && unresolved(mine, now ?? 0));
   const acceptsCheckout = Boolean(mine?.catalog.purchase_available && !hasUnresolved);
   const canCreate = Boolean(acceptsCheckout && route?.enabled && route.recipient && plan && price && acknowledged && !blocked && !pending);
+  // Keep a newly confirmed order in place while the buyer is reading the receipt.
+  const [previouslyPaid] = useState(() => new Set(mine?.orders.filter((order) => order.status === "paid").map((order) => order.id)));
+  const ordersFirst = hasUnresolved || mine?.orders.some((order) => order.status === "paid" && (!initialPlanKey || !previouslyPaid.has(order.id)));
+  const first = mine?.orders.find((order) => unresolvedOrder(mine, order, now ?? 0)) ?? mine?.orders[0];
+  const orderView = (order: WalletOrder) => (
+    <WalletInvoice key={order.id} order={order}
+      grant={mine?.purchase_grants.find((grant) => grant.order_id === order.id)}
+      verification={mine?.verifications.find((entry) => entry.order_id === order.id)}
+      pending={pending} blocked={blocked} preview={preview} now={now} onSubmit={onSubmit} />
+  );
+  const creating = useRef(false);
+  const orderList = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!creating.current || pending) return;
+    creating.current = false;
+    if (hasUnresolved) {
+      orderList.current?.focus({ preventScroll: true });
+      orderList.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, [pending, hasUnresolved]);
+  const orders = !mine ? <div id="membership-orders" tabIndex={-1} className="grid scroll-mt-[calc(var(--site-header-height)+1rem)] gap-3">
+      <p className="rounded-xl border border-dashed p-5 text-sm leading-6 text-muted-foreground">未能读取本人钱包支付记录，请点击核对后重试。未知状态不视为已开通，也不显示付款地址。</p>
+      <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={pending} onClick={onRefresh}>{pending ? "正在核对…" : "核对钱包订单"}</Button>
+    </div> : (
+    <div ref={orderList} id="membership-orders" tabIndex={-1} className="grid grid-cols-[minmax(0,1fr)] scroll-mt-[calc(var(--site-header-height)+1rem)] gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-semibold">我的钱包付款订单</h3>
+          <Button type="button" variant="secondary" className="min-h-11" disabled={pending} onClick={onRefresh}>{pending ? "正在核对…" : "核对钱包订单"}</Button>
+        </div>
+        {first ? orderView(first) : <p className="text-sm text-muted-foreground">暂无钱包付款订单，尚未发起任何转账。</p>}
+        <div className="grid gap-2 rounded-card border-s-2 border-primary bg-surface-subtle p-5"><h3 className="font-semibold">当前实际会员权益</h3><p>{effectiveMembershipLabel(mine.effective)}</p><p className="text-sm text-muted-foreground">平台 AI 每日 {mine.effective.ai_daily_limit} 次 · {membershipDiscount(mine.effective.mentor_discount_bps)}</p></div>
+        {mine.orders.filter((order) => order.id !== first?.id).map(orderView)}
+        {!preview ? <Link href="#membership-history" className="academy-section-link min-h-11 w-fit max-w-full">查看既有购买与授权记录</Link> : null}
+      </div>
+  );
+  const upgrade = <p className="text-sm leading-6 text-muted-foreground">升级到 SVIP 时，不按 VIP 剩余时长抵扣或折算。SVIP 自链上确认起独立计时，原 VIP 记录保留。</p>;
   return <section aria-labelledby="membership-wallet-title" className="grid gap-6">
     <h2 id="membership-wallet-title" className="sr-only">会员钱包支付</h2>
     {error ? <FieldMessage role="alert">{error}</FieldMessage> : null}{message ? <p role="status" className="rounded-xl border bg-muted/40 p-4 text-sm leading-6">{message}</p> : null}
     {hasAttempt ? <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={pending} onClick={onRecover}>核对并继续原钱包请求</Button> : null}
     {mine && (!mine.catalog.purchase_available ? <p role="status" className="rounded-xl border bg-muted/40 p-4 text-sm leading-6">钱包收款尚未配置或未开放，当前不可付款。不显示真实或样例付款地址；原有账号与公开内容不受影响。</p> : hasUnresolved ? <p role="status" className="text-sm leading-6">请先处理下方原订单或等待核验结果，不要重复创建订单或转账。</p> : null)}
-    {acceptsCheckout || annual.length ? <form className="grid max-w-[52rem] gap-5" onSubmit={(event) => { event.preventDefault(); if (canCreate && !preview && plan && price && route) onCreate(plan, price, route.id); }}>
-      <MembershipPlanSelector plans={plans} selectedPriceId={price?.id ?? ""} disabled={!acceptsCheckout || pending || blocked} onChange={(_plan, nextPrice) => { setPriceId(nextPrice.id); setAcknowledged(false); }} />
-      {acceptsCheckout ? <AcademyPaymentRail routes={choices} selectedRouteId={routeId} disabled={pending || blocked} onChange={(nextRouteId) => { setRouteId(nextRouteId); setAcknowledged(false); }} /> : null}
-      <p className="text-sm leading-6 text-muted-foreground">{acceptsCheckout ? "创建订单后服务端分配唯一小数尾数，实际到账金额比基价增加最多 0.009999。请使用订单显示的全部 6 位小数，另付钱包手续费；不能只转整数。USDT 一次性付款，不自动续费。" : null}升级到 SVIP 时，不按 VIP 剩余时长抵扣或折算。SVIP 自链上确认起独立计时，原 VIP 记录保留。</p>
-      {acceptsCheckout ? <>
-        <label className="flex min-h-11 items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} disabled={pending || blocked} />我会核对同链同币、完整到账金额，并在 30 分钟内转账。少付、超付或迟到须人工核对，不自动退款。</label>
-        <p className="text-sm leading-6 text-muted-foreground">付款与人工核对问题请联系 <a className="text-academy-accent underline underline-offset-4" href="mailto:whan29032@gmail.com">站点支持</a> 并附订单编号。请勿发送私钥、助记词或钱包登录信息。<Link className="ml-2 text-academy-accent underline underline-offset-4" href="/terms">服务条款</Link></p>
-        <Button type="submit" className="min-h-11 w-fit" disabled={!canCreate || preview}>生成钱包付款订单</Button>
-      </> : null}
-    </form> : null}
-    {!mine ? <div id="membership-orders" tabIndex={-1} className="grid scroll-mt-[calc(var(--site-header-height)+1rem)] gap-3">
-      <p className="rounded-xl border border-dashed p-5 text-sm leading-6 text-muted-foreground">未能读取本人钱包支付记录，请点击核对后重试。未知状态不视为已开通，也不显示付款地址。</p>
-      <Button type="button" variant="secondary" className="min-h-11 w-fit" disabled={pending} onClick={onRefresh}>{pending ? "正在核对…" : "核对钱包订单"}</Button>
-    </div> : <>
-      <div className="grid gap-2 rounded-card border-s-2 border-primary bg-surface-subtle p-5"><h3 className="font-semibold">当前实际会员权益</h3><p>{effectiveMembershipLabel(mine.effective)}</p><p className="text-sm text-muted-foreground">平台 AI 每日 {mine.effective.ai_daily_limit} 次 · {membershipDiscount(mine.effective.mentor_discount_bps)}</p></div>
-      <div id="membership-orders" tabIndex={-1} className="grid grid-cols-[minmax(0,1fr)] scroll-mt-[calc(var(--site-header-height)+1rem)] gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-lg font-semibold">我的钱包付款订单</h3>
-          <Button type="button" variant="secondary" className="min-h-11" disabled={pending} onClick={onRefresh}>{pending ? "正在核对…" : "核对钱包订单"}</Button>
+    {ordersFirst ? orders : null}
+    {acceptsCheckout || annual.length ? (
+      <form className={acceptsCheckout ? styles.columns : styles.options} onSubmit={(event) => {
+        event.preventDefault();
+        if (canCreate && !preview && plan && price && route) {
+          creating.current = true;
+          onCreate(plan, price, route.id);
+        }
+      }}>
+        <div className={styles.options}>
+          <MembershipPlanSelector plans={plans} selectedPriceId={price?.id ?? ""} disabled={!acceptsCheckout || pending || blocked} onChange={(_plan, nextPrice) => { setPriceId(nextPrice.id); setAcknowledged(false); }} />
+          {acceptsCheckout ? <AcademyPaymentRail routes={choices} selectedRouteId={routeId} disabled={pending || blocked} onChange={(nextRouteId) => { setRouteId(nextRouteId); setAcknowledged(false); }} /> : null}
+          {upgrade}
         </div>
-        {!preview ? <Link href="#membership-history" className="academy-section-link min-h-11 w-fit max-w-full">查看既有购买与授权记录</Link> : null}
-        {mine.orders.length ? mine.orders.map((order) => <WalletInvoice key={order.id} order={order} verification={mine.verifications.find((entry) => entry.order_id === order.id)} pending={pending} blocked={blocked} preview={preview} now={now} onSubmit={onSubmit} />) : <p className="text-sm text-muted-foreground">暂无钱包付款订单，尚未发起任何转账。</p>}
-      </div>
-      <div className="grid gap-3"><h3 className="text-lg font-semibold">钱包购买生效记录</h3>{mine.purchase_grants.length ? <ul className="grid gap-3">{mine.purchase_grants.map((grant) => <li key={grant.id} className="grid gap-2 rounded-xl border bg-surface p-4 text-sm"><strong>{grant.title} · {{ active: "生效中", scheduled: "尚未生效", expired: "已到期", disabled: "方案已停用", revoked: "已撤销" }[grant.status]}</strong><span>北京时间：{membershipDate(grant.starts_at)} — {membershipDate(grant.ends_at)}</span><span className="text-muted-foreground">购买时平台 AI 每日 {grant.ai_daily_limit} 次 · {membershipDiscount(grant.mentor_discount_bps)}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">暂无钱包购买生效记录。</p>}</div>
-    </>}
+        {acceptsCheckout ? (
+          <aside aria-label="订单摘要" className={styles.summary}>
+            <header aria-live="polite">
+              <h3 className="text-lg font-semibold">{plan ? `确认${plan.title} · 年度` : "确认年度订阅"}</h3>
+              <p className="text-sm text-muted-foreground">方案基价 · 一次性付款，不自动续费</p>
+              <strong className={styles.amount}>{price ? `${annualAmount(price)} USDT` : "请选择方案"}</strong>
+              <p className="text-sm">支付网络　{route?.enabled && route.recipient ? walletRouteLabel(route) : "请选择网络"}</p>
+            </header>
+            <p className="border-t border-academy-border pt-3 text-sm leading-6 text-muted-foreground">创建订单后会分配唯一尾数，实际到账金额比基价增加最多 0.009999 USDT。请按订单显示的完整 6 位小数转账，钱包手续费另付。</p>
+            <label className="flex min-h-11 items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} disabled={pending || blocked} />我会核对同链同币、完整到账金额，并在 30 分钟内转账。少付、超付或迟到须人工核对，不自动退款。</label>
+            <Button type="submit" size="large" disabled={!canCreate || preview}>生成钱包付款订单</Button>
+            <p className="text-sm leading-6 text-muted-foreground">付款与人工核对问题请联系 <a className="text-academy-accent underline underline-offset-4" href="mailto:whan29032@gmail.com">站点支持</a> 并附订单编号。请勿发送私钥、助记词或钱包登录信息。<Link className="ml-2 text-academy-accent underline underline-offset-4" href="/terms">服务条款</Link></p>
+          </aside>
+        ) : null}
+      </form>
+    ) : null}
+    {!ordersFirst ? orders : null}
+    {mine ? <div className="grid gap-3"><h3 className="text-lg font-semibold">钱包购买生效记录</h3>{mine.purchase_grants.length ? <ul className="grid gap-3">{mine.purchase_grants.map((grant) => <li key={grant.id} className="grid gap-2 rounded-xl border bg-surface p-4 text-sm"><strong>{grant.title} · {grantStatus[grant.status]}</strong><span>北京时间：{membershipDate(grant.starts_at)} — {membershipDate(grant.ends_at)}</span><span className="text-muted-foreground">购买时平台 AI 每日 {grant.ai_daily_limit} 次 · {membershipDiscount(grant.mentor_discount_bps)}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">暂无钱包购买生效记录。</p>}</div> : null}
   </section>;
 }

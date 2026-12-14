@@ -221,6 +221,21 @@ describe("mentor payment reliability", () => {
     expect(writes).toEqual([]);
   });
 
+  it("shows the authoritative quote before revealing the recipient and optional transfer note", async () => {
+    checkout();
+    const reveal = await screen.findByRole<HTMLButtonElement>("button", { name: "查看收款地址" });
+    await waitFor(() => expect(reveal.disabled).toBe(false));
+    const quote = screen.getByRole("region", { name: "服务端付款报价" });
+    expect(quote.textContent).toContain("本次应付");
+    expect(quote.compareDocumentPosition(reveal)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.queryByLabelText(/付款备注/)).toBeNull();
+    expect(screen.queryByText(method.account_value)).toBeNull();
+    await readyToPay();
+    expect(await screen.findByLabelText(/付款备注/)).toBeDefined();
+    expect(screen.getByText(method.account_value)).toBeDefined();
+    expect(writes).toEqual([]);
+  });
+
   it("does not expose an address when durable storage cannot commit the transfer pin", async () => {
     checkout();
     const reveal = await screen.findByRole("button", { name: "查看收款地址" });
@@ -360,6 +375,9 @@ describe("mentor payment reliability", () => {
     render(<MentorCheckout actorId="student" mentorName="导师" offers={[offer, secondOffer, { ...offer, id: "withdrawn", name: "已下架方案", active: false }]} paymentMethods={[method]} returnPath="/mentors/mentor" />);
 
     const comparison = await screen.findByRole("region", { name: "辅导方案比较" });
+    expect(screen.getByRole("region", { name: "付款待核对摘要" }).compareDocumentPosition(comparison)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(comparison.querySelector("details")?.open).toBe(false);
+    fireEvent.click(within(comparison).getByText("查看与比较辅导方案"));
     expect(within(comparison).getByText(/目录原价，不是新的付款报价/)).toBeDefined();
     expect(within(comparison).getByText(/核对完成前不展示收款信息/)).toBeDefined();
     const options = within(comparison).getAllByRole("radio") as HTMLInputElement[];

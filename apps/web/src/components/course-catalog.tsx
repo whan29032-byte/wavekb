@@ -1,8 +1,11 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- Course covers are managed Supabase URLs with a local runtime fallback. */
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { resolveSelection, type CourseSelection } from "@/lib/mentor/course-selection";
+import styles from "./course-directory.module.css";
 import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle } from "@phosphor-icons/react";
 import { formatMentorPrice } from "@wavekb/domain";
 import { Button, Field, Label, Select } from "@wavekb/ui";
@@ -24,12 +27,12 @@ function CourseCover({ src, title }: { src: string; title: string }) {
   );
 }
 
-function TutoringGuide() {
+function TutoringGuide({ voice }: { voice: boolean }) {
   return (
     <dl className="academy-course-panel__guide" aria-label="辅导说明">
       <div>
-        <dt>提问</dt>
-        <dd>用文字说明品种、周期、数浪思路和疑问。每发一条计 1 次，周一重置。</dd>
+        <dt>{voice ? "预约" : "提问"}</dt>
+        <dd>{voice ? "预约方式、每次时长和可用次数以服务说明为准。下单前请先核实。" : "用文字说明品种、周期、数浪思路和疑问。每发一条计 1 次，周一重置。"}</dd>
       </div>
       <div>
         <dt>反馈</dt>
@@ -43,11 +46,44 @@ function TutoringGuide() {
   );
 }
 
-function CoursePanel({ course, availability }: { course: CatalogCourse; availability: MentorAvailability }) {
+const courseReturnKey = "wavekb:course-return";
+
+function CoursePanel({ course, availability, instructor, onSelect }: {
+  course: CatalogCourse;
+  availability: MentorAvailability;
+  instructor?: CatalogCourse["instructors"][number];
+  onSelect: (id: string) => void;
+}) {
   const selectId = useId();
-  const [selectedOfferId, setSelectedOfferId] = useState<string>();
   const { instructors } = course;
-  const instructor = instructors.find((option) => option.offer_id === selectedOfferId) ?? instructors[0];
+  const purchase = useRef<HTMLAnchorElement>(null);
+  const offerId = instructor?.offer_id;
+  // The URL restores the selection. Only a visit from this tab restores focus and scroll.
+  function rememberPosition(event: MouseEvent<HTMLAnchorElement>) {
+    // A modified click opens another tab or window. Keep this tab’s return position untouched.
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    try {
+      sessionStorage.setItem(courseReturnKey, JSON.stringify({ offerId, y: window.scrollY }));
+    } catch { /* Private browsing may disable session storage. */ }
+  }
+  useEffect(() => {
+    if (typeof requestAnimationFrame === "undefined") return;
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = sessionStorage.getItem(courseReturnKey);
+        if (!saved) return;
+        sessionStorage.removeItem(courseReturnKey);
+        const entry = JSON.parse(saved);
+        if (entry?.offerId !== offerId || !purchase.current || !Number.isFinite(entry.y)) return;
+        window.scrollTo({ top: entry.y, behavior: "instant" });
+        purchase.current.focus({ preventScroll: true });
+        const rect = purchase.current.getBoundingClientRect();
+        if (rect.bottom > innerHeight || rect.top < 0) purchase.current.scrollIntoView({ block: "center", behavior: "instant" });
+      } catch { /* The route remains usable without a stored position. */ }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [offerId]);
+  const voice = /语音|通话/.test(course.title);
   const status = instructor && availability[instructor.mentor_id];
   const availabilityMessage = status === "open" ? "已开放下单" : status === "closed" ? "该导师暂未开放下单" : "请在详情页核实下单状态";
   const price = instructor ? formatMentorPrice(instructor.price_cents, "USDT") : "";
@@ -68,12 +104,12 @@ function CoursePanel({ course, availability }: { course: CatalogCourse; availabi
         </header>
         {course.description?.trim() ? <p className="academy-course-panel__description">{course.description}</p> : null}
         {instructor ? <>
-          {!course.description?.trim() && <p className="text-sm leading-6">适合想和导师讨论数浪分歧、复盘思路的学员。</p>}
+          {!course.description?.trim() && <p className="text-sm leading-6">{voice ? "请先与导师确认语音时长和预约方式。" : "适合想和导师讨论数浪分歧、复盘思路的学员。"}</p>}
           {instructors.length > 1 ? (
             <Field className="academy-course-panel__mentor items-center">
               <Label htmlFor={selectId} className="shrink-0 text-academy-muted">授课导师</Label>
               <Select id={selectId} className="max-w-full min-w-0 flex-[1_1_8rem] truncate border-border-strong" value={instructor.offer_id}
-                title={instructor.mentor_name} onChange={(event) => setSelectedOfferId(event.target.value)}>
+                title={instructor.mentor_name} onChange={(event) => onSelect(event.target.value)}>
                 {instructors.map((option) => <option key={option.offer_id} value={option.offer_id}>{option.mentor_name}</option>)}
               </Select>
               {instructor.mentor_headline && instructor.mentor_headline !== course.title ? <small>{instructor.mentor_headline}</small> : null}
@@ -99,48 +135,98 @@ function CoursePanel({ course, availability }: { course: CatalogCourse; availabi
               </p>
             </div>
             <Button asChild size="large" variant={status === "open" ? "primary" : "secondary"}>
-              <Link href={`/mentors/${encodeURIComponent(instructor.mentor_id)}?offer=${encodeURIComponent(instructor.offer_id)}${courseQuery}`}>{status === "open" ? "立即查看并购买" : "查看方案"}</Link>
+              <Link ref={purchase} onClick={rememberPosition} href={`/mentors/${encodeURIComponent(instructor.mentor_id)}?offer=${encodeURIComponent(instructor.offer_id)}${courseQuery}`}>{status === "open" ? "立即查看并购买" : "查看方案"}</Link>
             </Button>
           </footer>
         </> : (
           <p className="academy-course-panel__mentor"><span>授课导师</span><strong>暂无可选导师</strong></p>
         )}
       </div>
-      {instructor && <TutoringGuide />}
+      {instructor && <TutoringGuide voice={voice} />}
     </article>
   );
 }
 
+function instructorLabel(course: CatalogCourse) {
+  if (!course.instructors.length) return "暂未安排导师";
+  if (course.instructors.length === 1) return course.instructors[0].mentor_name;
+  return `${course.instructors.length} 位导师可选`;
+}
+
 export function CourseCatalog({ courses, availability = {} }: { courses: CatalogCourse[]; availability?: MentorAvailability }) {
   const coursePickerId = useId();
-  const [index, setIndex] = useState(0);
-  const visibleIndex = Math.min(index, courses.length - 1);
-  const course = courses[visibleIndex];
-  if (!course) return null;
+  const path = usePathname();
+  const params = useSearchParams();
+  const linked = path === "/courses" || (path === "/subscribe" && params?.get("tab") === "courses");
+  const [local, setLocal] = useState<CourseSelection>({});
+  const selection = linked ? {
+    course: params?.get("course") ?? undefined,
+    offer: params?.get("offer") ?? undefined,
+  } : local;
+  const current = resolveSelection(courses, selection);
+  if (!courses.length) return null;
 
-  const position = `${String(visibleIndex + 1).padStart(2, "0")} / ${String(courses.length).padStart(2, "0")}`;
+  function choose(item: CatalogCourse, offer = item.instructors[0]?.offer_id) {
+    const next = { course: item.courseId ?? undefined, offer };
+    if (!linked) { setLocal(next); return; }
+    // Replace just this catalog entry. Back from detail must restore the same instructor.
+    const url = new URL(window.location.href);
+    for (const name of ["course", "offer"] as const) {
+      if (next[name]) url.searchParams.set(name, next[name]);
+      else url.searchParams.delete(name);
+    }
+    window.history.replaceState(null, "", url.href);
+  }
 
+  const index = current?.index ?? -1;
+  const position = `${String(index + 1).padStart(2, "0")} / ${String(courses.length).padStart(2, "0")}`;
   return (
     <section className="academy-course-catalog" aria-label="课程目录">
-      {courses.length > 1 ? (
+      {courses.length > 1 && (
         <div className="academy-course-switcher" role="group" aria-label="课程切换">
           <Label htmlFor={coursePickerId}>选择课程</Label>
-          <Select id={coursePickerId} value={course.key} title={course.title} onChange={event => setIndex(event.currentTarget.selectedIndex)}>
-            {courses.map((item, position) => (
-              <option key={item.key} value={item.key}>{String(position + 1).padStart(2, "0")}　{item.title}</option>
+          <Select id={coursePickerId} value={current?.item.key ?? ""} title={current?.item.title}
+            onChange={event => {
+              const item = courses.find(option => option.key === event.target.value);
+              if (item) choose(item);
+            }}>
+            {!current && <option disabled value="">请重新选择</option>}
+            {courses.map((item, i) => (
+              <option key={item.key} value={item.key}>{String(i + 1).padStart(2, "0")}　{item.title} · {instructorLabel(item)}</option>
             ))}
           </Select>
-          <Button type="button" variant="outline" size="icon" aria-label="上一门课程" disabled={visibleIndex === 0} onClick={() => setIndex(visibleIndex - 1)}>
+          <Button type="button" variant="outline" size="icon" aria-label="上一门课程" disabled={index <= 0} onClick={() => choose(courses[index - 1])}>
             <ArrowLeft aria-hidden size={19} />
           </Button>
           <span aria-live="polite" className="academy-course-switcher__position">{position}</span>
-          <Button type="button" variant="outline" size="icon" aria-label="下一门课程" disabled={visibleIndex === courses.length - 1} onClick={() => setIndex(visibleIndex + 1)}>
+          <Button type="button" variant="outline" size="icon" aria-label="下一门课程" disabled={index >= courses.length - 1} onClick={() => choose(courses[index + 1])}>
             <ArrowRight aria-hidden size={19} />
           </Button>
         </div>
-      ) : null}
-
-      <CoursePanel key={course.key} course={course} availability={availability} />
+      )}
+      <div className={courses.length > 1 ? styles.layout : undefined}>
+        {courses.length > 1 && <ol className={styles.directory} aria-label="按课程和导师浏览">
+          {courses.map((item, i) => {
+            const offer = item.instructors.length === 1 ? item.instructors[0] : undefined;
+            return <li key={item.key}>
+              <button type="button" aria-pressed={index === i} onClick={() => { if (index !== i) choose(item); }}>
+                <span className={styles.number}>{String(i + 1).padStart(2, "0")}</span>
+                <span className={styles.info}>
+                  <strong>{item.title}</strong>
+                  <span>导师 · {instructorLabel(item)}</span>
+                  {offer && <span>{offer.duration_days} 天 · {formatMentorPrice(offer.price_cents)}</span>}
+                </span>
+              </button>
+            </li>;
+          })}
+        </ol>}
+        {current ? <CoursePanel key={current.item.key} course={current.item} availability={availability}
+          instructor={current.instructor} onSelect={id => choose(current.item, id)} /> :
+          <div className="grid justify-items-start gap-4 rounded-panel border p-6">
+            <p role="alert">原课程或导师方案已不可选，请重新选择。</p>
+            <Button type="button" variant="secondary" onClick={() => choose(courses[0])}>查看第一门课程</Button>
+          </div>}
+      </div>
     </section>
   );
 }

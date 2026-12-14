@@ -21,7 +21,7 @@
 .card header { display: flex; flex-wrap: wrap; align-items: center; gap: .875rem; }
 .card header > div { flex: 1 1 8rem; min-width: 0; }
 .card h3 { font-size: 1.25rem; line-height: 1.4; }
-.card header p, .discount { margin-top: .25rem; color: var(--muted-foreground); font-size: .8125rem; }
+.card header p:not(.availability), .discount { margin-top: .25rem; color: var(--muted-foreground); font-size: .8125rem; }
 .expertise, .terms {
   display: grid;
   gap: .375rem;
@@ -30,13 +30,26 @@
   font-size: .875rem;
   line-height: 1.6;
 }
-.expertise p:first-child { color: var(--foreground); font-weight: 550; font-size: 1rem; }
+
 .terms {
   border-top: 1px solid var(--border);
   padding-top: 1rem;
   font-variant-numeric: tabular-nums;
-  min-height: 8rem;
+  min-height: 6rem;
 }
+.card header .availability { margin-top: .5rem; }
+.service { color: var(--foreground); font-size: 1rem; }
+.other {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .125rem .5rem;
+  margin-top: .5rem;
+  border-top: 1px solid var(--academy-border);
+  padding-top: .75rem;
+}
+.other strong { color: var(--foreground); }
+.other span:last-child { flex-basis: 100%; color: var(--academy-muted); }
 .price { color: var(--foreground); font: 600 1.625rem/1.4 var(--font-ui); }
 .availability { display: flex; align-items: center; gap: .375rem; font-size: .875rem; font-weight: 550; }
 .availability svg { flex: none; }

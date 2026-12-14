@@ -64,3 +64,12 @@ it("requires email verification for an email-less social account before UID sele
     auth.user = verifiedUser;
   }
 });
+
+it("names only a known membership continuation without reflecting arbitrary next values", async () => {
+  const page = (next: string) => LoginPage({ searchParams: Promise.resolve({ next }) });
+  const first = render(await page("/membership?plan=svip#membership-checkout"));
+  expect(screen.getByText(/继续确认 SVIP 年度方案/)).toBeDefined();
+  first.unmount();
+  render(await page("https://example.com/membership?plan=svip#membership-checkout"));
+  expect(screen.queryByText(/继续确认/)).toBeNull();
+});

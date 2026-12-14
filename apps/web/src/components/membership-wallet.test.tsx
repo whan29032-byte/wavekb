@@ -31,6 +31,41 @@ describe("MembershipWallet authentic owner checkout and proof recovery", () => {
     expect(screen.getByText(/升级到 SVIP 时，不按 VIP 剩余时长抵扣/)).toBeDefined();
     expect(screen.getByText("我的钱包付款订单").closest("#membership-orders")).not.toBeNull();
   });
+  it("shows the selected base price and clears consent when changing networks", () => {
+    show();
+    fireEvent.click(screen.getByRole("radio", { name: /^SVIP 会员方案/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /BEP20/ }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    const summary = screen.getByRole("complementary", { name: "订单摘要" });
+    expect(summary.textContent).toContain("188 USDT");
+    expect(summary.textContent).toContain("BEP20");
+    fireEvent.click(screen.getByRole("radio", { name: /TRC20/ }));
+    expect(summary.textContent).toContain("TRC20");
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it("keeps the outstanding transfer before old receipts and disabled plans", () => {
+    const old = { ...walletPreviewOrder("paid"), id: "previous-order" };
+    show({ ...walletPreviewMine(true), orders: [old, walletPreviewOrder()] });
+    const waiting = screen.getByText("等待付款");
+    expect(waiting.compareDocumentPosition(screen.getByText("付款已确认"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(waiting.compareDocumentPosition(screen.getByText("选择年度会员方案"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole("button", { name: "复制完整金额" }).closest("dd")?.textContent).toContain("52.001237 USDT");
+  });
+  it("reports the matching grant period before folded transfer details without inferring access from payment", () => {
+    const order = walletPreviewOrder("paid");
+    const mine = walletPreviewMine(true);
+    show({ ...mine, orders: [order], purchase_grants: [{
+      id: "future", order_id: order.id, plan_key: "vip", title: "VIP 会员", benefits: {},
+      ai_daily_limit: 50, mentor_discount_bps: 1000, status: "scheduled",
+      starts_at: "2099-10-10T00:10:00Z", ends_at: "2100-10-10T00:10:00Z",
+    }] });
+    const receipt = screen.getByText("付款已确认").closest("article")!;
+    expect(receipt.textContent).toContain("尚未生效");
+    expect(receipt.textContent).toContain("2100");
+    expect(receipt.querySelector("details")?.open).toBe(false);
+    expect(screen.getByText("暂无有效 VIP 权益")).toBeDefined();
+  });
   it("reads actual SVIP as SVIP", () => {
     const mine = walletPreviewMine(true);
     show({ ...mine, effective: { ...mine.effective, has_vip: true, membership_tier: "svip" } });
@@ -150,7 +185,11 @@ describe("MembershipWallet authentic owner checkout and proof recovery", () => {
     let mine = { ...walletPreviewMine(true), orders: [walletPreviewOrder()], verifications: [walletPreviewVerification("waiting")] };
     mocks.mine.mockImplementation(async () => mine); const corrected = `0x${"b".repeat(64)}`;
     mocks.submit.mockImplementation(async (input) => { const proof = { ...walletPreviewVerification(), id: "00000000-0000-4000-8000-000000000115", tx_hash: corrected }; mine = { ...mine, verifications: [proof, ...mine.verifications] }; return { order: mine.orders[0], verification: proof, input }; });
-    show(mine); fireEvent.change(screen.getByLabelText("核对后的正确交易哈希"), { target: { value: corrected } }); fireEvent.click(screen.getByRole("button", { name: "提交修正哈希核验" })); await screen.findByText(/交易哈希已提交核验/);
+    show(mine);
+    expect(screen.queryByLabelText("核对后的正确交易哈希")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "交易哈希填错了？" }));
+    fireEvent.change(screen.getByLabelText("核对后的正确交易哈希"), { target: { value: corrected } }); fireEvent.click(screen.getByRole("button", { name: "提交修正哈希核验" })); await screen.findByText(/交易哈希已提交核验/);
+    expect(screen.queryByLabelText("核对后的正确交易哈希")).toBeNull();
     expect(mocks.submit).toHaveBeenCalledWith({ orderId: walletPreviewOrder().id, chain: "bsc", txHash: corrected }); expect(mocks.create).not.toHaveBeenCalled(); expect(screen.getByText("暂无有效 VIP 权益")).toBeDefined();
     mine = { ...mine, orders: [walletPreviewOrder("paid")], effective: { ...mine.effective, has_vip: true, membership_tier: "vip", ai_daily_limit: 50, mentor_discount_bps: 1000 } };
     fireEvent.click(screen.getByRole("button", { name: "核对钱包订单" })); await screen.findByText("有效 VIP 会员"); expect(mocks.submit).toHaveBeenCalledOnce(); expect(mocks.refresh).toHaveBeenCalledOnce(); expect(screen.getAllByText("付款已确认")).toHaveLength(1);

@@ -189,3 +189,44 @@ describe("CourseCatalog", () => {
     expect(screen.getByRole("img", { name: "服务器第一课课程封面" }).getAttribute("src")).toBe("/images/academy/course-default.png");
   });
 });
+
+it("keeps the instructor for a matching grouped link and fails closed for a removed offer", async () => {
+  const { resolveSelection } = await import("@/lib/mentor/course-selection");
+  const courses = buildCourseCatalog(grouped, catalog);
+  expect(resolveSelection(courses, {course: groupedId, offer: secondOfferId})?.instructor?.mentor_id).toBe(secondInstructorId);
+  expect(resolveSelection(courses, {course: sameTitleCourseId, offer: firstOfferId})).toBeNull();
+  expect(resolveSelection(courses, {offer: secondOfferId})).toBeNull();
+  expect(resolveSelection(courses, {offer: "offer-b"})?.index).toBe(2);
+  expect(resolveSelection(courses, {offer: "removed"})).toBeNull();
+});
+
+it("names the instructor in the picker and shows voice-specific guidance", () => {
+  const courses = buildCourseCatalog(ungrouped, catalog);
+  render(<CourseCatalog courses={[{...courses[0], title: "语音陪伴", description: ""}, courses[2]]} />);
+  const picker = screen.getByRole("combobox", {name: "选择课程"});
+  expect(within(picker).getByRole("option", { name: /语音陪伴 · 林澈/ })).toBeDefined();
+  const panel = screen.getByRole("article");
+  expect(panel.textContent).toContain("预约方式");
+  expect(panel.textContent).not.toMatch(/用文字说明|数浪分歧/);
+});
+
+it("only remembers same-tab course visits, including keyboard activation", () => {
+  const setItem = vi.fn();
+  vi.stubGlobal("sessionStorage", { setItem, getItem: () => null });
+  const stopNavigation = (event: MouseEvent) => event.preventDefault();
+  document.addEventListener("click", stopNavigation);
+  try {
+    render(<CourseCatalog courses={buildCourseCatalog(grouped, catalog)} />);
+    const link = screen.getByRole("link", { name: "查看方案" });
+    for (const options of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+      fireEvent.click(link, options);
+    }
+    expect(setItem).not.toHaveBeenCalled();
+    fireEvent.click(link, { button: 0, detail: 0 });
+    expect(setItem).toHaveBeenCalledOnce();
+    expect(JSON.parse(setItem.mock.calls[0][1])).toEqual({ offerId: firstOfferId, y: window.scrollY });
+  } finally {
+    document.removeEventListener("click", stopNavigation);
+    vi.unstubAllGlobals();
+  }
+});

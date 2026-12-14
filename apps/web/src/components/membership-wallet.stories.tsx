@@ -8,6 +8,7 @@ const meta = { title: "Membership/Wallet", component: MembershipWalletSummary, p
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const AnnualCheckout: Story = {};
+export const SelectedAnnual: Story = { args: { initialPlanKey: "svip" } };
 export const Unconfigured: Story = { args: { mine: walletPreviewMine() } };
 export const Pending: Story = { args: { mine: { ...walletPreviewMine(true), orders: [walletPreviewOrder()] } } };
 export const Checking: Story = { args: { mine: { ...walletPreviewMine(true), orders: [walletPreviewOrder()], verifications: [walletPreviewVerification()] } } };
