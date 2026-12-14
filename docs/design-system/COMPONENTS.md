@@ -2,6 +2,12 @@
 
 共享组件位于 `packages/ui/src`；站点专属组合组件位于 `apps/web/src/components`。新增 UI 先复用这里已有的组件和 Token，不要平行造一套。
 
+## AcademyBrand
+
+- `apps/web/src/components/academy-brand.tsx` 提供页头与页脚共用的首页链接，名称为「学园都市首页」。矢量晶塔和文字组成同一个键盘焦点，点击区至少 44 × 44px。
+- 桌面默认显示 40px 晶塔与两行中英文。品牌链接可用宽度小于 9.125rem 时收起英文，小于 7.5rem 时只留晶塔。由容器宽度决定显示内容，目录、登录或菜单可以占用更多空间。
+- 颜色跟随页面主题。首页使用冰蓝晶塔，浅色和深色内页使用主题的 `--info` 和 `--foreground`。浏览器图标、安装图标与分享卡片仍保留原始图像。
+
 ## Button
 
 - 位置：`packages/ui/src/button.tsx`

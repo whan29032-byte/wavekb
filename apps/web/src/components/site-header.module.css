@@ -42,9 +42,13 @@
   background: var(--landing-rule);
 }
 .landingHeader :global(.academy-brand) {
-  width: 226px;
-  margin-inline-start: -1.75rem;
+  --crystal-color: var(--academy-ice);
+  --crystal-facet: color-mix(in srgb, var(--academy-ice) 52%, var(--academy-night));
+  --brand-caption: var(--landing-accent, var(--academy-ice));
+  margin-inline-end: clamp(1rem, 2.5vw, 2.5rem);
+  color: inherit;
 }
+.landingHeader :global(.academy-brand):hover { text-decoration: none; }
 .landingLinks, .shortcuts, .menuButton, .menuFooter, .menuUtilities {
   display: flex;
   align-items: center;
@@ -104,16 +108,16 @@
 .menuUtilities { gap: .375rem; }
 @media (max-width: 1199px) {
   .shortcuts kbd { display: none; }
-  .shortcuts, .landingLinks { gap: .875rem; }
+  .shortcuts, .landingLinks { gap: min(.875rem, 1.4vw); }
   .account > div > span :is(a,button) { padding-inline: .375rem; }
-  .landingHeader :global(.academy-brand) { width: 170px; margin-inline-start: -.75rem; }
-  .landingHeader:global(.academy-site-header) { gap: .625rem; }
+  .landingHeader :global(.academy-brand) { margin-inline-end: min(.75rem, 1.2vw); }
+  .landingHeader:global(.academy-site-header) { gap: min(.625rem, 10px); }
 }
 @media (max-width: 959px) {
   .landingLinks, .shortcuts { display: none; }
   .menuButton > span { display: block; }
   .mobileCommunity { display: inline-flex; margin-inline-start: auto; justify-content: center; min-width: 44px; font-size: .9375rem; }
-  .landingHeader :global(.academy-brand) { width: min(47vw, 184px); }
+  .landingHeader :global(.academy-brand) { margin-inline-end: 0; }
 }
 
 .accountTrigger {

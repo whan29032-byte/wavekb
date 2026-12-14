@@ -95,6 +95,7 @@
 .discussions { min-inline-size: 0; }
 .discussions li + li { border-block-start: 1px solid var(--border-subtle); }
 .openTopic {
+  container: practice / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   align-items: center;
@@ -117,6 +118,10 @@
   font-size: .875rem;
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
+}
+@container practice (width < 26rem) {
+  .openTopic > div:first-child { grid-column: 1 / -1; }
+  .openTopic .retracements { grid-column: 1 / -1; border: 0; padding-inline-start: 0; }
 }
 .retracements small { font-size: inherit; }
 .retracements > div {

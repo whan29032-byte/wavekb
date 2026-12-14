@@ -232,8 +232,13 @@ test("Academy branding and the default light appearance render without narrowing
     await expect(wordmark).toHaveAttribute("href", "/");
     const image = wordmark.getByRole("img", { name: "学园都市 / ACADEMY CITY" });
     await expect(image).toBeVisible();
-    await expect(image).toHaveAttribute("src", /^\/images\/brand\/academy-city-neon-logo\.webp(?:\?dpl=[\w-]+)?$/);
-    await image.evaluate((img: HTMLImageElement) => img.decode());
+    await expect(image).toHaveAttribute("viewBox", "0 0 40 40");
+    await expect(wordmark.locator("img")).toHaveCount(0);
+    await expect(wordmark.getByText("学园都市", { exact: true })).toBeVisible();
+    const caption = wordmark.locator("[lang=en]");
+    if (page.viewportSize()!.width >= 1024) await expect(caption).toBeVisible();
+    else await expect(caption).toBeHidden();
+    expect(await wordmark.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     const box = (await wordmark.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(116);
     expect(box.height).toBeGreaterThanOrEqual(44);
@@ -276,6 +281,29 @@ test("Academy branding and the default light appearance render without narrowing
   expect(logo.x + logo.width).toBeLessThanOrEqual((await nextControl.boundingBox())!.x);
   await header.getByRole("link", { name: "学园都市首页" }).click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("the compact crystal leaves room for the directory and enlarged navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/knowledge/books");
+  const brand = page.getByRole("banner").getByRole("link", { name: "学园都市首页" });
+  await expect(brand.getByRole("img", { name: "学园都市 / ACADEMY CITY" })).toBeVisible();
+  await expect(brand.getByText("学园都市", { exact: true })).toBeHidden();
+  await expect(page.getByRole("link", { name: "浏览图书目录" })).toBeInViewport();
+  await brand.focus();
+  await expect(brand).toBeFocused();
+  await expect(brand).toHaveCSS("outline-style", "solid");
+  await brand.press("Enter");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(brand.getByText("学园都市", { exact: true })).toBeVisible();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  for (const width of [640, 960, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    const menu = page.getByRole("button", { name: "展开主导航" });
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    expect(await brand.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  }
 });
 
 test("appearance changes the full color system and survives reload", async ({ page }) => {

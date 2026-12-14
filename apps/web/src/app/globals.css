@@ -415,39 +415,47 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--primary); }
 }
 
 .academy-brand {
-  display: block;
-  position: relative;
-  container-type: inline-size;
-  width: 224px;
-  max-width: 100%;
+  --crystal-color: var(--info);
+  --crystal-facet: color-mix(in srgb, var(--crystal-color) 61%, var(--surface));
+  --brand-caption: var(--muted-foreground);
+  display: inline-flex;
+  align-items: center;
+  container: wordmark / inline-size;
+  width: 9.25rem;
   min-width: 44px;
-  height: 52px;
-  overflow: hidden;
+  max-width: 100%;
+  min-height: 44px;
+  color: var(--foreground);
+  border-radius: var(--radius-control);
 }
-
-/* The original PNG has more transparent space below the lettering than above it. */
-.academy-brand img {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 100%;
-  height: auto;
-  max-width: none;
-  transform: translate(-50%, -44%);
+.academy-brand__lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: .625rem;
+  font-family: var(--font-ui);
+  white-space: nowrap;
 }
-@container (max-width: 200px) {
-  .academy-brand img {
-    width: 122%;
-    mask-image: linear-gradient(to right, transparent 9%, black 19% 81%, transparent 91%);
-  }
+.academy-brand svg { flex: none; width: 2.5rem; height: 2.5rem; color: var(--crystal-color); }
+.academy-brand__type { display: grid; gap: .25rem; line-height: 1; }
+.academy-brand__name { font-size: 1.25rem; font-weight: 680; letter-spacing: .12em; }
+.academy-brand__type [lang="en"] {
+  font-size: .625rem;
+  font-weight: 600;
+  letter-spacing: .095em;
+  color: var(--brand-caption);
 }
-/* Keep the same crystal as the app icon when the book directory and account controls share a row. */
-@container (max-width: 115px) {
-  .academy-brand img {
-    width: 206px;
-    transform: translate(-31%, -44%);
-    mask-image: linear-gradient(to right, transparent 20%, black 23% 39%, transparent 41%);
-  }
+@media (max-width: 63.99rem) {
+  .academy-brand { width: 7.625rem; }
+}
+@container wordmark (width < 9.125rem) {
+  .academy-brand__lockup { gap: .5rem; }
+  .academy-brand svg { width: 2rem; height: 2rem; }
+  .academy-brand__name { font-size: 1.125rem; letter-spacing: .08em; }
+  .academy-brand__type [lang="en"] { display: none; }
+}
+@container wordmark (width < 7.5rem) {
+  .academy-brand__type { display: none; }
+  .academy-brand svg { width: min(2rem, 88cqi); height: auto; }
 }
 .academy-brand:focus-visible { outline: 2px solid var(--brand-focus-color, var(--ring)); outline-offset: 2px; }
 
@@ -857,10 +865,6 @@ input:is([type="checkbox"], [type="radio"]) { accent-color: var(--primary); }
   .academy-site-header[data-academy-chrome="top"] {
     padding-inline: var(--site-edge);
     column-gap: clamp(1rem, 2.75vw, 2.75rem);
-  }
-  .academy-site-header[data-academy-chrome="top"] .academy-brand {
-    width: clamp(10rem, 15vw, 13.5rem);
-    margin-inline-start: -1.25rem;
   }
   .academy-site-header__navigation {
     display: block;
