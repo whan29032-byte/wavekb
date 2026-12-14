@@ -4,20 +4,22 @@
 
 ## 新版首页主视觉
 
-桌面首页使用学园都市夜景，其他页面保留云景紫与明暗纸面。页级标题使用同一套衬线字型，主要按钮使用胶囊形状。
+桌面与手机首页使用学园都市夜景，其他页面保留云景紫与明暗纸面。页级标题使用同一套衬线字型，主要按钮使用胶囊形状。
 
 | Token | 值 | 用途 |
 | --- | --- | --- |
-| `--academy-night`、`--academy-ice` | `#031930`、`#8be5ff` | 桌面首页夜空背景、图表折线、标注开关和次级链接。 |
-| `--hero-cloud-background`、`--showcase-surface`、`--showcase-ink` | 紫到白渐变、`#826ee6`、`#ffffff` | 窄屏首页、图书馆、翻页和重点展示。 |
+| `--academy-night`、`--academy-ice` | `#031930`、`#8be5ff` | 首页夜空背景及冰蓝强调色。 |
+| `--landing-bar-height`、`--landing-edge` | 64–72px、5vw 与最大版芯 74rem | 首页导航高度、锚点和主内容边距。 |
+| `--landing-accent`、`--landing-rule`、`--landing-threshold` | 冰蓝与白色混合、17% 白、`#ffdc89` | 主按钮、图表分隔线和验证虚线。 |
+| `--hero-cloud-background`、`--showcase-surface`、`--showcase-ink` | 紫到白渐变、`#826ee6`、`#ffffff` | 图书馆、翻页和重点展示。 |
 | `--showcase-action`、`--showcase-on-action` | `#292929`、`#ffffff` | 云景上的实心按钮与默认明亮主题主按钮。 |
 | `--site-header-height`、`--site-gutter` | 64px／72px（标准字号）；`clamp(1rem, 4vw, 3rem)` | 共享站点页头和主要内容边距。 |
-| `--font-display` | 本地 Fraunces Soft 600、Georgia | 全屏菜单的英文展示字体。 |
+| `--font-display` | 本地 Fraunces Soft 600、Georgia | 拉丁字母展示字体。 |
 | `--font-ui`、`--font-heading` | 系统无衬线、苹方、微软雅黑、思源黑体 | 正文、控件和次级标题。 |
 | `--font-editorial` | 宋体、思源宋体、Georgia | 中文页级与长文标题，通过 `type-editorial` 应用 500 字重及 1.2 行高。 |
 | `--leading-prose` | 1.85 | 长文段落的默认行高。 |
 
-首页首屏的标题、正文和四个入口分别在夜景与云景上检查渲染后的对比度。离线回退也使用深紫纸面、衬线标题与胶囊按钮。
+在明暗模式和不同屏幕宽度下检查首页标题、图解、说明和操作的实际对比度。离线回退也使用深紫纸面、衬线标题与胶囊按钮。
 
 展示字体来源为 Google Fonts 固定版本 `ac502d8eff76ef4d9477cdcc8ef7d0c84fde5372` 的 Fraunces 可变字体。使用 FontTools 固定 `opsz=90, wght=600, SOFT=60, WONK=0`，保留 `U+0020-007E` 后生成本地 WOFF2。项目随字体分发 SIL OFL 1.1。 [固定来源](https://github.com/google/fonts/tree/ac502d8eff76ef4d9477cdcc8ef7d0c84fde5372/ofl/fraunces)
 

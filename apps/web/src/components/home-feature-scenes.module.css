@@ -1,51 +1,78 @@
-.questions { background: var(--surface-subtle); }
-.library { background: var(--surface); }
-
+.guides {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: min(6.5vw, 5.5rem);
+  padding: 2.25rem var(--landing-edge) 1.75rem;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--surface) 80%, var(--background));
+  border-block-end: 1px solid var(--border-subtle);
+}
+.guides header, .chapters a, .bookRoutes {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+}
+.guides header { border-block-end: 1px solid var(--border); padding-bottom: .75rem; }
+.guides h2 { font: 600 clamp(1.5rem, 2.15vw, 1.875rem)/1.35 var(--font-editorial); }
+.guides header a, .more, .bookRoutes a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  gap: .5rem;
+  font-size: .875rem;
+  color: var(--muted-foreground);
+}
+.guides a:not(.island):hover { color: var(--primary); text-decoration: underline; text-underline-offset: .2em; }
+.questionLinks li, .chapters a { border-block-end: 1px solid var(--border-subtle); }
+.island {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  gap: .875rem;
+  min-block-size: 5.625rem;
+  padding-block: 1rem;
+  align-items: center;
+}
+.island i { font: italic 1.1875rem/1 var(--font-editorial); }
+.island i, .island svg, .island > span > span, .edition, .chapters span { color: var(--muted-foreground); }
+.island > span { display: grid; gap: .25rem; }
+.island strong { font-size: 1.0625rem; font-weight: 600; }
+.island > span > span { font-size: .875rem; line-height: 1.6; }
+.more { margin-top: .375rem; }
 .libraryArt {
   display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 1rem;
+  align-items: start;
+  grid-template-columns: minmax(0, 26.5%) minmax(0, 1fr);
+  gap: clamp(.875rem, 2vw, 1.625rem);
+  margin-block: 1.375rem .75rem;
 }
-
-.questionLinks, .bookRoutes, .readings {
-  display: grid;
-  min-inline-size: 0;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.questionLinks > li + li,
-.bookRoutes > a + a { border-block-start: 1px solid var(--border); }
-
-.island, .readings a {
+.edition, .chapters span { font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.edition { font-weight: 550; letter-spacing: .08em; }
+.libraryArt h3 { margin-block: .375rem .75rem; font: 600 1.3125rem/1.45 var(--font-editorial); }
+.chapters { border-top: 1px solid var(--border); }
+.chapters a { min-block-size: var(--control-height); font-size: .9375rem; color: var(--primary); }
+.chapters span { flex: none; }
+.bookRoutes { flex-wrap: wrap; justify-content: start; gap: .25rem 1.5rem; }
+.readings a {
   display: flex;
-  min-block-size: var(--control-height);
-  min-inline-size: 0;
   align-items: center;
   justify-content: space-between;
   gap: .75rem;
   padding-block: .875rem;
   overflow-wrap: anywhere;
 }
-
-.island > span { display: grid; min-inline-size: 0; gap: .25rem; }
-.island > span > span { color: var(--muted-foreground); font-size: .875rem; line-height: 1.55; }
-.island svg, .readings svg { flex: none; color: var(--primary); }
+.readings svg { flex: none; color: var(--primary); }
 .island:is(:hover, :focus-visible) strong,
 .readings a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
-.readings { gap: 0 2rem; }
+.readings { display: grid; min-inline-size: 0; gap: 0 2rem; }
 .readings li { border-block-start: 1px solid var(--border); }
-
 @media (min-width: 38rem) {
   .readings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-@media (max-width: 37.99rem) {
-  .libraryArt { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-  .bookRoutes .island { gap: .375rem; }
-}
-
-@media (max-width: 22rem) {
-  .libraryArt { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-  .bookRoutes { width: 100%; }
+@media (max-width: 799px) {
+  .guides { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-block: 1.25rem; padding-inline: max(5vw, (100% - 34rem) / 2); }
+  .guides header { padding-bottom: .375rem; }
+  .island { min-block-size: 4.875rem; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: .625rem; padding-block: .75rem; }
+  .island strong { font-size: .96875rem; }
+  .libraryArt h3 { font-size: 1.1875rem; }
 }

@@ -40,6 +40,15 @@ export function MentorThread({ actorId, thread, initialMessages }: { actorId: st
   const studentCanSend = accessActive && remaining > 0;
   const mentorCanSend = ["active", "expired", "completion_requested", "disputed"].includes(serviceStatus);
   const canSend = !readBlocked && (isStudent ? studentCanSend : mentorCanSend);
+  function messageHint() {
+    if (readBlocked) return "当前账号无法读取这段会话，请重新登录后再试。";
+    if (serviceStatus === "completed") return "服务已确认完成，历史消息仍可查看。";
+    if (serviceStatus === "refunded") return "订单已退款，当前会话只读。";
+    if (serviceStatus === "revoked") return "辅导权益已撤销，当前会话只读。";
+    if (!canSend) return accessActive ? "本周提问额度已用完，下周一自动恢复。" : "辅导权益已到期，当前只能查看历史消息。";
+    return isStudent ? "写下一个具体问题，本次发送会计入本周额度。" : "回复学员的问题，不占用学员提问额度。";
+  }
+  const composerHint = messageHint();
   const messages = readBlocked ? [] : liveMessages?.threadId === thread.thread_id && liveMessages.actorId === actorId ? liveMessages.messages : initialMessages;
 
   useEffect(() => {
@@ -144,7 +153,7 @@ export function MentorThread({ actorId, thread, initialMessages }: { actorId: st
       {readError ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">{readError}<Button type="button" variant="secondary" onClick={() => setRefreshVersion((value) => value + 1)}>重试同步消息</Button></div> : null}
       <section className="grid min-h-80 content-start gap-3 rounded-xl border bg-surface p-4 md:p-6" aria-label="辅导消息">{messages.length ? messages.map((message) => { const mine = message.sender_id === actorId; return <article key={message.id} className={`grid max-w-[88%] gap-1 rounded-xl px-4 py-3 text-sm leading-6 sm:max-w-[72%] ${mine ? "ml-auto bg-primary text-primary-foreground" : "bg-muted"}`}><span className={`text-xs font-semibold ${mine ? "text-primary-foreground/75" : "text-muted-foreground"}`}>{mine ? "我" : message.message_kind === "reply" ? thread.mentor_name : "学员"}</span><p className="whitespace-pre-wrap break-words">{message.body}</p><time dateTime={message.created_at} className={`text-[11px] tabular-nums ${mine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{new Date(message.created_at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time></article>; }) : <div className="grid place-items-center gap-2 py-14 text-center"><h2 className="font-semibold">{!accessActive || readBlocked ? "暂无可显示的历史消息" : "从第一个具体问题开始"}</h2><p className="max-w-[52ch] text-sm leading-6 text-muted-foreground">建议写明品种、周期、主计数、备选计数和失效条件。</p></div>}</section>
 
-      <form className="grid gap-4 rounded-xl border bg-surface p-4 md:p-5" onSubmit={submit}><Field><div className="flex items-end justify-between gap-3"><Label htmlFor="mentor-message">{isStudent ? "发送问题" : "回复学员"}</Label><span className="text-xs tabular-nums text-muted-foreground">{body.length}/5000</span></div><Textarea id="mentor-message" value={body} onChange={(event) => setBody(event.target.value)} rows={5} maxLength={5000} disabled={!canSend || pending} placeholder={!canSend ? !accessActive ? "辅导权益已到期，当前只能查看历史消息。" : "本周提问额度已用完，下周一自动恢复。" : isStudent ? "写下一个具体问题，本次发送会计入本周额度。" : "回复学员的问题，不占用学员提问额度。"} /></Field>{error ? <FieldMessage role="alert">{error}</FieldMessage> : null}<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs leading-5 text-muted-foreground">服务端会再次核验参与者身份、权益状态和本周额度。</p><Button type="submit" disabled={!canSend || pending}><PaperPlaneRight aria-hidden size={17} />{pending ? "正在发送" : isStudent ? "发送给导师" : "回复学员"}</Button></div></form>
+      <form className="grid gap-4 rounded-xl border bg-surface p-4 md:p-5" onSubmit={submit}><Field><div className="flex items-end justify-between gap-3"><Label htmlFor="mentor-message">{isStudent ? "发送问题" : "回复学员"}</Label><span className="text-xs tabular-nums text-muted-foreground">{body.length}/5000</span></div><Textarea id="mentor-message" value={body} onChange={(event) => setBody(event.target.value)} rows={5} maxLength={5000} disabled={!canSend || pending} placeholder={composerHint} /></Field>{error ? <FieldMessage role="alert">{error}</FieldMessage> : null}<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs leading-5 text-muted-foreground">服务端会再次核验参与者身份、权益状态和本周额度。</p><Button type="submit" disabled={!canSend || pending}><PaperPlaneRight aria-hidden size={17} />{pending ? "正在发送" : isStudent ? "发送给导师" : "回复学员"}</Button></div></form>
     </div>
   );
 }

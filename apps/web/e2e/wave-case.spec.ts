@@ -19,7 +19,7 @@ for (const width of [320, 390, 768, 1280, 1440]) {
       await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
       await page.addInitScript((mode) => localStorage.setItem("wavekb:appearance:v1", JSON.stringify({ mode, theme: "wave" })), mode);
       await page.goto("/");
-      const link = page.locator("[data-nyatwa-hero]").getByRole("link", { name: /看标浪过程/ });
+      const link = page.locator("[data-nyatwa-hero]").getByRole("link", { name: /看完整图解/ });
       await expect(link).toHaveAttribute("href", example);
       await expect(link).toBeInViewport({ ratio: 1 });
       await expectNoOverflow(page);
@@ -116,7 +116,7 @@ test.describe("server-rendered case", () => {
     await page.goto("/");
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     await expectNoOverflow(page);
-    await page.getByRole("link", { name: /看标浪过程/ }).click();
+    await page.getByRole("link", { name: /看完整图解/ }).click();
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     const study = page.getByRole("region", { name: "这段反弹够高吗？" });
     await study.getByText("检验平台", { exact: true }).click();

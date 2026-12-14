@@ -87,7 +87,7 @@ export function ReadingShortcut({ defaultHref, children }: { defaultHref: string
   const [latest] = useSavedPages();
   return (
     <Link href={latest?.href ?? defaultHref} prefetch={false} title={latest?.title}>
-      {children}<span>{latest ? "继续阅读" : "读原书"}</span>
+      {children}<span>{latest ? "继续阅读" : "从第一章读起"}</span>
     </Link>
   );
 }

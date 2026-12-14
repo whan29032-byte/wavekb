@@ -432,7 +432,7 @@ function MentorCheckoutForm({ actorId, mentorName, offers, paymentMethods, payme
       onClick={restartUnpaidAttempt}>确认未转账，重新选择方案或网络</Button> : null}
   </section>;
   if (!activeOffers.length) return <section className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">这位导师暂未开放可购买方案。</section>;
-  if (!availableMethods.length) return <section className="rounded-xl border border-dashed p-6"><h2 className="font-semibold">尚未配置 USDT 收款地址</h2><p className="mt-1 text-sm text-muted-foreground">导师开放 TRC20 或 BEP20 收款后即可提交付款声明。</p></section>;
+  if (!availableMethods.length) return <section className="rounded-xl border border-dashed p-6"><h2 className="font-semibold">暂未开放下单</h2><p className="mt-1 text-sm text-muted-foreground">该导师暂时没有可用的收款方式，请稍后再来。</p></section>;
   if (status === "submitted") return <section className="grid gap-4 rounded-xl border border-primary/30 bg-primary/8 p-6"><CheckCircle aria-hidden size={30} weight="duotone" className="text-primary" /><div><h2 className="text-xl font-semibold">付款声明已提交</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">声明不代表已到账。导师核实收款后才发放权益并创建专属会话，确认前请勿重复转账。</p></div><Button asChild variant="secondary" className="min-h-11 w-fit"><Link href="/tutoring">查看我的辅导</Link></Button></section>;
 
   return (

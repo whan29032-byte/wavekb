@@ -319,7 +319,7 @@
 
 .preview[open] {
   display: grid;
-  grid-template-rows: auto minmax(min-content, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: .5rem;
 }
 
@@ -332,7 +332,7 @@
 }
 
 .preview[data-in-shelf][open] {
-  grid-template-rows: minmax(min-content, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 0;
 }
 
@@ -363,13 +363,17 @@
 
 .openStage {
   display: grid;
-  place-items: center;
+  min-inline-size: 0;
+  min-block-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: safe center;
   padding-block: clamp(.5rem, 1.5vh, 1.5rem);
   perspective: 72rem;
 }
 
 .preview[data-in-shelf] .openStage { padding-block: .25rem; }
-.preview[data-magnified] .openStage { align-content: start; overflow: auto; }
+.preview[data-magnified] .openStage { overflow: auto; overscroll-behavior: contain; }
 
 .spread {
   --camera-y: clamp(-10rem, calc(var(--preview-origin-y, 50dvh) - 50dvh), 10rem);
@@ -387,7 +391,39 @@
   inline-size: min(100%, 72rem, calc((100dvh - var(--site-header-height) - 5rem) * 1.414));
 }
 
-.preview[data-magnified] .spread { inline-size: min(100%, 86rem, 150dvh); }
+.preview[data-magnified] .spread {
+  inline-size: max(120%, min(86rem, 150dvh));
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.preview[data-single] {
+  padding-inline: min(4vw, 1rem);
+  background: var(--academy-night);
+}
+.preview[data-single][data-in-shelf] { padding-block-start: max(.5rem, env(safe-area-inset-top)); }
+.preview[data-single] .openStage { perspective: none; overflow: auto; }
+.preview[data-single] .spread {
+  aspect-ratio: .707;
+  inline-size: min(100%, 34rem, 58dvh);
+  transform: none;
+  animation: none;
+}
+.preview[data-single][data-magnified] .spread { inline-size: min(195%, 68rem); }
+.preview[data-single] .paper { inline-size: 100%; border: 0; box-shadow: none; }
+.preview[data-single] .paper::after { content: none; }
+.preview[data-single] .extract { font-size: 1rem; overflow: auto; }
+.preview[data-single][data-magnified] .extract { font-size: 1.5rem; }
+.preview[data-single] .previewControls {
+  inline-size: 100%;
+  padding: .25rem .25rem max(.25rem, env(safe-area-inset-bottom));
+  gap: .125rem .375rem;
+}
+.preview[data-single] .controlLabel { display: none; }
+.preview[data-single] .spreadPosition { order: -1; flex-basis: 100%; }
+.preview[data-single] .previewControls > button { inline-size: 44px; min-block-size: 44px; padding: 0; }
+.preview[data-single] .previewControls > a { min-block-size: 44px; padding: .25rem; }
+.preview[data-single] .previewControls > a svg { display: none; }
+.preview[data-single] .spreadFeedback { inset-block-end: calc(7rem + env(safe-area-inset-bottom)); }
 
 .paper,
 .hinge,

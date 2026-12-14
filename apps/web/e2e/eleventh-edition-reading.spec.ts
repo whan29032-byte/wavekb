@@ -139,3 +139,47 @@ test("original-book search reaches real text and page controls retain image-only
   await expect(page.locator('#page-320 [data-original-source-page="320"]')).toHaveCount(1);
   await expect(navigation.getByRole("link", { name: /生成 · 第/ })).toHaveCount(7);
 });
+
+test("reflow, original breaks and larger type keep the selected page under the toolbar", async ({ page }) => {
+  await page.goto(`${path}#page-31`);
+  await locatedPage(page, 31);
+  const leaf = page.locator("#page-31");
+  const line = leaf.locator("p > span").first();
+  const controls = page.getByRole("group", { name: "正文排版" });
+  await expect(controls).toBeInViewport({ ratio: 1 });
+  await expect(line).toHaveCSS("white-space", "normal");
+  const top = (await leaf.boundingBox())!.y;
+  const size = await line.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  await controls.getByRole("button", { name: "大字" }).click();
+  expect(await line.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(size);
+  await expect.poll(async () => Math.abs((await leaf.boundingBox())!.y - top)).toBeLessThan(3);
+  await controls.getByRole("button", { name: "原换行" }).click();
+  await expect(line).toHaveCSS("white-space", "pre-line");
+  await expect.poll(async () => Math.abs((await leaf.boundingBox())!.y - top)).toBeLessThan(3);
+  await controls.getByRole("button", { name: "大字" }).click();
+  await controls.getByRole("button", { name: "原换行" }).click();
+  await expect.poll(async () => Math.abs((await leaf.boundingBox())!.y - top)).toBeLessThan(3);
+  await controls.getByRole("link", { name: "页码导航" }).click();
+  await expect(page.getByRole("navigation", { name: "本书导航" })).toBeFocused();
+});
+
+test("390px direct pointer presses on the sticky text controls keep the current page stable", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("link", { name: "从第一章读起" }).click();
+  await locatedPage(page, 31);
+  const leaf = page.locator("#page-31");
+  const top = (await leaf.boundingBox())!.y;
+  const bar = page.getByRole("group", { name: "正文排版" });
+  expect(top).toBeGreaterThanOrEqual(await bar.evaluate(el => el.getBoundingClientRect().bottom));
+  for (const [name, pressed] of [["大字", true], ["原换行", true], ["大字", false], ["原换行", false]] as const) {
+    const control = bar.getByRole("button", { name });
+    const bounds = (await control.boundingBox())!;
+    const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+    // Click the existing screen position without a locator scrolling the sticky bar into view.
+    if (testInfo.project.use.hasTouch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    await expect(control).toHaveAttribute("aria-pressed", String(pressed));
+    await expect.poll(async () => Math.abs((await leaf.boundingBox())!.y - top)).toBeLessThan(3);
+  }
+});

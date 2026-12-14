@@ -2,9 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowUpRight, ArrowRight, DiscordLogo, XLogo } from "@phosphor-icons/react/dist/ssr";
+import { originalBookGuide } from "@/lib/knowledge/reading-guide";
 import { SOURCE_BOOK_ID } from "@/lib/knowledge/book-catalog";
 import { DirectoryAvatar } from "@/components/directory-avatar";
 import { HomeFeatureScenes } from "@/components/home-feature-scenes";
+import { HomeSearchLink, HomeSearchDialog } from "@/components/home-search";
 import { HomeGlyph } from "@/components/home-glyph";
 import { WaveCaseLink } from "@/components/wave-case";
 import { PostCard } from "@/components/post-card";
@@ -59,8 +61,7 @@ async function PublicDirectory() {
   );
 }
 
-async function RecentDiscussions() {
-  const user = await getCurrentUser().catch(() => undefined);
+async function RecentDiscussions({ user }: { user: Awaited<ReturnType<typeof getCurrentUser>> | undefined }) {
   if (user === undefined) return <p className={styles.discussionNote}>暂时读不到帖子，可以先逛板块。</p>;
   if (!user) return (
     <>
@@ -102,37 +103,34 @@ async function RecentDiscussions() {
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  // Resolve only the session here so the navigation and post link work without streaming scripts.
+  const user = await getCurrentUser().catch(() => undefined);
   return (
     <main className={`nyatwa-landing ${styles.home}`}>
       <section className={styles.hero} aria-labelledby="home-title" data-nyatwa-hero>
-        <picture className={styles.landscape}>
-          <source media="(min-width: 960px)" srcSet="/images/academy/academy-city-landscape.webp" />
-          <Image src="/images/nyatwa/cloud-3-mobile.webp" alt="" width={800} height={400} unoptimized loading="eager" />
-        </picture>
+        <Image className={styles.landscape} src="/images/academy/academy-city-landscape.webp" alt="" fill unoptimized loading="eager" />
         <div className={styles.heroContent}>
           <div className={styles.intro}>
-            <p className={styles.kicker} lang="en">Elliott Wave Principle</p>
+            <p className={styles.kicker}>原书研读 · 图解练习</p>
             <h1 id="home-title" aria-label="艾略特波浪理论社区" className={styles.title}>艾略特波浪理论社区</h1>
-            <p className={styles.lede}>同一张走势图，你从哪儿开始数？</p>
+            <p className={styles.lede}>读原书、查规则，用一张图练习数浪。</p>
             <nav className={styles.heroExplore} aria-label="首页入口">
-              <ReadingShortcut defaultHref={`/knowledge/books/${SOURCE_BOOK_ID}#book-text`}>
+              <ReadingShortcut defaultHref={`/knowledge/books/${SOURCE_BOOK_ID}#page-${originalBookGuide[0].page}`}>
                 <HomeGlyph kind="library" />
               </ReadingShortcut>
-              <Link href="/knowledge#knowledge-search" prefetch={false}>
-                <HomeGlyph kind="search" /><span>查规则</span>
-              </Link>
-              <a href="#home-community"><HomeGlyph kind="discussion" /><span>逛社区</span><ArrowRight aria-hidden size={15} /></a>
-              <Link href="/tutoring" prefetch={false}><HomeGlyph kind="mentor" /><span>我的辅导</span><ArrowRight aria-hidden size={15} /></Link>
+              <HomeSearchLink><HomeGlyph kind="search" /><span>查规则</span></HomeSearchLink>
             </nav>
           </div>
           <WaveCaseLink />
         </div>
       </section>
 
+      <HomeSearchDialog />
       <ReadingShelf />
       <HomeFeatureScenes
-        recentDiscussions={<Suspense fallback={<p className={styles.discussionNote}>正在加载讨论…</p>}><RecentDiscussions /></Suspense>}
+        guest={!user}
+        recentDiscussions={<Suspense fallback={<p className={styles.discussionNote}>正在加载讨论…</p>}><RecentDiscussions user={user} /></Suspense>}
         directory={<Suspense fallback={<p className="text-sm text-muted-foreground">正在加载外部资源…</p>}><PublicDirectory /></Suspense>}
       />
 

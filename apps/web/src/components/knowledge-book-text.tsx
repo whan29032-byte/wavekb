@@ -9,9 +9,28 @@ function assetUrl(assetPath: string) {
   return `${base}/${assetPath}`;
 }
 
-export function KnowledgeBookText({ text, illustrations = [] }: { text: string; illustrations?: KnowledgeBookIllustration[] }) {
+// Preserve extract text and whitespace. Sentence endings, captions and short
+// headings start new lines. The browser can wrap the other lines to fit.
+function flowingParagraph(text: string) {
+  const lines = text.split("\n");
+  const standalone = (line: string) => /^(?:图|表)\s*\d|^(?:\d+[.、](?!\d)|[一二三四五六七八九十]+、)|^.{1,12}（[\d-]+）$/.test(line);
+  const groups: string[] = [];
+  lines.forEach((line, i) => {
+    const previous = lines[i - 1];
+    if (!previous || /[。！？：][”’）]?$/u.test(previous.trim()) || standalone(previous) || standalone(line) || previous.trim().length < 6) {
+      groups.push(line);
+    } else {
+      groups[groups.length - 1] += "\n" + line;
+    }
+  });
+  return groups.map((group, i) => (
+    <span key={i} className="block [white-space:var(--book-wrap,normal)] not-first:mt-[var(--book-paragraph-gap,.8em)]">{group}</span>
+  ));
+}
+
+export function KnowledgeBookText({ text, illustrations = [], reflow = false }: { text: string; illustrations?: KnowledgeBookIllustration[]; reflow?: boolean }) {
   return (
-    <div className="grid min-w-0 gap-4 text-[1.04rem] leading-8 text-foreground/90">
+    <div className="mx-auto grid w-full max-w-[40em] min-w-0 gap-5 text-[length:var(--book-size,1.125rem)] leading-[1.9] text-foreground">
       {parseKnowledgeBookText(text).map((block, index) => {
         if (block.kind === "heading") {
           const figures = illustrations.filter((figure) => figure.after_heading === block.text);
@@ -43,7 +62,9 @@ export function KnowledgeBookText({ text, illustrations = [] }: { text: string; 
             <p className="mt-2 text-xs leading-5 text-muted-foreground sm:hidden">表格可左右滑动，查看全部列。</p>
           </div>
         );
-        return <p key={index} className="whitespace-pre-line">{block.text}</p>;
+        return reflow
+          ? <p key={index} className="[line-break:strict]">{flowingParagraph(block.text)}</p>
+          : <p key={index} className="whitespace-pre-line">{block.text}</p>;
       })}
     </div>
   );

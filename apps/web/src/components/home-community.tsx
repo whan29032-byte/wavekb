@@ -36,13 +36,13 @@ export function StartPost({ className }: { className?: string }) {
   return <HomePostLink className={className}><BoardLinks posting /></HomePostLink>;
 }
 
-export function HomeCommunity({ children }: { children: ReactNode }) {
+export function HomeCommunity({ children, guest }: { children: ReactNode; guest?: boolean }) {
   return (
     <section id="home-community" tabIndex={-1} className={styles.community} aria-labelledby="home-community-title" data-nyatwa-scene="community">
       <div className={styles.inner}>
         <div className={styles.feed}>
           <header className={styles.heading}>
-            <h2 id="home-community-title">最近讨论</h2>
+            <h2 id="home-community-title">{guest ? "公开练习" : "最近讨论"}</h2>
             <div className={styles.actions}>
               <Link href="/community/idea_sharing" prefetch={false} className={styles.ask}>进入社区 <ArrowRight size={16} aria-hidden /></Link>
               <StartPost />

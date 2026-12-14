@@ -67,7 +67,7 @@ for (const width of exampleWidths) {
           await expect(main).toHaveClass(/\bnyatwa-landing\b/);
           const hero = main.locator("[data-nyatwa-hero]");
           await expect(hero.getByRole("heading", { level: 1, name: "艾略特波浪理论社区", exact: true })).toBeVisible();
-          await expect(hero.getByRole("link", { name: "逛社区", exact: true })).toBeInViewport();
+          await expect(hero.getByRole("link", { name: "从第一章读起", exact: true })).toBeInViewport();
           await expect(main.getByRole("navigation", { name: "社区板块", exact: true }).getByRole("link")).toHaveCount(4);
         } else {
           await expect(main).toHaveAttribute("data-academy-variant", "reading");
@@ -120,16 +120,16 @@ for (const width of [390, 1440]) {
     await page.goto("/");
     const hero = page.locator("[data-nyatwa-hero]");
     await expect(hero).toBeVisible();
-    for (const glyph of ["library", "search", "analysis", ...(width < 960 ? ["discussion", "mentor"] : [])]) {
-      // The navigation and chart use the original glyphs as functional cues.
+    for (const glyph of ["library", "search"]) {
+      // Both primary destinations use the existing glyphs.
       await expect(hero.locator(`[data-home-glyph="${glyph}"]:visible`)).toBeVisible();
     }
     await page.getByRole("button", { name: "展开主导航", exact: true }).click();
     const menu = page.getByRole("dialog", { name: "网站导航", exact: true });
     await expect(menu).toBeVisible();
-    await expect(menu.locator("[data-home-glyph]")).toHaveCount(3);
+    await expect(menu.getByRole("navigation", { name: "主导航" }).getByRole("link")).toHaveCount(4);
     await expect.poll(() => sceneResponses.map(({ url }) => url.pathname)).toEqual([
-      width >= 960 ? "/images/academy/academy-city-landscape.webp" : "/images/nyatwa/cloud-3-mobile.webp",
+      "/images/academy/academy-city-landscape.webp",
     ]);
     const origin = new URL(page.url()).origin;
     for (const { url, status } of sceneResponses) {
@@ -230,7 +230,7 @@ test("home header and title reflow at 320px with 200% text", async ({ page }) =>
     const lines = [...range.getClientRects()].filter(({ width }) => width > 0);
     return lines.length > 0 && lines.every(({ left, right }) => left >= 0 && right <= window.innerWidth);
   })).toBe(true);
-  const browse = page.getByRole("link", { name: "逛社区", exact: true });
+  const browse = header.getByRole("link", { name: "社区", exact: true });
   await browse.focus();
   await expect(browse).toBeFocused();
   await page.keyboard.press("Enter");
@@ -247,15 +247,15 @@ for (const mode of ["light", "dark"] as const) {
       await page.evaluate(() => document.fonts.ready);
       const hero = page.locator("[data-nyatwa-hero]");
       const title = hero.getByRole("heading", { level: 1 });
-      const action = hero.getByRole("link", { name: "逛社区", exact: true }).getByText("逛社区", { exact: true });
-      const read = hero.getByRole("link", { name: "读原书", exact: true }).getByText("读原书", { exact: true });
+      const action = hero.getByText("锯齿还是平台？", { exact: true });
+      const read = hero.getByRole("link", { name: "从第一章读起", exact: true }).getByText("从第一章读起", { exact: true });
       const targets = [
         [title, 3],
-        [hero.getByText(/^同一张走势图，你从哪儿开始数？/), 4.5],
+        [hero.getByText(/^读原书、查规则，用一张图练习数浪。/), 4.5],
         [action, 4.5],
         [read, 4.5],
         [hero.getByText("查规则", { exact: true }), 4.5],
-        [hero.getByText("我的辅导", { exact: true }), 4.5],
+        [hero.getByText("从 60 反弹到 84，够高吗？", { exact: true }), 4.5],
       ] as const;
       for (const [target, threshold] of targets) {
         const ratio = await minimumContrastOverImage(page, target);

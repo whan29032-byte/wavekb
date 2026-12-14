@@ -149,7 +149,9 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(page.getByRole("heading", { name: "免费账户", exact: true })).toHaveCount(0);
         await expect(page.getByRole("region", { name: "免费账户可用服务" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: "注册免费账户" })).toHaveCount(0);
-        await expect(page.getByRole("link", { name: "我的订单" })).toHaveAttribute("href", "/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
+        const orders = page.getByRole("navigation", { name: "我的订单" });
+        await expect(orders.getByRole("link", { name: "会员订单" })).toHaveAttribute("href", "/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
+        await expect(orders.getByRole("link", { name: "我的辅导" })).toHaveAttribute("href", "/login?next=%2Ftutoring");
         await expect(page.getByRole("link", { name: /^立即订阅/ })).toHaveCount(0);
       }
       if (story.id.startsWith("membership-purchases")) {

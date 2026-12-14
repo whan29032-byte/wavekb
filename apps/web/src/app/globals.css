@@ -10,12 +10,14 @@
   unicode-range: U+0020-007E;
 }
 
-@media (max-width: 959px) {
-  html:has(.nyatwa-landing) {
-    --landing-bar-height: 68px;
-    --landing-bar-background: color-mix(in srgb, var(--showcase-surface) 78%, var(--showcase-action));
-    scroll-padding-block-start: var(--landing-bar-height);
-  }
+html:has(.nyatwa-landing) {
+  --landing-bar-height: clamp(4rem, 6vw, 4.5rem);
+  --landing-bar-background: var(--academy-night);
+  --landing-edge: max(5vw, (100% - 74rem) / 2);
+  --landing-rule: color-mix(in srgb, var(--showcase-ink) 17%, transparent);
+  --landing-threshold: #ffdc89;
+  --landing-accent: color-mix(in srgb, var(--academy-ice) 44%, var(--showcase-ink));
+  scroll-padding-block-start: var(--landing-bar-height);
 }
 
 /* ------------------------------------------------------------------

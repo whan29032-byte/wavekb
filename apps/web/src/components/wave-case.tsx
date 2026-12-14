@@ -2,27 +2,33 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { casePath, discussionPath, exampleCount } from "@/lib/knowledge/wave-example";
 import { SOURCE_BOOK_ID } from "@/lib/knowledge/book-catalog";
-import { HomeGlyph } from "./home-glyph";
 import { WavePlot } from "./wave-plot";
 import { WaveComparison } from "./wave-comparison";
 import styles from "./wave-case.module.css";
 
 export function WaveCaseLink() {
   return (
-    <div className={styles.preview}>
+    <fieldset className={`${styles.steps} ${styles.preview}`}>
+      <legend className="sr-only">选择图解步骤</legend>
       <div className={styles.previewTop}>
-        <span className={styles.eyebrow}><HomeGlyph kind="analysis" size={19} />公开图解</span>
-        <label><input type="checkbox" defaultChecked />显示标注</label>
+        <h2>锯齿还是平台？</h2>
+        <div className={styles.options}>
+          <label><input type="radio" name="home-wave-step" value="raw" />原图</label>
+          <label><input type="radio" name="home-wave-step" value="count" defaultChecked />标浪</label>
+          <label><input type="radio" name="home-wave-step" value="check" />验证</label>
+        </div>
       </div>
-      <div className={styles.plotArea}>
-        <WavePlot />
-        <span className="sr-only">教学示意图。从 100 下跌至 60，反弹至 84，再跌到 36。</span>
+      <WavePlot threshold />
+      <span className="sr-only">教学示意图。从 100 下跌至 60，反弹至 84，再跌到 36。</span>
+      <div className={styles.summary}>
+        <div aria-live="polite">
+          <p className={styles.raw}>先找出两个主要转折点。</p>
+          <p className={styles.count}>从 60 反弹到 84，够高吗？</p>
+          <p className={styles.check}>回撤 60%，未达平台形的 90%。</p>
+        </div>
+        <Link href={casePath} prefetch={false} className={styles.action}>看完整图解 <ArrowUpRight weight="bold" size={16} aria-hidden /></Link>
       </div>
-      <Link href={casePath} prefetch={false} className={styles.summary}>
-        <strong>锯齿还是平台？</strong>
-        <span className={styles.action}>看标浪过程 <ArrowUpRight weight="bold" size={16} aria-hidden /></span>
-      </Link>
-    </div>
+    </fieldset>
   );
 }
 

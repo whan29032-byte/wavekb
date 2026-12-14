@@ -13,12 +13,15 @@ for (const width of [320, 390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     const hero = page.locator("[data-nyatwa-hero]");
-    const toggle = hero.getByRole("checkbox", { name: "显示标注" });
+    const raw = hero.getByRole("radio", { name: "原图" });
     const point = hero.getByText("B 84", { exact: true });
     await expect(point).toBeVisible();
-    await toggle.uncheck();
+    await raw.check();
     await expect(point).toBeHidden();
-    await toggle.press("Space");
+    await raw.press("ArrowRight");
+    await expect(hero.getByRole("radio", { name: "标浪" })).toBeChecked();
+    await hero.getByRole("radio", { name: "验证" }).check();
+    await expect(hero.getByText("90% 线 · 96")).toBeVisible();
     await expect(point).toBeVisible();
     const post = page.locator("#home-community").getByRole("link", { name: "发帖", exact: true });
     const sheet = page.getByRole("dialog", { name: "选择发帖板块" });
@@ -50,10 +53,10 @@ for (const width of [320, 390, 768, 1280, 1440]) {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     if (width === 1280) {
-      await expect(page.getByRole("heading", { name: "最近讨论" })).toBeInViewport();
+      await expect(page.getByRole("heading", { name: "公开练习" })).toBeInViewport();
       const quick = page.getByRole("navigation", { name: "首页快捷导航" });
       await expect(quick.getByRole("link")).toHaveText(["知识库", "社区", "工具", "订阅"]);
-      await expect(quick.getByRole("link", { name: "社区" })).toHaveAttribute("href", "#home-community");
+      await expect(quick.getByRole("link", { name: "社区" })).toHaveAttribute("href", "/community/idea_sharing");
       await expect(quick.getByRole("link", { name: "工具" })).toHaveAttribute("href", "/tools");
       await expect(quick.getByRole("link", { name: "订阅" })).toHaveAttribute("href", "/subscribe");
     }
@@ -70,7 +73,8 @@ test("no scripts required for the example or default post destination", async ({
   try {
     await page.goto("/");
     const hero = page.locator("[data-nyatwa-hero]");
-    await hero.getByRole("checkbox", { name: "显示标注" }).uncheck();
+    await hero.getByRole("radio", { name: "原图" }).check();
+    await expect(hero.getByRole("link", { name: "查规则" })).toHaveAttribute("href", "/knowledge#knowledge-search");
     await expect(hero.getByText("B 84", { exact: true })).toBeHidden();
     await page.locator("#home-community").getByRole("link", { name: "发帖", exact: true }).click();
     await expect(page).toHaveURL(/\/login\?next=%2Fcommunity%2Fidea_sharing%2Fnew/);
@@ -89,14 +93,14 @@ for (const width of [390, 960, 1024, 1280, 1440, 1920]) {
     const titleLines = await hero.locator("h1").evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight));
     expect(titleLines).toBeLessThan(1.1);
     await expect(shortcuts).toBeInViewport({ ratio: 1 });
-    await expect(hero.getByRole("link", { name: /看标浪过程/ })).toBeInViewport({ ratio: 1 });
+    await expect(hero.getByRole("link", { name: /看完整图解/ })).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const output = process.env.HOME_CAPTURE_DIR;
     if (output && !testInfo.project.use.hasTouch) {
       await page.screenshot({ path: join(output, `landing-${width}.png`), scale: "css", animations: "disabled", fullPage: true });
       console.log(width, await page.evaluate(() => ({
         height: document.documentElement.scrollHeight,
-        tutoringTop: document.querySelector('[data-nyatwa-hero] a[href="/tutoring"]')!.getBoundingClientRect().top,
+        firstQuestionTop: document.getElementById("home-questions")!.getBoundingClientRect().top,
         communityTop: document.getElementById("home-community")!.getBoundingClientRect().top,
       })));
     }
@@ -124,12 +128,14 @@ test("a saved book resumes on the last chosen page and can be removed", async ({
   await expect(pin).toHaveAttribute("aria-pressed", "false");
   await page.goto("/");
   await expect(page.getByRole("navigation", { name: "我的阅读清单" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "读原书", exact: true })).toBeInViewport();
+  await expect(page.getByRole("link", { name: "从第一章读起", exact: true })).toBeInViewport();
 });
 
 test("tutoring and membership orders keep separate login destinations", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("navigation", { name: "首页入口" }).getByRole("link", { name: "我的辅导" }).click();
+  const header = page.getByRole("banner");
+  if (page.viewportSize()!.width < 960) await header.getByRole("button", { name: "展开主导航" }).click();
+  await header.getByRole("link", { name: "我的辅导" }).click();
   await expect(page).toHaveURL(/\/login\?next=%2Ftutoring$/);
   await page.goto("/subscribe");
   const orders = page.getByRole("navigation", { name: "我的订单" });
@@ -140,7 +146,7 @@ test("tutoring and membership orders keep separate login destinations", async ({
 test("the community jump leaves the post control tappable below the menu", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("navigation", { name: "首页入口" }).getByRole("link", { name: "逛社区" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "社区", exact: true }).click();
   await expect(page).toHaveURL(/#home-community$/);
   const post = page.locator("#home-community").getByRole("link", { name: "发帖", exact: true });
   const menu = page.getByRole("button", { name: "展开主导航" });
@@ -156,12 +162,12 @@ test("the community jump leaves the post control tappable below the menu", async
   await expect(page.getByRole("dialog", { name: "选择发帖板块" })).toBeVisible();
 });
 
-test("the unpinned home book opens the eleventh edition at the text", async ({ page }) => {
+test("the unpinned home book opens the first chapter in the eleventh edition", async ({ page }) => {
   await page.goto("/");
-  const read = page.getByRole("link", { name: "读原书", exact: true });
-  await expect(read).toHaveAttribute("href", "/knowledge/books/elliott-wave-principle-eleventh-edition#book-text");
+  const read = page.getByRole("link", { name: "从第一章读起", exact: true });
+  await expect(read).toHaveAttribute("href", "/knowledge/books/elliott-wave-principle-eleventh-edition#page-31");
   await read.click();
-  await expect(page).toHaveURL(/eleventh-edition#book-text$/);
-  await expect(page.locator("#book-text")).toBeInViewport();
-  await expect(page.locator("#page-1")).toBeInViewport();
+  await expect(page).toHaveURL(/eleventh-edition#page-31$/);
+  await expect(page.locator("#page-31")).toBeInViewport();
+  await expect(page.locator("#page-31")).toBeFocused();
 });

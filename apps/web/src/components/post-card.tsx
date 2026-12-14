@@ -18,7 +18,11 @@ export function ResearchSummary({ post, compact = false }: { post: Pick<Communit
   const limit = compact ? 52 : 150;
   if (!draft) {
     const count = post.board === "question_answers" ? postCount(post.body) : null;
-    const body = count ? post.body.split("\n").slice(1).join("\n").trim() : post.body;
+    const excerpt = count ? post.body.split("\n").slice(1).join("\n").trim() : post.body;
+    // Remove only the sync job's trailing attribution from summaries, never the post itself.
+    const body = post.board === "video_sharing"
+      ? excerpt.replace(/(?:^|\n\n)本帖由作者授权同步自 YouTube。原视频：https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}\s*$/, "").trim() || "YouTube 同步视频"
+      : excerpt;
     return (
       <div className={styles.summary}>
         {count && <strong>同图标浪 · A {prices[count.a]} → B {prices[count.b]} → C 36</strong>}

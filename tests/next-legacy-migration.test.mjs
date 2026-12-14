@@ -15,20 +15,26 @@ test("Next homepage reads the managed X and Discord directory without demo recor
 });
 
 test("Next homepage exposes core research links outside the directory fetch boundary", async () => {
-  const [page, scenes, community, postLink] = await Promise.all([
+  const [page, scenes, community, postLink, navigation, search] = await Promise.all([
     read("apps/web/src/app/page.tsx"),
     read("apps/web/src/components/home-feature-scenes.tsx"),
     read("apps/web/src/components/home-community.tsx"),
     read("apps/web/src/components/home-post-link.tsx"),
+    read("apps/web/src/components/landing-navigation.tsx"),
+    read("apps/web/src/components/home-search.tsx"),
   ]);
-  assert.match(page, /href="#home-community"/);
+  assert.match(navigation, /href="#home-community"/);
+  assert.match(community, /id="home-community"/);
   assert.match(community, /<StartPost\b/);
   assert.match(community, /<HomePostLink\b[\s\S]*?<BoardLinks posting/);
   assert.match(postLink, /href="\/community\/idea_sharing\/new"/);
-  assert.match(`${page}\n${scenes}`, /href="\/knowledge#knowledge-search"/);
+  assert.match(page, /<HomeSearchLink>/);
+  assert.match(search, /href="\/knowledge#knowledge-search"/);
   assert.match(scenes, /href="\/community\/question_answers\/new"/);
   assert.match(page, /<Suspense\b[\s\S]*?<PublicDirectory\s*\/>\s*<\/Suspense>/);
-  assert.doesNotMatch(page, /export default async function HomePage/);
+  const home = page.slice(page.indexOf("function HomePage()"));
+  assert.doesNotMatch(home, /await\s+(?:listPublicDirectory|listRecentPublishedPosts)\(/);
+  assert.match(home, /<HomeFeatureScenes\s+guest=\{!user\}/);
 });
 
 test("knowledge images and extension books are locally published and audited", async () => {

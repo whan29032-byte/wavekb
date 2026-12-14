@@ -20,7 +20,6 @@ export default async function OpenGraphImage() {
       justifyContent: "center",
       width: "100%",
     }}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse embeds the local PNG. */}
       <img alt="" src={logo} width={width} height={Math.round(width * ACADEMY_LOGO.height / ACADEMY_LOGO.width)} />
       <span style={{ marginTop: -58, fontSize: 28, letterSpacing: 4 }}>ELLIOTT WAVE RESEARCH COMMUNITY</span>
       <span style={{ marginTop: 32, color: "#8ccfff", fontSize: 24, letterSpacing: 2 }}>

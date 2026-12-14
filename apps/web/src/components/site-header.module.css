@@ -1,260 +1,94 @@
-.landingHeader {
-  --nyatwa-scale: .661376vw;
-  --menu-button-size: 45px;
-  --menu-edge: max(var(--site-gutter), calc((100vw - 78rem) / 2 + var(--site-gutter)));
-  --menu-inset: 1rem;
-}
-
 .landingHeader:global(.academy-site-header) {
-  position: absolute;
-  inset: var(--menu-inset) 0 auto;
-  min-height: var(--menu-button-size);
-  align-items: center;
+  --brand-focus-color: var(--showcase-ink);
+  min-height: var(--landing-bar-height, var(--site-header-height));
   border: 0;
-  background: transparent;
-  padding: 0 var(--menu-edge);
-  pointer-events: none;
+  padding: 0 var(--landing-edge, var(--site-gutter));
+  background: var(--landing-bar-background, var(--academy-night));
+  color: var(--showcase-ink);
+  flex-wrap: nowrap;
+  gap: 1rem;
 }
-
-.landingHeader :global(.academy-brand) {
-  --brand-focus-color: var(--showcase-ring);
-  width: 268px;
-  max-width: calc(100% - var(--menu-button-size) - 1rem);
-  height: 60px;
-  pointer-events: auto;
-}
-
-.landingLinks { display: none; }
-@media (min-width: 960px) {
-  .landingLinks {
-    display: flex;
-    align-items: center;
-    gap: clamp(1rem, 2.1vw, 2rem);
-    margin-inline: auto calc(var(--menu-button-size) + 2rem);
-    pointer-events: auto;
-    color: var(--showcase-ink);
-    font-size: 1rem;
-    font-weight: 500;
-    position: relative;
-    isolation: isolate;
-  }
-  .landingHeader {
-    --menu-button-size: 44px;
-  }
-  .landingHeader :global(.academy-brand) { width: 226px; height: 52px; margin-inline-start: -1.5rem; }
-  .landingHeader::before {
-    position: absolute;
-    inset: auto var(--menu-edge) -1rem;
-    height: 1px;
-    background: color-mix(in srgb, var(--showcase-ink) 18%, transparent);
-    content: "";
-  }
-  .landingHeader .menuButton:not(.menuClose) {
-    inset-block-start: .25rem;
-    border: 1px solid color-mix(in srgb, var(--showcase-ink) 34%, transparent);
-    background: transparent;
-    color: var(--showcase-ink);
-  }
-  .landingHeader .menuButton:not(.menuClose):hover {
-    background: color-mix(in srgb, var(--showcase-ink) 14%, transparent);
-  }
-  .landingHeader .menuButton:not(.menuClose):focus-visible { outline-color: var(--showcase-ring); }
-  .landingLinks a { display: inline-flex; align-items: center; min-height: 44px; }
-  .landingLinks a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .3em; }
-  .landingLinks a:focus-visible { outline: 2px solid var(--showcase-ring); outline-offset: 3px; }
-}
-
-.menuButton {
-  position: absolute;
-  inset-inline-end: var(--menu-edge);
-  display: grid;
-  inline-size: var(--menu-button-size);
-  block-size: var(--menu-button-size);
-  place-items: center;
-  border-radius: var(--radius-pill);
-  background: var(--showcase-panel);
-  color: var(--showcase-surface);
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-.menuButton:hover { background: var(--showcase-glow); }
-
-.menuButton:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 3px;
-}
-
-.menuGlyph {
-  --menu-line-gap: calc(.115 * var(--menu-button-size));
-  position: relative;
-  inline-size: calc(.365 * var(--menu-button-size));
-  block-size: max(1px, calc(.025 * var(--menu-button-size)));
-  background: currentColor;
-}
-
-.menuGlyph::before,
-.menuGlyph::after {
-  position: absolute;
-  inset: 0;
-  background: currentColor;
+.landingHeader::after {
   content: "";
-}
-
-.menuGlyph::before { transform: translateY(calc(-1 * var(--menu-line-gap))); }
-.menuGlyph::after { transform: translateY(var(--menu-line-gap)); }
-
-.menuClose {
   position: absolute;
-  z-index: 2;
-  inset-block-start: 1rem;
-  inset-inline-end: var(--menu-edge);
-  background: var(--surface);
-  color: var(--primary);
+  inset: auto var(--landing-edge) 0;
+  height: 1px;
+  background: var(--landing-rule);
 }
-
-.menuClose:hover { background: var(--surface-subtle); }
-.menuClose .menuGlyph { background: transparent; }
-.menuClose .menuGlyph::before { transform: rotate(45deg); }
-.menuClose .menuGlyph::after { transform: rotate(-45deg); }
-
-.landingDialog {
-  position: fixed;
-  inset: 0;
-  box-sizing: border-box;
-  inline-size: 100%;
-  block-size: 100dvh;
-  max-inline-size: none;
-  max-block-size: none;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--background);
-  color: var(--foreground);
-  pointer-events: auto;
+.landingHeader :global(.academy-brand) {
+  width: 226px;
+  margin-inline-start: -1.75rem;
 }
-
-:global(html):has(.landingDialog[open]) { overflow: hidden; }
-
-.menuContent {
-  position: relative;
+.landingLinks, .shortcuts, .menuButton, .menuFooter, .menuUtilities {
   display: flex;
-  min-block-size: 100%;
-  flex-direction: column;
-  justify-content: space-between;
+  align-items: center;
+  gap: clamp(.75rem, 1.6vw, 1.5rem);
+  font-size: .9375rem;
+}
+.landingLinks { gap: clamp(1rem, 2.2vw, 2rem); }
+.shortcuts { margin-inline-start: auto; font-size: .875rem; }
+.shortcuts > a, .landingLinks a, .mobileCommunity, .menuContact {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
   gap: .5rem;
-  padding: max(3rem, 11dvh) var(--menu-edge) max(1rem, 6dvh);
+  white-space: nowrap;
 }
-
-.menuNavigation,
-.menuFooter {
-  position: relative;
-  z-index: 1;
-}
-
-.menuLinks,
-.menuContact {
-  font-family: var(--font-display);
-  font-size: clamp(1.75rem, min(1.1rem + 4.2vw, 7.2dvh), 4.75rem);
-  font-weight: 600;
-  letter-spacing: -.022em;
-  line-height: 1.1;
-}
-
-.menuLinks {
-  display: grid;
-  width: fit-content;
-  max-inline-size: calc(100% - var(--menu-button-size));
-}
-
-.menuLinks a {
-  position: relative;
-  display: flex;
-  min-inline-size: 0;
-  min-block-size: 44px;
-  align-items: center;
-  gap: .3em;
-  padding-inline-start: .8em;
-  padding-block: .075em;
+.shortcuts kbd { border: 1px solid var(--landing-rule); border-radius: .25rem; padding: .0625rem .375rem; font-size: .75rem; }
+.account { padding-inline-start: .5rem; border-inline-start: 1px solid var(--landing-rule); }
+.account > a, .account > span, .account > div > span :is(a,button), .account summary {
   color: inherit;
+  min-height: var(--control-height);
 }
-
-.menuLinks a span {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
+.account > a:hover, .account > div > span :is(a,button):hover, .account summary:hover { background: var(--landing-rule); }
+.landingHeader :is(a,button):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.landingHeader a:hover { text-decoration: underline; text-underline-offset: .25em; }
+.menuButton {
+  min-height: var(--control-height);
+  min-width: 44px;
+  cursor: pointer;
+  justify-content: center;
+  gap: .5rem;
+  border-radius: var(--radius-control);
 }
-
-.menuLinks small {
-  flex-shrink: 0;
-  font: 500 .75rem / 1.5 var(--font-sans), sans-serif;
-  letter-spacing: 0;
+.menuButton:hover { background: var(--landing-rule); }
+.menuButton > span, .mobileCommunity { display: none; }
+.landingDialog {
+  inset: 0 0 0 auto;
+  margin: 0;
+  border: 0;
+  width: min(26rem, 100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 1rem 1.5rem;
+  background: var(--surface);
+  color: var(--foreground);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
-
-.menuLinks a svg {
-  position: absolute;
-  inset-inline-start: 0;
-  inline-size: .66em;
-  block-size: .66em;
-  opacity: 0;
-  pointer-events: none;
+.landingDialog::backdrop { background: color-mix(in srgb, var(--academy-night) 62%, transparent); }
+.menuClose { margin-left: auto; }
+.menuClose:hover, .menuLinks a:hover { background: var(--surface-subtle); }
+.menuLinks { padding-block: .5rem; border-bottom: 1px solid var(--border); }
+.menuLinks a { display: flex; align-items: center; gap: 1rem; min-height: 48px; font-size: 1rem; }
+.menuLinks svg { order: 1; margin-left: auto; color: var(--muted-foreground); }
+.menuNavigation nav a { font-weight: 600; font-size: 1.125rem; }
+.menuFooter { position: relative; justify-content: space-between; flex-wrap: wrap; padding-block: 1rem; }
+.menuUtilities { gap: .375rem; }
+@media (max-width: 1199px) {
+  .shortcuts kbd { display: none; }
+  .shortcuts, .landingLinks { gap: .875rem; }
+  .account > div > span :is(a,button) { padding-inline: .375rem; }
+  .landingHeader :global(.academy-brand) { width: 170px; margin-inline-start: -.75rem; }
+  .landingHeader:global(.academy-site-header) { gap: .625rem; }
 }
-
-.menuLinks a:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 3px;
+@media (max-width: 959px) {
+  .landingLinks, .shortcuts { display: none; }
+  .menuButton > span { display: block; }
+  .mobileCommunity { display: inline-flex; margin-inline-start: auto; justify-content: center; min-width: 44px; font-size: .9375rem; }
+  .landingHeader :global(.academy-brand) { width: min(47vw, 184px); }
 }
-
-.menuLinks a:hover,
-.menuLinks a:focus-visible { color: var(--primary); }
-
-.menuLinks a:hover svg,
-.menuLinks a:focus-visible svg { opacity: 1; }
-
-.menuArt {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.menuArt > svg {
-  position: absolute;
-  block-size: auto;
-  color: var(--primary);
-}
-
-.menuChart {
-  inset-block-start: 32.5%;
-  inset-inline-end: calc(10.7 * var(--nyatwa-scale));
-  inline-size: calc(22.7 * var(--nyatwa-scale));
-}
-
-.menuDiscussion {
-  inset-block-start: 58%;
-  inset-inline-end: calc(37 * var(--nyatwa-scale));
-  inline-size: calc(18.4 * var(--nyatwa-scale));
-}
-
-.menuLibrary {
-  inset-block-start: 61%;
-  inset-inline-end: calc(23.1 * var(--nyatwa-scale));
-  inline-size: calc(14 * var(--nyatwa-scale));
-}
-
-.menuFooter,
-.menuUtilities {
-  display: flex;
-  min-inline-size: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem 1.25rem;
-}
-
-.menuFooter { justify-content: flex-start; }
-
-.menuContact { min-inline-size: 0; overflow-wrap: anywhere; color: inherit; }
-.menuContact:hover { color: var(--primary); }
-.menuUtilities { gap: .25rem; }
 
 .accountTrigger {
   inline-size: clamp(44px, var(--control-height), 48px);
@@ -280,36 +114,3 @@
   inset-block-end: calc(100% + .25rem);
   max-block-size: 40dvh;
 }
-
-@media (min-width: 1920px) {
-  .landingHeader { --nyatwa-scale: .363636vw; }
-}
-
-@media (max-width: 959px) {
-  .landingHeader:global(.academy-site-header) {
-    --menu-edge: var(--site-gutter);
-    position: sticky;
-    inset-block-start: 0;
-    min-height: var(--landing-bar-height);
-    background: var(--landing-bar-background);
-    pointer-events: auto;
-  }
-  .landingHeader .menuButton:not(.menuClose) {
-    position: static;
-    margin-inline-start: auto;
-  }
-
-  .landingHeader :global(.academy-brand) { width: 212px; height: 48px; }
-
-  .menuContent { padding-block-start: max(calc(var(--menu-button-size) + 2rem), 12svh); }
-  .menuLinks { max-inline-size: 100%; font-size: clamp(1.375rem, calc(1.1rem + 2.9vw), 2.625rem); }
-  .menuContact { font-size: clamp(1.375rem, calc(1.1rem + 1.6vw), 2.25rem); }
-  .menuLinks small { font-size: .6875rem; }
-  .menuArt { display: none; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .menuLinks a svg { transition: opacity var(--motion-fast); }
-}
-
-:global(html[data-wavekb-reduce-motion="true"]) .menuLinks a svg { transition: none; }

@@ -33,20 +33,20 @@ it("keeps four direct desktop links with a single subscription entry", () => {
   expect(within(navigation).queryByRole("button")).toBeNull();
 });
 
-it("uses the in-page community shortcut and keeps the same four labels in the landing dialog", () => {
+it("links directly to the community on desktop and keeps the same four labels in the landing dialog", () => {
   navigationState.pathname = "/";
   vi.stubGlobal("requestAnimationFrame", () => 1);
   vi.stubGlobal("cancelAnimationFrame", () => {});
   render(<SiteHeader />);
   const shortcuts = screen.getByRole("navigation", { name: "首页快捷导航" });
-  expect(destinations(shortcuts)).toEqual(publicLinks.map(([label, href]) => [label, label === "社区" ? "#home-community" : href]));
+  expect(destinations(shortcuts)).toEqual(publicLinks);
   const dialog = screen.getByRole("banner").querySelector("dialog")!;
   dialog.showModal = () => { dialog.open = true; };
   fireEvent.click(screen.getByRole("button", { name: "展开主导航" }));
   const navigation = within(dialog).getByRole("navigation", { name: "主导航" });
   expect(destinations(navigation)).toEqual(publicLinks);
   expect(document.activeElement).toBe(within(navigation).getByRole("link", { name: "知识库" }));
-  expect(within(navigation).getByRole("link", { name: "订阅" }).textContent).toBe("SUBSCRIBE订阅");
+  expect(within(navigation).getByRole("link", { name: "订阅" }).textContent).toBe("订阅");
 });
 
 it("keeps account and appearance controls in the responsive site shell", () => {

@@ -12,10 +12,10 @@ for (const width of [320, 390]) {
       const height = 667;
       await page.setViewportSize({ width, height });
       await page.goto(`/iframe.html?id=shell-site-header--signed-in-${variant}&viewMode=story`, { waitUntil: "domcontentloaded" });
-      await page.addStyleTag({ content: "html { font-size: 200%; }" });
 
       const header = page.getByRole("banner");
       await expect(header).toHaveAttribute("data-academy-chrome", variant === "home" ? "landing" : "top", { timeout: 20_000 });
+      await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
       await expect(page.locator("html")).toHaveCSS("font-size", "32px");
       if (variant === "home") await header.getByRole("button", { name: "展开主导航" }).click();
       const trigger = header.locator('summary[aria-label="账户菜单"]');

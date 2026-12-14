@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { featuredQuestions } from "@/lib/knowledge/featured-questions";
 import { SiteGlyph } from "@/components/home-glyph";
 import { ReadingPriorityLink as Link } from "@/components/reading-priority-link";
 import { Button, Field, Input, Label } from "@wavekb/ui";
@@ -51,9 +52,9 @@ function ShareSearch({ term }: { term: string }) {
   );
 }
 
-export function KnowledgeExplorer({ children }: { children?: ReactNode } = {}) {
+export function KnowledgeExplorer({ children, embedded = false }: { children?: ReactNode; embedded?: boolean } = {}) {
   const hydrated = useSyncExternalStore(subscribeToHydration, clientHydrationSnapshot, serverHydrationSnapshot);
-  const [search, setSearch] = useState(readSearch);
+  const [search, setSearch] = useState<SearchState>(() => embedded ? { query: "", limit: batchSize } : readSearch());
   const { query, limit, group, focusId } = search;
   const [items, setItems] = useState<ReturnType<typeof prepareLibrarySearch> | null>(null);
   const [indexError, setIndexError] = useState(false);
@@ -63,18 +64,22 @@ export function KnowledgeExplorer({ children }: { children?: ReactNode } = {}) {
   const needIndex = Boolean(term) && !items && !indexError;
 
   function updateSearch(next: SearchState) {
-    saveSearch(next);
+    if (!embedded) saveSearch(next);
     setSearch(next);
   }
 
   useEffect(() => {
+    if (embedded) {
+      if (hydrated) searchInput.current?.focus();
+      return;
+    }
     if (window.location.hash === "#knowledge-search") section.current?.focus({ preventScroll: true });
     function restoreQuery() {
       setSearch(readSearch());
     }
     window.addEventListener("popstate", restoreQuery);
     return () => window.removeEventListener("popstate", restoreQuery);
-  }, []);
+  }, [embedded, hydrated]);
 
   useEffect(() => {
     if (!needIndex) return;
@@ -126,7 +131,7 @@ export function KnowledgeExplorer({ children }: { children?: ReactNode } = {}) {
   return (
     <section ref={section} id="knowledge-search" tabIndex={-1} className="grid min-w-0 scroll-mt-24 gap-3" aria-labelledby="knowledge-explorer-title">
       <Field className="min-w-0">
-        <h2 id="knowledge-explorer-title" className="type-editorial text-heading">搜索全部知识库</h2>
+        <h2 id="knowledge-explorer-title" className={embedded ? "type-editorial text-heading pr-11" : "type-editorial text-heading"}>搜索全部知识库</h2>
         <div className="relative min-w-0">
           <SiteGlyph kind="search" size={19} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Label htmlFor="knowledge-search-input" className="sr-only">搜索知识标题和正文</Label>
@@ -146,12 +151,21 @@ export function KnowledgeExplorer({ children }: { children?: ReactNode } = {}) {
             className="h-auto min-h-12 min-w-0 py-2 pl-10"
           />
         </div>
-        <p id="knowledge-search-hint" className="text-sm leading-relaxed text-muted-foreground">{hydrated ? "可搜问题、规则、书名和正文。复制的搜索链接会包含搜索词。" : "正在加载搜索，仍可从下方书架选择图书。"}</p>
+        <p id="knowledge-search-hint" className="text-sm leading-relaxed text-muted-foreground">{embedded ? "可搜问题、规则、书名和正文。" : hydrated ? "可搜问题、规则、书名和正文。复制的搜索链接会包含搜索词。" : "正在加载搜索，仍可从下方书架选择图书。"}</p>
       </Field>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
         <p role="status" className={status ? "text-sm leading-relaxed text-muted-foreground" : "sr-only"}>{status}</p>
-        {matches.length ? <ShareSearch key={term} term={term} /> : null}
+        {!embedded && matches.length ? <ShareSearch key={term} term={term} /> : null}
       </div>
+      {embedded && !term ? (
+        <nav aria-label="常见问题" className="grid divide-y divide-border-subtle text-sm">
+          {featuredQuestions.map(question => (
+            <Link key={question.id} prefetch={false} className="flex min-h-11 items-center hover:text-primary hover:underline" href={`/knowledge/questions/${question.id}`}>
+              {question.title}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       {term && items && !results.length ? (
         <Button asChild variant="outline" className="min-h-11 w-fit">
           <Link href="/knowledge/books/elliott-wave-principle-tenth-edition?section=questions#core-questions" referrerPolicy="no-referrer">按问题查阅</Link>
@@ -190,7 +204,7 @@ export function KnowledgeExplorer({ children }: { children?: ReactNode } = {}) {
                     href={item.href || `/knowledge/${item.id}`}
                     aria-label={`${item.title} ${item.label}`}
                     referrerPolicy="no-referrer"
-                    onClick={() => saveSearch({ ...search, focusId: item.id })}
+                    onClick={() => !embedded && saveSearch({ ...search, focusId: item.id })}
                     data-analytics-event="reading_search"
                     className="group grid min-h-11 min-w-0 scroll-mt-24 gap-1 rounded-control px-2 py-3 [overflow-wrap:anywhere] hover:bg-surface-subtle hover:text-primary"
                   >

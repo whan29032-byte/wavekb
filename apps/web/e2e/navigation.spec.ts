@@ -21,8 +21,9 @@ test("guests use the original registration flow without separate free membership
   const learning = page.getByRole("main").getByRole("navigation", { name: "订阅", exact: true });
   await expect(learning.getByRole("link", { name: /^会员方案/ })).toHaveAttribute("href", "/subscribe");
   await expect(page.getByRole("link", { name: /免费会员/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "展开主导航", exact: true }).click();
-  await page.getByRole("dialog", { name: "网站导航" }).getByRole("link", { name: "登录", exact: true }).click();
+  const header = page.getByRole("banner");
+  if (page.viewportSize()!.width < 960) await header.getByRole("button", { name: "展开主导航", exact: true }).click();
+  await header.getByRole("link", { name: "登录", exact: true }).click();
   await page.getByRole("link", { name: "创建账号", exact: true }).click();
   await expect(page).toHaveURL(/\/register$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("加入学园都市");
@@ -44,24 +45,24 @@ test("membership AI status requires the current authenticated account", async ({
   await expect(response.json()).resolves.toEqual({ error: "authentication_required" });
 });
 
-test("home puts discussions and questions before books and keeps the original quote available", async ({ page, request }) => {
+test("guest home puts questions and books before public practice and keeps the original quote available", async ({ page, request }) => {
   await page.goto("/");
   const main = page.getByRole("main");
   const hero = main.locator("[data-nyatwa-hero]");
   await expect(hero.getByRole("heading", { level: 1 })).toHaveText("艾略特波浪理论社区");
-  await expect(hero.getByText(/^同一张走势图，你从哪儿开始数？/)).toBeVisible();
-  await expect(hero.getByRole("link", { name: "逛社区", exact: true })).toHaveAttribute("href", "#home-community");
+  await expect(hero.getByText(/^读原书、查规则，用一张图练习数浪。/)).toBeVisible();
+  await expect(hero.getByRole("link", { name: "查规则", exact: true })).toHaveAttribute("href", "/knowledge#knowledge-search");
   const compose = main.locator("#home-community").getByRole("link", { name: "发帖", exact: true });
   await expect(compose).toHaveAttribute("href", "/community/idea_sharing/new");
   const guestEntry = await request.get((await compose.getAttribute("href"))!, { maxRedirects: 0 });
   expect(guestEntry.headers()["location"]).toMatch(/\/login\?next=%2Fcommunity%2Fidea_sharing%2Fnew$/);
   expect(await main.evaluate((element) => Array.from(element.querySelectorAll("section[aria-labelledby]")).slice(0, 5).map((section) => section.getAttribute("aria-labelledby")))).toEqual([
-    "home-title", "home-community-title", "home-question-title", "research-title", "home-research-cta",
+    "home-title", "home-question-title", "research-title", "home-community-title", "home-research-cta",
   ]);
   const shortcuts = hero.getByRole("navigation", { name: "首页入口" });
-  await expect(shortcuts.getByRole("link")).toHaveText(["读原书", "查规则", "逛社区", "我的辅导"]);
-  await expect(shortcuts.getByRole("link", { name: "我的辅导" })).toBeInViewport({ ratio: 1 });
-  const discussions = main.getByRole("region", { name: "最近讨论", exact: true });
+  await expect(shortcuts.getByRole("link")).toHaveText(["从第一章读起", "查规则"]);
+  await expect(shortcuts.getByRole("link", { name: "从第一章读起" })).toBeInViewport({ ratio: 1 });
+  const discussions = main.getByRole("region", { name: "公开练习", exact: true });
   const boards = discussions.getByRole("navigation", { name: "社区板块", exact: true });
   await expect(boards.getByRole("link")).toHaveCount(4);
   for (const slug of ["case_submission", "idea_sharing", "video_sharing", "question_answers"]) {
@@ -70,12 +71,12 @@ test("home puts discussions and questions before books and keeps the original qu
   await expect(discussions.getByText(/^登录后可以看帖子/)).toBeVisible();
   await expect(discussions.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/login?next=%2F%23home-community");
   await expect(discussions.locator('a[href^="/community/post/"]')).toHaveCount(0);
-  const questions = main.getByRole("region", { name: "问答", exact: true });
+  const questions = main.getByRole("region", { name: "从问题学起", exact: true });
   await expect(questions.locator('a[href="/knowledge/questions/q-zigzag-flat"]')).toBeVisible();
   await expect(questions.getByRole("link", { name: "去提问", exact: true })).toHaveAttribute("href", "/community/question_answers/new");
-  const library = main.getByRole("region", { name: "图书馆", exact: true });
+  const library = main.getByRole("region", { name: "原书导读", exact: true });
   await expect(library.getByRole("link", { name: /原书第11版/ })).toHaveAttribute("href", "/knowledge/books/elliott-wave-principle-eleventh-edition");
-  await expect(library.getByRole("link", { name: "全部图书", exact: true })).toHaveAttribute("href", "/knowledge/books");
+  await expect(library.getByRole("link", { name: "图书馆", exact: true })).toHaveAttribute("href", "/knowledge/books");
   const reading = library.getByRole("navigation", { name: "原书阅读方式" });
   await expect(reading.getByRole("link", { name: /^按页读原书/ })).toHaveAttribute("href", "/knowledge/books/elliott-wave-principle-eleventh-edition#book-text");
   await expect(reading.getByRole("link", { name: /^按章节查阅/ })).toHaveAttribute("href", "/knowledge/books/elliott-wave-principle-tenth-edition?section=chapters#core-chapters");
@@ -114,13 +115,9 @@ test("home puts discussions and questions before books and keeps the original qu
   await page.goto("/#home-questions");
   const menu = page.getByRole("button", { name: "展开主导航", exact: true });
   await expect(page.locator("#home-questions")).toBeInViewport();
-  if (page.viewportSize()!.width >= 960) {
-    await expect(menu).not.toBeInViewport();
-  } else {
-    await expect(menu).toBeInViewport();
-    const header = (await page.getByRole("banner").boundingBox())!;
-    expect((await page.locator("#home-questions").boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
-  }
+  await expect(menu).toBeInViewport();
+  const header = (await page.getByRole("banner").boundingBox())!;
+  expect((await page.locator("#home-questions").boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
 });
 
 test("home menu is modal, keyboard operable and keeps established destinations", async ({ page }) => {
@@ -136,7 +133,7 @@ test("home menu is modal, keyboard operable and keeps established destinations",
   await expect(menu).toHaveAttribute("aria-expanded", "true");
   await expect(dialog.getByRole("button", { name: "关闭主导航", exact: true })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "网站外观", exact: true })).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/login");
+  if (page.viewportSize()!.width < 960) await expect(dialog.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/login");
   const destinations = [["知识库", "/knowledge"], ["社区", "/community/idea_sharing"], ["工具", "/tools"], ["订阅", "/subscribe"]] as const;
   await expect(navigation.getByRole("link")).toHaveCount(destinations.length);
   for (const [index, [label, href]] of destinations.entries()) {
@@ -164,19 +161,26 @@ test("the home action opens the knowledge search and loads the index only when n
     if (new URL(request.url()).pathname === "/api/knowledge/library-index") requests++;
   });
   await page.goto("/");
-  await page.getByRole("main").locator('a[href="/knowledge#knowledge-search"]').click();
-  await expect(page).toHaveURL(/\/knowledge#knowledge-search$/);
-  const search = page.getByRole("region", { name: "搜索全部知识库" });
+  const launch = page.getByRole("main").getByRole("link", { name: "查规则", exact: true });
+  await launch.focus();
+  await launch.press("Enter");
+  const search = page.getByRole("dialog", { name: "搜索知识库" });
   await expect(search).toBeInViewport();
-  await expect(search).toBeFocused();
   const input = search.getByRole("searchbox", { name: "搜索知识标题和正文" });
-  await expect(input).toBeEnabled();
-  await page.keyboard.press("Tab");
   await expect(input).toBeFocused();
   expect(requests).toBe(0);
   await input.fill("名义价格与定值价格应并行检查");
   await expect(search.getByRole("link", { name: /名义价格与定值价格应并行检查/ })).toHaveAttribute("href", "/knowledge/unit-ewp-method-nominal-vs-real");
   expect(requests).toBe(1);
+  expect(new URL(page.url()).search).toBe("");
+  expect(await page.evaluate(() => history.state?.librarySearch)).toBeUndefined();
+  await page.keyboard.press("Escape");
+  await expect(launch).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  await search.getByRole("button", { name: "关闭搜索" }).click();
+  await expect(search).toBeHidden();
 });
 
 test("knowledge book cards reflow at 320px with 200% text and remain keyboard operable", async ({ page }) => {
@@ -245,11 +249,13 @@ test("Academy branding and the default light appearance render without narrowing
   const shortcuts = header.getByRole("navigation", { name: "首页快捷导航" });
   if (await page.evaluate(() => matchMedia("(min-width: 960px)").matches)) {
     await expect(shortcuts.getByRole("link")).toHaveText(["知识库", "社区", "工具", "订阅"]);
-    await expect(shortcuts.getByRole("link", { name: "社区", exact: true })).toHaveAttribute("href", "#home-community");
-    await expect(header.getByRole("link")).toHaveCount(5);
+    await expect(shortcuts.getByRole("link", { name: "社区", exact: true })).toHaveAttribute("href", "/community/idea_sharing");
+    await expect(header.getByRole("link", { name: "登录" })).toHaveAttribute("href", "/login");
+    await expect(header.getByRole("link", { name: "搜索" })).toHaveAttribute("href", "/knowledge#knowledge-search");
+    await expect(header.getByRole("link", { name: "我的辅导" })).toHaveAttribute("href", "/tutoring");
   } else {
     await expect(shortcuts).toBeHidden();
-    await expect(header.getByRole("link")).toHaveCount(1);
+    await expect(header.getByRole("link", { name: "社区", exact: true })).toHaveAttribute("href", "#home-community");
   }
   await expect(header.getByRole("button")).toHaveCount(1);
   await expect(header.getByRole("button", { name: "展开主导航", exact: true })).toBeInViewport();
@@ -444,10 +450,10 @@ test.describe("subscription without client scripts", () => {
     const sections = page.getByRole("navigation", { name: "订阅内容" });
     for (const name of ["导师辅导", "课程", "会员方案"]) {
       if (name !== "导师辅导") await sections.getByRole("link", { name, exact: true }).click();
+      await expect(sections.locator('a[aria-current="page"]')).toHaveText(name);
       // With page scripts disabled there is no style load event for addStyleTag.
       await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
       await expect(page.locator("html")).toHaveCSS("font-size", "32px");
-      await expect(sections.locator('a[aria-current="page"]')).toHaveText(name);
       await expect(sections.getByRole("link")).toHaveCount(3);
       expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(320);
       for (const card of await page.locator(".academy-plan-card, .academy-course-panel__content, .academy-mentor-card").all()) {

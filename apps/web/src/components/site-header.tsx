@@ -16,9 +16,8 @@ export function SiteHeader({ accountNavigation = <AccountNavigation /> }: { acco
     return (
       <header className={`academy-site-header ${styles.landingHeader}`} data-academy-chrome="landing">
         <AcademyBrand />
-        <LandingNavigation>
+        <LandingNavigation account={accountNavigation}>
           <AppearanceSettings />
-          {accountNavigation}
         </LandingNavigation>
       </header>
     );

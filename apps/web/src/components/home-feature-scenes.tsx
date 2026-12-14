@@ -1,14 +1,18 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { HomeCommunity } from "./home-community";
 import { Button } from "@wavekb/ui";
 import { SOURCE_BOOK_ID, UNIT_BOOK_ID } from "@/lib/knowledge/book-catalog";
-import { featuredQuestions as questions } from "@/lib/knowledge/featured-questions";
+import { originalBookGuide } from "@/lib/knowledge/reading-guide";
+import { featuredQuestions } from "@/lib/knowledge/featured-questions";
 import { HomeFeaturedBook } from "./home-featured-book";
 import { HomeResources } from "./home-resources";
 import scene from "./home-scene.module.css";
 import styles from "./home-feature-scenes.module.css";
+
+// The interactive zigzag case is already visible in the hero.
+const questions = [...featuredQuestions.slice(1), featuredQuestions[0]];
 
 const readings = [
   { id: "core-impulse", title: "推动浪规则" },
@@ -16,53 +20,57 @@ const readings = [
   { id: "core-extension-truncation", title: "延长浪与第五浪缩短" },
 ];
 
-export function HomeFeatureScenes({ directory, recentDiscussions }: { directory?: ReactNode; recentDiscussions?: ReactNode }) {
+export function HomeFeatureScenes({ guest, directory, recentDiscussions }: { guest: boolean; directory?: ReactNode; recentDiscussions?: ReactNode }) {
+  const community = <HomeCommunity guest={guest}>{recentDiscussions}</HomeCommunity>;
   return (
     <div>
-      <HomeCommunity>{recentDiscussions}</HomeCommunity>
-
-      <section id="home-questions" className={`${scene.scene} ${styles.questions}`} aria-labelledby="home-question-title" data-nyatwa-scene="questions">
-        <div className={scene.frame}>
-          <header className={scene.copy}>
-            <h2 id="home-question-title">问答</h2>
-            <p>先用规则排除错误数法，再回到图表找证据。</p>
-            <Button asChild><Link href="/community/question_answers/new" prefetch={false}>去提问</Link></Button>
+      {!guest && community}
+      <div className={styles.guides}>
+        <section id="home-questions" aria-labelledby="home-question-title" data-nyatwa-scene="questions">
+          <header>
+            <h2 id="home-question-title">从问题学起</h2>
+            <Link href={`/knowledge/books/${UNIT_BOOK_ID}?section=questions#core-questions`} prefetch={false}>更多问答 <ArrowRight aria-hidden size={16} /></Link>
           </header>
-          <div className={scene.art}>
-            <ul role="list" className={styles.questionLinks} aria-label="波浪理论常见问题">
-              {questions.map(({ id, title, detail }) => (
-                <li key={id}>
-                  <Link href={`/knowledge/questions/${id}`} prefetch={false} className={styles.island}>
-                    <span><strong>{title}</strong><span>{detail}</span></span>
-                    <ArrowRight aria-hidden size={16} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
+          <ol className={styles.questionLinks} aria-label="波浪理论常见问题">
+            {questions.map(({ id, title, detail }, index) => (
+              <li key={id}>
+                <Link href={`/knowledge/questions/${id}`} prefetch={false} className={styles.island}>
+                  <i aria-hidden="true">{String(index + 1).padStart(2, "0")}</i>
+                  <span><strong>{title}</strong><span>{detail}</span></span>
+                  <ArrowUpRight aria-hidden size={18} />
+                </Link>
+              </li>
+            ))}
+          </ol>
+          <Link className={styles.more} href="/community/question_answers/new" prefetch={false}>去提问 <ArrowRight aria-hidden size={16} /></Link>
+        </section>
 
-      <section id="research-start" className={`${scene.scene} ${styles.library}`} aria-labelledby="research-title" data-nyatwa-scene="library">
-        <div className={scene.frame}>
-          <header className={scene.copy}>
-            <h2 id="research-title">图书馆</h2>
-            <p>翻原书，核对图表和出处。</p>
-            <Button asChild><Link href="/knowledge/books" prefetch={false}>全部图书<ArrowRight aria-hidden size={16} /></Link></Button>
+        <section id="research-start" aria-labelledby="research-title" data-nyatwa-scene="library">
+          <header>
+            <h2 id="research-title">原书导读</h2>
+            <Link href="/knowledge/books" prefetch={false}>图书馆 <ArrowRight aria-hidden size={16} /></Link>
           </header>
-          <div className={`${scene.art} ${styles.libraryArt}`}>
+          <div className={styles.libraryArt}>
             <HomeFeaturedBook />
-            <nav aria-label="原书阅读方式" className={styles.bookRoutes}>
-              <Link href={`/knowledge/books/${SOURCE_BOOK_ID}#book-text`} prefetch={false} className={styles.island}>
-                <span><strong>按页读原书</strong><span>打开第 11 版网页正文。</span></span><ArrowRight aria-hidden size={16} />
-              </Link>
-              <Link href={`/knowledge/books/${UNIT_BOOK_ID}?section=chapters#core-chapters`} prefetch={false} className={styles.island}>
-                <span><strong>按章节查阅</strong><span>找章节与版本对照。</span></span><ArrowRight aria-hidden size={16} />
-              </Link>
-            </nav>
+            <div>
+              <span className={styles.edition}>原书第 11 版</span>
+              <h3>艾略特波浪理论</h3>
+              <nav aria-label="原书导读页码" className={styles.chapters}>
+                {originalBookGuide.map(({ page, title }) => (
+                  <Link key={page} href={`/knowledge/books/${SOURCE_BOOK_ID}#page-${page}`} prefetch={false}>
+                    {title} <span>{page} 页</span>
+                  </Link>
+                ))}
+              </nav>
+            </div>
           </div>
-        </div>
-      </section>
+          <nav aria-label="原书阅读方式" className={styles.bookRoutes}>
+            <Link href={`/knowledge/books/${SOURCE_BOOK_ID}#book-text`} prefetch={false}>按页读原书</Link>
+            <Link href={`/knowledge/books/${UNIT_BOOK_ID}?section=chapters#core-chapters`} prefetch={false}>按章节查阅</Link>
+          </nav>
+        </section>
+      </div>
+      {guest && community}
 
       <section className={scene.scene} aria-labelledby="home-research-cta" data-nyatwa-scene="library">
         <div className={scene.frame}>
