@@ -50,7 +50,9 @@ for (const mode of ["light", "dark"] as const) {
       await expect(picker).toHaveValue("44444444-4444-4444-8444-444444444444");
       await expect(checkout).toHaveAttribute("href", "/mentors/33333333-3333-4333-8333-333333333333?offer=44444444-4444-4444-8444-444444444444&course=66666666-6666-4666-8666-666666666666");
       await picker.focus();
-      await page.keyboard.press("ArrowDown");
+      // Native Chromium on macOS opens an OS picker. Keep the keyboard check on Linux CI.
+      if (process.platform === "darwin") await picker.selectOption("55555555-5555-4555-8555-555555555555");
+      else await picker.press("ArrowDown");
       await expect(picker).toBeFocused();
       await expect(picker).toHaveValue("55555555-5555-4555-8555-555555555555");
       await expect(title).toBeVisible();
@@ -94,4 +96,20 @@ test("mentor can open the cover editor and preview a saved image", async ({ page
   await expect(page.getByLabel("目录排序")).toHaveValue("10");
   const cover = page.getByRole("img", { name: "课程封面预览" });
   await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+});
+
+test("a closed or unverified instructor keeps the correct offer without promising checkout", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/iframe.html?id=academy-course-catalog--mixed-availability&viewMode=story");
+  const card = page.getByRole("article");
+  const picker = card.getByRole("combobox", { name: "授课导师" });
+  const offer = card.getByRole("link", { name: "查看方案" });
+  const purchase = card.getByRole("link", { name: "立即查看并购买" });
+  await expect(card.getByText("该导师暂未开放下单")).toBeVisible();
+  await expect(offer).toHaveAttribute("href", "/mentors/33333333-3333-4333-8333-333333333333?offer=44444444-4444-4444-8444-444444444444&course=66666666-6666-4666-8666-666666666666");
+  await expect(purchase).toHaveCount(0);
+  await picker.selectOption({ index: 1 });
+  await expect(card.getByText("请在详情页核实下单状态")).toBeVisible();
+  await expect(offer).toHaveAttribute("href", "/mentors/77777777-7777-4777-8777-777777777777?offer=55555555-5555-4555-8555-555555555555&course=66666666-6666-4666-8666-666666666666");
+  await expect(purchase).toHaveCount(0);
 });
