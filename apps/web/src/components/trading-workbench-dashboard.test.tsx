@@ -116,6 +116,40 @@ describe("TradingWorkbenchDashboard", () => {
     expect(screen.getByRole("link", { name: /历史分析工具/ })).toBeTruthy();
   });
 
+  it("removes old values on a failed account switch and keeps sibling accounts available for retry", async () => {
+    const fetcher = vi.fn().mockImplementationOnce(() => response())
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockImplementationOnce(() => response({ ...body, connections: body.connections.slice(1), trades: body.trades.slice(1) }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<TradingWorkbenchDashboard actorId="owner" />);
+    await screen.findByText("BTCUSDT");
+    const select = screen.getByLabelText("交易账户") as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "c2" } });
+    expect(screen.queryByTestId("headline-equity")).toBeNull();
+    await screen.findByRole("alert");
+    expect(screen.queryByText("BTCUSDT")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    await screen.findByText("XAUUSD");
+    expect(select.value).toBe("c2");
+    expect([...select.options].map(option => option.value)).toEqual(["", "c1", "c2"]);
+    expect(screen.queryByText("BTCUSDT")).toBeNull();
+  });
+
+  it("opens only pending trades and resets a conflicting search on repeated jumps", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => response()));
+    render(<TradingWorkbenchDashboard actorId="owner" />);
+    const jump = await screen.findByRole("button", { name: "待复盘 1 笔" });
+    const review = screen.getByRole("region", { name: "交易复盘" });
+    fireEvent.click(jump);
+    expect(document.activeElement).toBe(review);
+    expect(within(review).getAllByRole("link")).toHaveLength(1);
+    expect(within(review).getByRole("link").getAttribute("href")).toBe("/workbench/trades/t2");
+    fireEvent.change(within(review).getByRole("searchbox"), { target: { value: "BTC" } });
+    expect(within(review).queryByRole("link")).toBeNull();
+    fireEvent.click(jump);
+    expect(within(review).getByRole("link").textContent).toContain("XAUUSD");
+  });
+
   it("requeries the backend for range, provider and account filters", async () => {
     const fetcher = vi.fn((url: string) => { void url; return response(); }); vi.stubGlobal("fetch", fetcher);
     render(<TradingWorkbenchDashboard actorId="owner" />); await screen.findByText("BTCUSDT");

@@ -312,6 +312,7 @@ export function ExchangeAccountManager({ actorId }: { actorId: string | null }) 
           const syncUnhealthy = connection.status !== "disabled"
             && connection.status !== "deleting"
             && (connection.status === "error" || Boolean(connection.last_error_code));
+          const canJoin = connection.status === "active" && !syncUnhealthy && !connection.public_enabled;
           return (
           <article key={connection.id} data-testid={`exchange-connection-${connection.id}`} className="grid gap-4 rounded-xl border p-5">
             <header className="flex flex-wrap items-start justify-between gap-3">
@@ -328,8 +329,15 @@ export function ExchangeAccountManager({ actorId }: { actorId: string | null }) 
                 ? <time className="text-xs text-muted-foreground" dateTime={connection.last_synced_at}>{lastSuccessfulSync(connection.last_synced_at)}</time>
                 : <p className="text-xs text-muted-foreground">{lastSuccessfulSync(null)}</p>}
             </div> : null}
+            {canJoin && (
+              <p id={`public-scope-${connection.id}`} className="text-sm leading-6 text-muted-foreground">
+                加入后，访客可看到你的昵称、UID、收益率、当前权益和累计盈利。仓位和订单保持私密。
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="secondary" disabled={pending || connection.status !== "active" || syncUnhealthy} onClick={() => void connectionAction(connection, "public")}>{connection.public_enabled ? "退出收益榜" : "加入收益榜"}</Button>
+              <Button type="button" variant="secondary"
+                aria-describedby={canJoin ? `public-scope-${connection.id}` : undefined}
+                disabled={pending || connection.status !== "active" || syncUnhealthy} onClick={() => void connectionAction(connection, "public")}>{connection.public_enabled ? "退出收益榜" : "加入收益榜"}</Button>
               <Button type="button" variant="ghost" disabled={pending || (connection.status !== "active" && connection.status !== "error")} onClick={() => void connectionAction(connection, "sync")}><ArrowsClockwise aria-hidden size={16} />立即同步</Button>
               <Button type="button" variant="ghost" disabled={pending} onClick={() => beginReverify(connection)}>更新 API</Button>
               <Button type="button" variant="ghost" disabled={pending || connection.status === "disabled"} onClick={() => void connectionAction(connection, "disconnect")}><LinkBreak aria-hidden size={16} />断开连接</Button>

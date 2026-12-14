@@ -3,7 +3,7 @@ import { SiteGlyph } from "@/components/home-glyph";
 
 export default function WorkbenchLoading() {
   return (
-    <main className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto grid w-[calc(100%-2*var(--site-gutter))] max-w-[var(--site-content)] gap-5 py-[var(--page-top)]">
       <PageHeader
         title="交易工作台"
         icon={<SiteGlyph kind="analysis" className="text-primary" />}

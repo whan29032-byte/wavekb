@@ -53,3 +53,9 @@ WaveKB 保留学园都市晶塔标志、衬线标题和胶囊按钮。首页共�
 ## 响应与可访问性
 
 至少检查 320、390、768、1280、1440 CSS px。首屏测试缩放、长中文、真实渲染对比度和图片加载失败后的渐变底。菜单覆盖 Tab、Shift+Tab、Escape、关闭后焦点返回与触控。阅读和操作页继续验证长文本、状态反馈、触控目标及 200% 文本放大。 [可访问性规范](ACCESSIBILITY.md) · [验收报告](ACCEPTANCE_REPORT.md)
+
+## 交易数据的阅读顺序
+
+- 公开榜先展示本榜的分布，随后是可排序的明细。参考 [TanStack Table](https://github.com/TanStack/table) 将原名次和当前视图的排序分开。手机优先展示交易员与收益率，两种公开金额均保留文字标签。
+- 工作台先确定账户、平台和统计范围，再查看走势和交易日历。参照 [Lightweight Charts](https://github.com/tradingview/lightweight-charts) 的时间定位与数值联动、[Apache ECharts](https://github.com/apache/echarts) 的缺失数据断点，用原生 SVG 和 HTML 实现。没有引入新的运行时依赖。
+- 选型时同时考虑使用规模、近期维护与本页任务。2026-12-14 查询时，三个项目分别约有 2.88 万、1.83 万、6.79 万颗星。图形只编码已提供的数据，公开榜不从单个快照推算历史走势。
