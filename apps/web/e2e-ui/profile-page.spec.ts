@@ -131,3 +131,35 @@ test("long profiles, empty posts and settings fit double text on a narrow screen
     }
   }
 });
+
+for (const width of [390, 1440]) {
+  test(`learning shortcuts resume on this browser without exposing saves on a visitor page at ${width}px`, async ({ page, browserName }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const href = "/knowledge/books/elliott-wave-principle-eleventh-edition#page-57";
+    await page.addInitScript((url) => {
+      localStorage.setItem("wavekb:reading-shelf:v1", JSON.stringify([
+        { href: url, title: "艾略特波浪理论 · 第 57 页", pageCount: 321 },
+        { href: "/knowledge/questions/q-zigzag-flat", title: "平台形与锯齿形" },
+        { href: "/tutoring", title: "私人订单" },
+      ]));
+    }, href);
+    await openProfile(page, "owner");
+    const shelf = page.getByRole("region", { name: "我的学习" });
+    const resume = shelf.getByRole("link", { name: /继续阅读/ });
+    await expect(resume).toHaveAttribute("href", href);
+    await expect(shelf.locator("progress")).toHaveAttribute("value", "57");
+    await expect(shelf.locator("progress")).toHaveAttribute("max", "321");
+    await expect(shelf.getByText("私人订单")).toHaveCount(0);
+    if (width === 390) {
+      await page.getByRole("link", { name: "我的学习", exact: true }).press("Enter");
+      await expect(shelf).toBeFocused();
+      await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+      await expect(resume).toBeFocused();
+    }
+    await expect(resume).toBeInViewport({ ratio: .95 });
+    await fits(page);
+    await openProfile(page, "visitor");
+    await expect(shelf).toHaveCount(0);
+    await expect(page.getByText("平台形与锯齿形")).toHaveCount(0);
+  });
+}

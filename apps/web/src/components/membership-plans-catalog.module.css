@@ -30,7 +30,7 @@
   line-height: 1.7;
 }
 
-@media (min-width: 64rem) {
+@container subscription (width >= 58rem) {
   .layout {
     max-width: 73rem;
     grid-template-columns: minmax(0, 42.25rem) minmax(20rem, 1fr);

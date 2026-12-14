@@ -24,6 +24,14 @@
 
 展示字体来源为 Google Fonts 固定版本 `ac502d8eff76ef4d9477cdcc8ef7d0c84fde5372` 的 Fraunces 可变字体。使用 FontTools 固定 `opsz=90, wght=600, SOFT=60, WONK=0`，保留 `U+0020-007E` 后生成本地 WOFF2。项目随字体分发 SIL OFL 1.1。 [固定来源](https://github.com/google/fonts/tree/ac502d8eff76ef4d9477cdcc8ef7d0c84fde5372/ofl/fraunces)
 
+## 内页宽度与留白
+
+| 变量 | 值 | 使用方式 |
+| --- | --- | --- |
+| `--site-content` | `72rem` | 社区板块、知识库、订阅与个人主页的内容宽度上限。阅读正文可另设较窄的行宽。 |
+| `--site-edge` | `max(var(--site-gutter), (100% - var(--site-content)) / 2)` | 宽屏顶栏与内容左、右边缘对齐。 |
+| `--page-top` | `clamp(1.25rem, 2.5vw, 2.5rem)` | 顶栏与内页首块内容的距离。 |
+
 ## 1. Primitive → Semantic → Component
 
 ```text

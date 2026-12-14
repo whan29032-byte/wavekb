@@ -4,7 +4,7 @@ import { AcademyBrand } from "./academy-brand";
 export function SiteFooter() {
   return (
     <footer className="academy-site-footer border-t border-border bg-surface">
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 md:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+      <div className="mx-auto grid w-[calc(100%-2*var(--site-gutter))] max-w-[var(--site-content)] gap-6 py-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div className="grid gap-3">
           <AcademyBrand />
           <p className="max-w-[58ch] text-sm leading-6 text-muted-foreground">
@@ -18,7 +18,7 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="border-t border-border-subtle">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted-foreground md:px-6">
+        <div className="mx-auto flex w-[calc(100%-2*var(--site-gutter))] max-w-[var(--site-content)] flex-wrap items-center justify-between gap-2 py-4 text-xs text-muted-foreground">
           <span>© {new Date().getFullYear()} 学园都市 / ACADEMY CITY</span>
           <span>知识内容仅供研究与学习，不构成投资建议。</span>
         </div>

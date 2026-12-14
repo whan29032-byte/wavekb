@@ -1,0 +1,56 @@
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  min-width: 0;
+  max-width: 42.25rem;
+  width: 100%;
+  gap: 1rem;
+}
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  min-width: 0;
+  height: 100%;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  gap: 1.25rem;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+}
+.card:focus-within { border-color: var(--primary); }
+.card header { display: flex; flex-wrap: wrap; align-items: center; gap: .875rem; }
+.card header > div { flex: 1 1 8rem; min-width: 0; }
+.card h3 { font-size: 1.25rem; line-height: 1.4; }
+.card header p, .discount { margin-top: .25rem; color: var(--muted-foreground); font-size: .8125rem; }
+.expertise, .terms {
+  display: grid;
+  gap: .375rem;
+  align-content: start;
+  color: var(--foreground-secondary);
+  font-size: .875rem;
+  line-height: 1.6;
+}
+.expertise p:first-child { color: var(--foreground); font-weight: 550; font-size: 1rem; }
+.terms {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+  font-variant-numeric: tabular-nums;
+  min-height: 8rem;
+}
+.price { color: var(--foreground); font: 600 1.625rem/1.4 var(--font-ui); }
+.availability { display: flex; align-items: center; gap: .375rem; font-size: .875rem; font-weight: 550; }
+.availability svg { flex: none; }
+.availability[data-state="open"] { color: var(--success); }
+.availability[data-state="closed"] { color: var(--warning); }
+.card a { min-width: 0; }
+.guide h2 { font: 600 1.5rem/1.4 var(--font-editorial); }
+.guide section { border-top: 1px solid var(--border); padding-top: 1rem; }
+.guide section p { line-height: 1.8; margin-top: .5rem; }
+/* Keep prices and actions aligned when only one mentor lists a discount. */
+@supports (grid-template-rows: subgrid) {
+  .list > li, .card { display: grid; grid-row: span 4; grid-template-rows: subgrid; }
+}
+@container subscription (width < 36rem) {
+  .card { gap: .875rem; }
+  .terms { min-height: 0; padding-top: .875rem; }
+}

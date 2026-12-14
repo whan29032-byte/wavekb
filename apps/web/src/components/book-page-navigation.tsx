@@ -21,7 +21,7 @@ export function BookPageNavigation({ bookId, pageNumbers }: { bookId: string; pa
       const page = match ? Number(match[1]) : null;
       if (scroll && window.location.hash) scrollToBookTarget(window.location.hash);
       const nextPage = page !== null && pageNumbers.includes(page) ? page : null;
-      if (nextPage !== null) rememberPinnedPage(bookId, nextPage);
+      if (nextPage !== null) rememberPinnedPage(bookId, nextPage, pageNumbers.length);
       setCurrentPage(nextPage);
       setRequestedPage(nextPage === null ? "" : String(nextPage));
       setError("");

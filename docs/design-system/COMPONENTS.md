@@ -41,6 +41,8 @@
 ## 导航
 
 - `SiteNavigation` 使用 `usePathname` 标记当前页。主导航依次为知识库、社区、工具、订阅。课程与其他订阅内容使用相同顶栏。
+- `HomeSearchLink` 与 `HomeSearchDialog` 复用首页的公开知识库搜索。内页在 64rem 起提供入口，知识库首页保留页内搜索。点击普通结果或按 Escape 可关闭弹窗。脚本加载前由链接直达知识库。
+- `CommunityBoard` 在宽屏并列展示帖子和规则练习。`BoardNavigation` 使用板块链接，`BoardPicker` 列出各板块发帖入口。筛选只作用于当前页上传配图的帖子，切页和换板块时重置。导航、选课及订阅页面根据内容区实际可用宽度和根字号换行。
 - `SubscriptionShell` 统一三个订阅栏目的标题、链接和当前状态。会员方案使用 `/subscribe`，导师辅导使用 `/subscribe?tab=mentors`，课程使用 `/subscribe?tab=courses`。个人订单和辅导会话保留各自的登录回跳。旧目录共用对应栏目，顶栏用 `aria-current="location"` 标记所属入口。
 - `MobileNavigation`：移动端菜单，点击链接后关闭；Escape 关闭并返回触发按钮。
 - `AdminNavigation`：后台侧栏，当前后台页面使用 `primary-selected` 背景。
@@ -49,6 +51,7 @@
 ## 个人资料
 
 - `PersonalCenterShortcuts` 在个人中心本人视图显示三个入口，与会员页面共用订单地址。编辑页保留会员入口，访客视图没有私人快捷入口。
+- `LearningShelf` 只在本人视图读取 `ReadingPin` 保存的本地清单，支持直接打开具体书页。旧收藏缺少总页数时只显示原有标题。进度条旁直接标明当前页和总页数。
 - `MemberProfileView` 将公开帖子和本人的研究记录分区。在宽屏下并排展示，手机端可由研究记录锚点到达私人统计。
 - `ProfileCard` 同时用于主页和编辑预览。公开页使用 `ProfileUid` 复制纯数字，预览不写入剪贴板。`Nameplate` 的 `featured` 模式用于名片与样式预览，`compact` 模式用于内容列表。
 - `ProfileSettings` 先展示编辑和预览，后展示铭牌、会员管理、频道同步。更换头像或背景可在提交前撤回。结果未确认时保留当前输入，避免重复提交。
@@ -83,8 +86,8 @@
 | `AcademyPageShell` / `AcademyCatalogShell` | 页级唯一标题、背景和 USDT 网络栏；右侧景观留空，在 320px 仍有效重排 |
 | `MembershipPlanCard` | VIP/SVIP 共享插画、年度 USDT 金额和权益；公开页是可访问的登录续接链接，钱包是原生单选卡；服务关闭时不给出购买操作 |
 | `AcademyNetworkBadges` | 显示 USDT TRC20 / BEP20；徽章是说明，不是网络选择控件 |
-| `CourseCatalog` | 切换导师时同步展示方案、起价和下单状态。未开放或待核实时可进原有详情查看。 |
-| `MentorAcademyCatalog` | 目录展示导师、起价和方案。服务端仅查询有效收款方式是否存在，失败时提示核实。管理员可分别查看展示状态、已上架方案数与收款状态。 |
+| `CourseCatalog` | 多门课可按标题直达或前后翻页。切换导师时更新周期、次数、价格、接单状态和详情链接，并由同一个状态区播报。未开放或待核实时可进原有详情查看。 |
+| `MentorAcademyCatalog` | 目录展示导师、专长、语言、可选方案数和起价对应的服务周期及提问次数。服务端仅查询有效收款方式是否存在，失败时提示核实。管理员可分别查看展示状态、已上架方案数与收款状态。 |
 | `SubscriptionShell`、`MentorPaymentStatus` | 会员和辅导保留独立订单链接及登录返回地址。已确认的付款声明按本人的订单和权益匹配会话，找不到对应关系时转到本页辅导列表。 |
 
 ## 状态覆盖

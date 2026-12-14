@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { BookmarkSimple } from "@phosphor-icons/react";
+import { ArrowRight, BookmarkSimple, Books } from "@phosphor-icons/react";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
+import styles from "./learning-shelf.module.css";
 
 const key = "wavekb:reading-shelf:v1";
 const updated = "wavekb:reading-shelf-changed";
-type SavedPage = { title: string; href: string };
+type SavedPage = { title: string; href: string; pageCount?: number };
 
 function subscribe(listener: () => void) {
   window.addEventListener("storage", listener);
@@ -41,23 +42,23 @@ function writeSavedPages(items: SavedPage[]) {
   window.dispatchEvent(new Event(updated));
 }
 
-export function rememberPinnedPage(bookId: string, page: number) {
+export function rememberPinnedPage(bookId: string, page: number, pageCount: number) {
   const items = parseSavedPages(snapshot());
   const path = `/knowledge/books/${bookId}`;
   const saved = items.find((item) => item.href.split("#")[0] === path);
   if (!saved || !Number.isInteger(page) || page < 1 || page > 9999) return;
   const href = `${path}#page-${page}`;
-  if (items[0] === saved && saved.href === href) return;
+  if (items[0] === saved && saved.href === href && saved.pageCount === pageCount) return;
   const title = saved.title.replace(/ · 第 \d+ 页$/, "") + ` · 第 ${page} 页`;
   try {
-    writeSavedPages([{ href, title }, ...items.filter((item) => item !== saved)]);
+    writeSavedPages([{ href, title, pageCount }, ...items.filter((item) => item !== saved)]);
   } catch {
     // Storage can become read-only during a session. Navigation must still work.
   }
 }
 
 // Save only a reader's explicit choice of public material, never search text or a private path.
-export function ReadingPin({ title, href }: SavedPage) {
+export function ReadingPin({ title, href, pageCount }: SavedPage) {
   const items = useSavedPages();
   const [failed, setFailed] = useState(false);
   const saved = items.find((item) => item.href.split("#")[0] === href);
@@ -66,7 +67,7 @@ export function ReadingPin({ title, href }: SavedPage) {
       const other = items.filter((item) => item.href.split("#")[0] !== href);
       const page = href.startsWith("/knowledge/books/") && /^#page-[1-9]\d{0,3}$/.test(location.hash) && document.getElementById(location.hash.slice(1))
         ? location.hash : "";
-      const entry = { href: href + page, title: title.slice(0, 100) + (page ? " · 第 " + page.slice(6) + " 页" : "") };
+      const entry = { href: href + page, pageCount, title: title.slice(0, 100) + (page ? " · 第 " + page.slice(6) + " 页" : "") };
       writeSavedPages(saved ? other : [entry, ...other]);
       setFailed(false);
     } catch { setFailed(true); }
@@ -106,5 +107,42 @@ export function ReadingShelf() {
         ))}
       </div>
     </nav>
+  );
+}
+
+export function LearningShelf() {
+  const items = useSavedPages();
+  return (
+    <section id="personal-learning" aria-labelledby="learning-title" tabIndex={-1} className={styles.shelf}>
+      <header>
+        <h2 className="type-editorial text-xl" id="learning-title">我的学习</h2>
+        <span>本机收藏</span>
+      </header>
+      {items.length ? (
+        <ul role="list">
+          {items.map(({ title, href, pageCount }, index) => {
+            const match = /^\/knowledge\/books\/[a-z0-9-]+#page-(\d+)$/.exec(href);
+            const page = match ? Number(match[1]) : 0;
+            const showPage = page > 0 && typeof pageCount === "number" && Number.isInteger(pageCount) && pageCount >= page && pageCount <= 9999;
+            return (
+              <li key={href}>
+                <Link href={href} prefetch={false} className={styles.saved}>
+                  {!index && <small>继续阅读</small>}
+                  <span>{showPage ? title.replace(/ · 第 \d+ 页$/, "") : title}</span>
+                  <ArrowRight size={17} aria-hidden />
+                  {showPage && <span className={styles.location}>
+                    <progress className={styles.track} aria-hidden value={page} max={pageCount} />
+                    第 {page} 页 / 共 {pageCount} 页
+                  </span>}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p>在书籍或知识条目中点「存到首页」，就能从这里继续读。当前浏览器最多保存 3 项。</p>}
+      <Link href="/knowledge" prefetch={false} className={styles.library}>
+        <Books size={18} aria-hidden />浏览知识库
+      </Link>
+    </section>
   );
 }

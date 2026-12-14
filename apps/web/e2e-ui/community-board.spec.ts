@@ -5,7 +5,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [320, 390, 768, 1280, 1440]) {
-  test(`board feed and keyboard posting choices at ${width}px`, async ({ page }) => {
+  test(`board feed and keyboard posting choices at ${width}px`, async ({ page, browserName }) => {
+    // On macOS, Option-Tab includes buttons and links in WebKit keyboard navigation.
+    const tabKey = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/iframe.html?id=community-board--feed&viewMode=story");
     const main = page.getByRole("main");
@@ -19,15 +21,27 @@ for (const width of [320, 390, 768, 1280, 1440]) {
     await expect(entries.first().getByRole("link", { name: "参与讨论" })).toHaveAttribute("href", "/community/post/example-12345#post-discussion");
     await expect(entries.nth(1).locator("dt")).toHaveText(["首选", "备选", "失效条件"]);
     await expect(entries.last().getByRole("img")).toHaveCount(0);
+    const pictures = main.getByRole("checkbox", { name: /本页只看有图帖（2）/ });
+    const study = main.getByRole("complementary", { name: "波浪理论练习" });
+    await expect(study.getByRole("link", { name: /锯齿还是平台/ })).toHaveAttribute("href", "/knowledge/questions/q-zigzag-flat");
+    const title = entries.first().getByRole("heading");
+    if (width === 390) expect((await title.boundingBox())!.y).toBeLessThan(290);
+    await pictures.focus();
+    await page.keyboard.press("Space");
+    await expect(pictures).toBeChecked();
+    await expect(entries).toHaveCount(2);
+    await expect(entries.last().getByRole("link", { name: /海岸线/ })).toBeVisible();
+    await page.keyboard.press("Space");
+    await expect(entries).toHaveCount(3);
     const trigger = main.getByRole("button", { name: "选择板块" });
     await trigger.press("Enter");
     const picker = main.getByRole("region", { name: "选择发帖板块" });
     await expect(picker).toBeVisible();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tabKey);
     await expect(picker.getByRole("button", { name: "关闭选板" })).toBeFocused();
     for (const [index, destination] of ["case_submission", "idea_sharing", "video_sharing", "question_answers"].entries()) {
       const choice = picker.getByRole("link").nth(index);
-      await page.keyboard.press("Tab");
+      await page.keyboard.press(tabKey);
       await expect(choice).toBeFocused();
       await expect(choice).toHaveAttribute("href", `/community/${destination}/new`);
       await expect(choice).toBeInViewport({ ratio: .95 });
@@ -92,3 +106,36 @@ for (const width of [320, 390, 768, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+test("a board without image previews can filter posts without fetching uploads", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (request.url().includes("post-images")) requests.push(request.url());
+  });
+  await page.goto("/iframe.html?id=community-board--visitor&viewMode=story");
+  const feed = page.getByRole("list", { name: "提交案例的帖子" });
+  await expect(feed.getByRole("article")).toHaveCount(3);
+  await page.getByRole("checkbox", { name: /本页只看有图帖/ }).check();
+  await expect(feed.getByRole("article")).toHaveCount(2);
+  await expect(feed.locator("img")).toHaveCount(0);
+  expect(requests).toEqual([]);
+  await page.goto("/iframe.html?id=community-board--text-only&viewMode=story");
+  await expect(feed.getByRole("article")).toHaveCount(1);
+  await expect(page.getByRole("checkbox", { name: /本页只看有图帖/ })).toHaveCount(0);
+});
+
+test("enlarged board labels fit phone and tablet widths", async ({ page }) => {
+  await page.goto("/iframe.html?id=community-board--feed&viewMode=story");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const tabs = page.getByRole("navigation", { name: "社区板块" });
+  await expect(tabs.getByRole("link")).toHaveCount(4);
+  for (const width of [768, 640, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await tabs.evaluate(el => el.scrollWidth <= el.clientWidth), `${width}px`).toBe(true);
+    expect(await tabs.getByRole("link").first().evaluate(el => {
+      const label = el.querySelector("span")!;
+      return label.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight));
+    }), `${width}px`).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});

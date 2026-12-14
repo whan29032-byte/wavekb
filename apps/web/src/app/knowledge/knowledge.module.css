@@ -2,8 +2,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   margin-inline: auto;
-  width: min(100%, 78rem);
-  padding: clamp(1.25rem, 3vw, 3rem) var(--site-gutter) 4rem;
+  width: min(100% - 2 * var(--site-gutter), var(--site-content));
+  padding-block: var(--page-top) 4rem;
   gap: 1.5rem clamp(2rem, 5.5vw, 5rem);
   align-items: start;
   overflow-wrap: anywhere;

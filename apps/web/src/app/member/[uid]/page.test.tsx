@@ -24,6 +24,7 @@ it("separates the owner's membership, orders and tutoring links", async () => {
   render(await Page(props()));
 
   expect(screen.getByRole("region", { name: "个人研究统计" }).textContent).toContain("仅自己可见");
+  expect(screen.getByRole("region", { name: "我的学习" }).textContent).toContain("本机收藏");
   expect(screen.getByRole("link", { name: "发帖" }).getAttribute("href")).toBe("/community/idea_sharing/new");
   expect(screen.queryByRole("link", { name: "开通 / 管理 VIP" })).toBeNull();
   const shortcuts = within(screen.getByRole("navigation", { name: "个人中心快捷入口" }));
@@ -47,6 +48,7 @@ it.each([null, { id: "other" }])("keeps personal navigation off public profile v
   render(await Page(props()));
 
   expect(screen.queryByRole("region", { name: "个人研究统计" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "我的学习" })).toBeNull();
   expect(mocks.summary).not.toHaveBeenCalled();
   expect(screen.queryByRole("link", { name: "发帖" })).toBeNull();
   expect(screen.queryByRole("navigation", { name: "个人中心快捷入口" })).toBeNull();

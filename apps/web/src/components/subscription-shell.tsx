@@ -17,7 +17,7 @@ const sections = [
 const descriptions = {
   plans: "比较年度会员的 AI 次数和导师优惠。会员不含一对一辅导。",
   mentors: "选择导师，查看可选方案、服务周期和每周提问次数。辅导单独付费。",
-  courses: "按课程选择授课导师，查看服务周期、每周提问次数和报价。",
+  courses: "选课后可比较导师的服务周期、提问次数和报价。",
 };
 
 export function SubscriptionShell({ section, signedIn, actions, children }: {

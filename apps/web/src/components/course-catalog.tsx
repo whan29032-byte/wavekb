@@ -26,18 +26,18 @@ function CourseCover({ src, title }: { src: string; title: string }) {
 
 function TutoringGuide() {
   return (
-    <dl className="grid gap-2 text-sm leading-6">
-      <div className="flex gap-3">
-        <dt className="shrink-0 font-semibold">提问</dt>
-        <dd className="text-academy-muted">用文字说明品种、周期、数浪思路和疑问。每发一条计 1 次，周一重置。</dd>
+    <dl className="academy-course-panel__guide" aria-label="辅导说明">
+      <div>
+        <dt>提问</dt>
+        <dd>用文字说明品种、周期、数浪思路和疑问。每发一条计 1 次，周一重置。</dd>
       </div>
-      <div className="flex gap-3">
-        <dt className="shrink-0 font-semibold">反馈</dt>
-        <dd className="text-academy-muted">导师确认收款后，在「我的课程与辅导」的专属会话里提问并查看导师回复。</dd>
+      <div>
+        <dt>反馈</dt>
+        <dd>导师确认收款后，在「我的课程与辅导」的专属会话里提问并查看导师回复。</dd>
       </div>
-      <div className="flex gap-3">
-        <dt className="shrink-0 font-semibold">时限</dt>
-        <dd className="text-academy-muted">平台未统一规定回复时限。</dd>
+      <div>
+        <dt>时限</dt>
+        <dd>平台未统一规定回复时限。</dd>
       </div>
     </dl>
   );
@@ -49,6 +49,7 @@ function CoursePanel({ course, availability }: { course: CatalogCourse; availabi
   const { instructors } = course;
   const instructor = instructors.find((option) => option.offer_id === selectedOfferId) ?? instructors[0];
   const status = instructor && availability[instructor.mentor_id];
+  const availabilityMessage = status === "open" ? "已开放下单" : status === "closed" ? "该导师暂未开放下单" : "请在详情页核实下单状态";
   const price = instructor ? formatMentorPrice(instructor.price_cents, "USDT") : "";
   const courseQuery = course.courseId ? `&course=${encodeURIComponent(course.courseId)}` : "";
 
@@ -67,12 +68,7 @@ function CoursePanel({ course, availability }: { course: CatalogCourse; availabi
         </header>
         {course.description?.trim() ? <p className="academy-course-panel__description">{course.description}</p> : null}
         {instructor ? <>
-          <p className="text-sm leading-6">适合想和导师讨论数浪分歧、复盘思路的学员。</p>
-          <dl className="academy-course-panel__facts">
-            <div><dt><CalendarBlank aria-hidden size={17} />服务周期</dt><dd>{instructor.duration_days} 天</dd></div>
-            <div><dt><ChatsCircle aria-hidden size={17} />每周提问</dt><dd>{instructor.weekly_question_limit} 次</dd></div>
-          </dl>
-          <TutoringGuide />
+          {!course.description?.trim() && <p className="text-sm leading-6">适合想和导师讨论数浪分歧、复盘思路的学员。</p>}
           {instructors.length > 1 ? (
             <Field className="academy-course-panel__mentor items-center">
               <Label htmlFor={selectId} className="shrink-0 text-academy-muted">授课导师</Label>
@@ -80,25 +76,29 @@ function CoursePanel({ course, availability }: { course: CatalogCourse; availabi
                 title={instructor.mentor_name} onChange={(event) => setSelectedOfferId(event.target.value)}>
                 {instructors.map((option) => <option key={option.offer_id} value={option.offer_id}>{option.mentor_name}</option>)}
               </Select>
-              {instructor.mentor_headline ? <small>{instructor.mentor_headline}</small> : null}
-              <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-                {selectedOfferId ? `已选择${instructor.mentor_name}，基础价格 ${price}，服务周期 ${instructor.duration_days} 天，每周可提问 ${instructor.weekly_question_limit} 次。` : ""}
-              </p>
+              {instructor.mentor_headline && instructor.mentor_headline !== course.title ? <small>{instructor.mentor_headline}</small> : null}
             </Field>
           ) : (
             <p className="academy-course-panel__mentor">
               <span>授课导师</span><strong>{instructor.mentor_name}</strong>
-              {instructor.mentor_headline ? <small>{instructor.mentor_headline}</small> : null}
+              {instructor.mentor_headline && instructor.mentor_headline !== course.title ? <small>{instructor.mentor_headline}</small> : null}
             </p>
           )}
-          {status !== "open" && (
-            <p role="status" className="text-sm font-medium text-academy-muted">
-              {status === "closed" ? "该导师暂未开放下单" : "请在详情页核实下单状态"}
-            </p>
-          )}
+          <dl className="academy-course-panel__facts">
+            <div><dt><CalendarBlank aria-hidden size={17} />服务周期</dt><dd>{instructor.duration_days} 天</dd></div>
+            <div><dt><ChatsCircle aria-hidden size={17} />每周提问</dt><dd>{instructor.weekly_question_limit} 次</dd></div>
+          </dl>
           <footer className="academy-course-panel__purchase">
-            <strong>{price}</strong>
-            <Button asChild size="large">
+            <div role="status" aria-live="polite" aria-atomic="true">
+              {instructors.length > 1 && <span className="sr-only">
+                已选择{instructor.mentor_name}，服务周期 {instructor.duration_days} 天，每周可提问 {instructor.weekly_question_limit} 次。基础价格
+              </span>}
+              <strong>{price}</strong>
+              <p className="academy-course-panel__availability" data-state={status}>
+                {availabilityMessage}
+              </p>
+            </div>
+            <Button asChild size="large" variant={status === "open" ? "primary" : "secondary"}>
               <Link href={`/mentors/${encodeURIComponent(instructor.mentor_id)}?offer=${encodeURIComponent(instructor.offer_id)}${courseQuery}`}>{status === "open" ? "立即查看并购买" : "查看方案"}</Link>
             </Button>
           </footer>
@@ -106,11 +106,13 @@ function CoursePanel({ course, availability }: { course: CatalogCourse; availabi
           <p className="academy-course-panel__mentor"><span>授课导师</span><strong>暂无可选导师</strong></p>
         )}
       </div>
+      {instructor && <TutoringGuide />}
     </article>
   );
 }
 
 export function CourseCatalog({ courses, availability = {} }: { courses: CatalogCourse[]; availability?: MentorAvailability }) {
+  const coursePickerId = useId();
   const [index, setIndex] = useState(0);
   const visibleIndex = Math.min(index, courses.length - 1);
   const course = courses[visibleIndex];
@@ -122,6 +124,12 @@ export function CourseCatalog({ courses, availability = {} }: { courses: Catalog
     <section className="academy-course-catalog" aria-label="课程目录">
       {courses.length > 1 ? (
         <div className="academy-course-switcher" role="group" aria-label="课程切换">
+          <Label htmlFor={coursePickerId}>选择课程</Label>
+          <Select id={coursePickerId} value={course.key} title={course.title} onChange={event => setIndex(event.currentTarget.selectedIndex)}>
+            {courses.map((item, position) => (
+              <option key={item.key} value={item.key}>{String(position + 1).padStart(2, "0")}　{item.title}</option>
+            ))}
+          </Select>
           <Button type="button" variant="outline" size="icon" aria-label="上一门课程" disabled={visibleIndex === 0} onClick={() => setIndex(visibleIndex - 1)}>
             <ArrowLeft aria-hidden size={19} />
           </Button>

@@ -64,7 +64,7 @@ export default async function KnowledgeBookDetailPage({ params, searchParams }: 
     <header className={styles.detailHeader} data-book-role={book.role} data-book-camera>
       <div className={styles.detailCopy}>
         <h1 className={styles.title}>{mainTitle}{editionNote && <span className={styles.editionNote}>{editionNote}</span>}</h1>
-        <ReadingPin title={book.title} href={`/knowledge/books/${book.id}`} />
+        <ReadingPin title={book.title} href={`/knowledge/books/${book.id}`} pageCount={content.pages.length || undefined} />
         <p className={styles.bookRole}><strong>{book.label}</strong><span>{book.edition}</span></p>
         <p className={styles.summary}>{hasChapters ? "从第一章开始读，也可以按章节或 PDF 页码查阅。遇到图表和浪标，展开当页原图就能对照。" : book.description}</p>
         <div className={styles.detailActions}>

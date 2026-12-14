@@ -17,7 +17,7 @@ export function HomeSearchLink({ children }: { children: ReactNode }) {
     <Link prefetch={false} href="/knowledge#knowledge-search" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k"
       onClick={event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
-        // Keep the regular link functional until the homepage dialog has hydrated.
+        // Keep the regular link functional until the search dialog has hydrated.
         if (!window.dispatchEvent(new Event(searchEvent, { cancelable: true }))) event.preventDefault();
       }}>
       {children}
@@ -57,6 +57,10 @@ export function HomeSearchDialog() {
           event.preventDefault();
           dialog.current?.close();
         }
+      }}
+      onClickCapture={event => {
+        if (event.target instanceof Element && event.target.closest("a[href]") && !event.defaultPrevented
+          && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) dialog.current?.close();
       }}
       onClose={() => setOpen(false)}>
       <Button type="button" variant="ghost" aria-label="关闭搜索" className="absolute top-1 right-2 z-10 min-h-11 min-w-11 sm:top-3" onClick={() => dialog.current?.close()}>

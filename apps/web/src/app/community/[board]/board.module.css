@@ -1,32 +1,43 @@
-.workspace,
-.boardLinks {
-  display: grid;
-  min-width: 0;
+.page {
+  container: board / inline-size;
+  width: min(100% - 2 * var(--site-gutter), var(--site-content));
+  margin-inline: auto;
+  padding-block: var(--page-top) 4rem;
+  overflow-wrap: anywhere;
 }
 
 .workspace {
-  gap: clamp(.875rem, 3vw, 2rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  margin-top: 1.5rem;
+  align-items: start;
 }
 
 .boardLinks {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
   gap: .25rem;
+  border-bottom: 1px solid var(--border);
 }
 
-@media (min-width: 30rem) {
+@container board (width < 16rem) {
+  .boardLinks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container board (width < 36rem) {
+  .workspace { margin-top: .375rem; }
+}
+@container board (width >= 36rem) {
   .boardLinks {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(4, max-content);
+    gap: clamp(1rem, 4vw, 3rem);
   }
 }
-
-@media (min-width: 64rem) {
+@container board (width >= 56rem) {
   .workspace {
-    grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .boardLinks {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 28%);
+    gap: clamp(2rem, 4vw, 4rem);
   }
 }
 
@@ -36,6 +47,6 @@
   border-block: 1px solid var(--border);
 }
 
-.feed > li + li {
-  border-block-start: 1px solid var(--border);
+.feed > li:not(:last-child) {
+  border-block-end: 1px solid var(--border);
 }

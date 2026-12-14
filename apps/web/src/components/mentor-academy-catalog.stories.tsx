@@ -24,6 +24,10 @@ const meta = {
   decorators: [(Story) => <AcademyStoryFrame><AcademyCatalogShell section="mentors"><Story /></AcademyCatalogShell></AcademyStoryFrame>],
   args: {
     hideHeading: true,
+    availability: {
+      [mentor.mentor_id]: "open",
+      "55555555-5555-4555-8555-555555555555": "closed",
+    },
     plans: [{ key: "vip", mentor_discount_bps: 1000 }, { key: "svip", mentor_discount_bps: 2000 }],
     catalog: [mentor, {
       ...mentor,
@@ -41,5 +45,6 @@ type Story = StoryObj<typeof meta>;
 
 // Storybook-only data exercises the layout independently of a live account.
 export const Published: Story = {};
+export const Unverified: Story = { args: { availability: { [mentor.mentor_id]: "unknown" } } };
 export const Empty: Story = { args: { catalog: [] } };
 export const Unavailable: Story = { args: { catalog: null } };

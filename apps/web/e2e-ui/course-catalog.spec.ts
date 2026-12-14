@@ -113,3 +113,42 @@ test("a closed or unverified instructor keeps the correct offer without promisin
   await expect(offer).toHaveAttribute("href", "/mentors/77777777-7777-4777-8777-777777777777?offer=55555555-5555-4555-8555-555555555555&course=66666666-6666-4666-8666-666666666666");
   await expect(purchase).toHaveCount(0);
 });
+
+for (const width of [390, 1440]) {
+  test(`course picker jumps directly and keeps the current price and target visible at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/iframe.html?id=academy-course-catalog--grouped-courses&viewMode=story");
+    const picker = page.getByRole("combobox", { name: "选择课程" });
+    const panel = page.getByRole("article");
+    const checkout = panel.getByRole("link", { name: "立即查看并购买" });
+    await expect(checkout).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByRole("status")).toContainText("已开放下单");
+    await picker.selectOption({ index: 2 });
+    await expect(panel.getByRole("heading", { name: "情景推演练习" })).toBeVisible();
+    await expect(panel.getByRole("status")).toContainText("58 USDT");
+    await expect(checkout).toHaveAttribute("href", /offer=aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa&course=99999999-/);
+    await picker.selectOption({ index: 1 });
+    await expect(panel.getByText("暂无可选导师")).toBeVisible();
+    await expect(checkout).toHaveCount(0);
+    await picker.selectOption({ index: 0 });
+    await expect(panel.getByRole("status")).toContainText("128 USDT");
+    await expect(panel.getByRole("combobox", { name: "授课导师" })).toHaveValue("44444444-4444-4444-8444-444444444444");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+test("double text leaves space to choose a course and read its terms", async ({ page }) => {
+  await page.goto("/iframe.html?id=academy-course-catalog--grouped-courses&viewMode=story");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const picker = page.getByRole("combobox", { name: "选择课程" });
+  await expect(picker).toBeVisible();
+  for (const width of [320, 390, 640, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect((await picker.boundingBox())!.width, `${width}px`).toBeGreaterThanOrEqual(210);
+    expect(await page.getByText("服务周期", { exact: true }).evaluate(el =>
+      el.getBoundingClientRect().height <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight))), `${width}px`).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await picker.selectOption({ index: 2 });
+  await expect(page.getByRole("status")).toContainText("58 USDT");
+});

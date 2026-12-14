@@ -1,7 +1,7 @@
 .page {
-  width: min(100%, 74rem);
+  width: min(100% - 2 * var(--site-gutter), var(--site-content));
   margin-inline: auto;
-  padding: clamp(1rem,3vw,2.25rem) clamp(1rem,3vw,2rem) 4rem;
+  padding-block: var(--page-top) 4rem;
   display: grid;
   grid-template-columns: minmax(0,1fr);
   gap: 1.75rem;

@@ -1,9 +1,11 @@
 .shell :global(.academy-page-shell__main) {
   grid-template-columns: minmax(0, 1fr);
-  max-width: 82rem;
+  width: min(100% - 2 * var(--site-gutter), var(--site-content));
+  padding: var(--page-top) 0 3rem;
   margin-inline: auto;
   gap: 1.5rem;
 }
+.shell :global(.academy-page-shell__content) { container: subscription / inline-size; }
 .shell :global(.academy-page-shell__header) {
   border: 0;
   padding-bottom: 0;
@@ -39,10 +41,11 @@
   line-height: 1.75;
   margin-block: 1rem 1.5rem;
 }
-.shell :global(.academy-course-catalog) { max-width: 73rem; }
-.shell :global(.academy-course-switcher) { position: static; }
 @media (max-width: 32rem) {
-  .shell :global(.academy-page-shell__main) { gap: 1rem; padding-top: 1.25rem; }
+  .shell :global(.academy-page-shell__main) { gap: .5rem; }
+  .shell :global(.academy-page-shell__actions) > nav { font-size: .875rem; }
+  .shell :global(.academy-page-shell__header) { gap: .25rem .75rem; }
+  .description { font-size: .875rem; line-height: 1.6; margin-block: .75rem; }
   .sections { gap: .25rem .5rem; }
   .sections a { justify-content: center; flex: 1 0 auto; gap: .375rem; max-width: 100%; overflow-wrap: anywhere; }
 }

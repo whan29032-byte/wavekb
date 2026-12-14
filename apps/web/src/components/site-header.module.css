@@ -1,3 +1,29 @@
+/* Keep the desktop search separate from the four primary destinations. */
+.search { display: none; }
+@media (min-width: 64rem) {
+  .search { display: block; }
+  .search > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .625rem;
+    min-height: 44px;
+    min-width: 44px;
+    color: var(--muted-foreground);
+    font-size: .875rem;
+    border-radius: var(--radius-pill);
+  }
+  .search > a:hover { color: var(--foreground); background: var(--surface-subtle); }
+}
+@media (max-width: 74.99rem) {
+  .search > a > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+}
+@media (min-width: 75rem) {
+  .search { padding-inline-end: 1rem; margin-inline-end: .5rem; border-right: 1px solid var(--border); }
+  .search > a { padding-inline: 1rem; background: var(--background); }
+  .search > a:hover { color: var(--primary); }
+}
+
 .landingHeader:global(.academy-site-header) {
   --brand-focus-color: var(--showcase-ink);
   min-height: var(--landing-bar-height, var(--site-header-height));

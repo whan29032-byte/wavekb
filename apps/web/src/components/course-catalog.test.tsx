@@ -136,6 +136,15 @@ describe("CourseCatalog", () => {
     expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "授课导师" }).value).toBe(firstOfferId);
   });
 
+  it("can directly select the second of two courses sharing a title, without reusing the first offer", () => {
+    render(<CourseCatalog availability={open} courses={buildCourseCatalog(grouped, catalog)} />);
+    const picker = screen.getByRole("combobox", { name: "选择课程" });
+    fireEvent.change(picker, { target: { value: `course/${sameTitleCourseId}` } });
+    expect(screen.getByText("同名但独立的课程")).toBeDefined();
+    const purchase = screen.getByRole("link", { name: "立即查看并购买" });
+    expect(purchase.getAttribute("href")).toBe(`/mentors/${secondInstructorId}?offer=grouped-offer-c&course=${sameTitleCourseId}`);
+  });
+
   it("renders a grouped cover only from its own course storage path", () => {
     const foreignCover = { ...grouped.courses[0], image_url: `/storage/v1/object/public/academy-course-covers/${sameTitleCourseId}/wave.webp` };
     render(<CourseCatalog availability={open} courses={buildCourseCatalog({ ...grouped, courses: [foreignCover] }, [])} />);

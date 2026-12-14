@@ -7,7 +7,11 @@
   color: var(--foreground);
 }
 
-.entry { padding-block: clamp(1rem, 2vw, 1.5rem) .75rem; }
+.entry { padding-block: 1.25rem .75rem; }
+.entry .summary { color: var(--foreground-secondary); }
+.entry .summary p { max-width: 46em; text-wrap: pretty; }
+.entry .story > span { background: var(--surface); }
+.entry .story:focus-visible { outline: 2px solid var(--ring); outline-offset: .25rem; }
 .compact { padding-block: .875rem; }
 
 .story {
@@ -118,12 +122,17 @@
 .compact .details span { font-weight: 600; color: var(--primary); }
 
 @container (min-width: 37rem) {
-  .entry .story { flex-direction: row; align-items: start; gap: 1.5rem; }
+  .entry .story { flex-direction: row; align-items: start; justify-content: space-between; gap: 1.5rem; }
+  .entry .story > span { width: 34%; max-width: 18rem; }
+  .entry .copy { gap: .75rem; }
   .entry .wave { width: min(32%, 16rem); }
 }
 
 @container (max-width: 36.999rem) {
   .entry .story > span { width: 100%; max-width: none; }
+  .entry .story { gap: .75rem; }
+  .entry .meta { margin-top: .5rem; }
+  .entry .meta .details { column-gap: .625rem; }
 }
 
 @container (min-width: 15rem) {

@@ -552,3 +552,28 @@ test("extension shelf publishes the two supplied distillations with PDF MIME typ
   await chanBookResult.click();
   await expect(page).toHaveURL(/\/knowledge\/books\/chan-theory-complete$/);
 });
+
+test("shared search works on interior pages and the mobile menu stays compact", async ({ page }, testInfo) => {
+  await page.goto("/subscribe?tab=courses");
+  const banner = page.getByRole("banner");
+  const search = banner.getByRole("link", { name: "搜索知识库", exact: true });
+  if (testInfo.project.name === "mobile-chromium") {
+    await expect(search).toBeHidden();
+    await banner.getByRole("button", { name: "展开主导航" }).click();
+    await expect(banner.getByRole("navigation", { name: "移动主导航" }).getByRole("link")).toHaveCount(4);
+    return;
+  }
+  await expect(search).toHaveAttribute("href", "/knowledge#knowledge-search");
+  await search.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "搜索知识库" });
+  await expect(dialog.getByRole("searchbox")).toBeFocused();
+  await dialog.getByRole("searchbox").fill("平台形");
+  await expect(dialog.getByRole("status")).toContainText("条结果");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await dialog.getByRole("link", { name: /这段回调算锯齿还是平台/ }).click();
+  await expect(page).toHaveURL(/\/knowledge\/questions\/q-zigzag-flat$/);
+  await expect(dialog).toBeHidden();
+});
