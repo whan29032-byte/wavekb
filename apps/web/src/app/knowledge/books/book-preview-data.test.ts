@@ -11,6 +11,8 @@ describe("book preview spreads", () => {
     const book = getKnowledgeBook(SOURCE_BOOK_ID, data)!;
     const shelf = getShelfBook(book, data);
     expect(shelf.totalSpreads).toBe(160);
+    expect(shelf.firstPageNumber).toBe(2);
+    expect(shelf.totalPages).toBe(320);
     expect(shelf.pages.map((page) => page.label)).toEqual(["第 2 页", "第 3 页"]);
     expect(shelf.pages).toEqual(getBookPreviewSpread(book, data, 0));
 
@@ -25,6 +27,8 @@ describe("book preview spreads", () => {
     const shelf = getShelfBook(book, data);
     expect(shelf.pages).toHaveLength(2);
     expect(shelf.totalSpreads).toBe(59);
+    expect(shelf.totalPages).toBe(117);
+    expect(shelf.firstPageNumber).toBeUndefined();
     const finalSpread = getBookPreviewSpread(book, data, 58);
     expect(finalSpread).toHaveLength(1);
     expect(finalSpread?.[0]?.href).toMatch(/^\/knowledge\/unit-/);

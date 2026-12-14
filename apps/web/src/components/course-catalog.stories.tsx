@@ -10,6 +10,10 @@ const meta = {
   parameters: { layout: "fullscreen", nextjs: { navigation: { pathname: "/subscribe" } } },
   decorators: [(Story) => <AcademyStoryFrame><AcademyCatalogShell section="courses"><Story /></AcademyCatalogShell></AcademyStoryFrame>],
   args: {
+    availability: {
+      "33333333-3333-4333-8333-333333333333": "open",
+      "77777777-7777-4777-8777-777777777777": "open",
+    },
     courses: buildCourseCatalog({ courses: [], standalone_excluded_offer_ids: [] }, [{
       mentor_id: "33333333-3333-4333-8333-333333333333", display_name: "林澈", headline: "波浪结构与交易复盘", bio: "", avatar_url: null,
       specialties: ["结构分析"], credentials: [], languages: ["中文"], verification_label: "认证导师",
@@ -47,5 +51,15 @@ export const GroupedCourses: Story = {
         { mentor_id: "33333333-3333-4333-8333-333333333333", mentor_name: "林澈", mentor_headline: "波浪结构与交易复盘", offer_id: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", price_cents: 5800, duration_days: 14, weekly_question_limit: 2 },
       ],
     }], standalone_excluded_offer_ids: [] }, []),
+  },
+};
+
+export const MixedAvailability: Story = {
+  args: {
+    courses: GroupedCourses.args!.courses,
+    availability: {
+      "33333333-3333-4333-8333-333333333333": "closed",
+      "77777777-7777-4777-8777-777777777777": "unknown",
+    },
   },
 };

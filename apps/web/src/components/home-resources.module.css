@@ -1,49 +1,17 @@
-.tools {
-  --scene-paper: #feeacd;
-  --scene-accent: #b85d00;
-}
+.tools { background: var(--surface-subtle); }
+.learning { background: var(--surface); }
 
-.learning {
-  --scene-paper: #f6dbd4;
-  --scene-accent: #6149e7;
+.toolArt,
+.learningArt {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 1rem;
 }
-
-.external {
-  --scene-paper: #f6f5fa;
-  --scene-accent: #6951e5;
-}
-
-.frame {
-  gap: clamp(1.25rem, 3svh, 2.25rem);
-}
-
-.copy {
-  min-block-size: min(29svh, 17rem);
-  align-content: start;
-}
-
-.copy a {
-  --primary-button: var(--showcase-action);
-  --primary-button-hover: var(--showcase-action-hover);
-}
-
-.art {
-  inline-size: min(100%, 70rem);
-  min-block-size: clamp(18rem, 40svh, 28rem);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.52fr) minmax(0, 1fr);
-  place-items: center;
-  gap: clamp(.75rem, 2vw, 2rem);
-  margin-inline: auto;
-}
-
-.left {
-  grid-area: 1 / 1;
-  translate: 0 -26%;
-}
-
-.right {
-  grid-area: 1 / 3;
-  translate: 0 36%;
+.workbook {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .bubble,
@@ -54,247 +22,48 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-content: center;
   align-items: start;
-  gap: .625rem;
+  gap: .75rem;
+  padding: 1rem .25rem;
   overflow-wrap: anywhere;
 }
 
 .bubble {
-  z-index: 1;
-  inline-size: min(100%, 17rem);
-  border-radius: .875rem;
-  padding: .75rem 1rem;
-  background: light-dark(rgb(255 255 255 / 86%), var(--surface));
-  color: var(--scene-ink);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  padding: 1.25rem;
 }
-
-.bubble svg {
-  margin-block-start: .125rem;
-  color: light-dark(var(--scene-accent), var(--primary));
+.learning .bubble { background: var(--surface-subtle); }
+.workbookLink {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
 }
-
-.bubble > span,
-.workbookLink > span {
+.workbookLink + .workbookLink { border-block-start: 1px solid var(--border-subtle); }
+.bubble svg, .workbookLink svg { color: var(--primary); }
+.bubble > span, .workbookLink > span {
   display: grid;
-  min-inline-size: 0;
-  gap: .2rem;
+  gap: .25rem;
 }
 
 .bubble > span > span,
 .workbookLink > span > span {
   font-size: .875rem;
-  line-height: 1.45;
-  color: var(--scene-muted);
+  line-height: 1.55;
+  color: var(--muted-foreground);
 }
 
-.bubble:hover strong,
-.workbookLink:hover strong {
+.bubble:is(:hover, :focus-visible) strong,
+.workbookLink:is(:hover, :focus-visible) strong {
   text-decoration: underline;
   text-underline-offset: .2em;
 }
 
-.bubble:focus-visible,
-.directory a:focus-visible {
-  outline-color: light-dark(var(--scene-accent), var(--showcase-ring));
+@media (max-width: 38rem) {
+  .bubble { grid-template-columns: minmax(0, 1fr); padding: .875rem; gap: .5rem; }
+  .toolArt, .learningArt { gap: .75rem; }
 }
 
-.toolEmblem {
-  display: grid;
-  inline-size: min(100%, 15.75rem);
-  aspect-ratio: 1;
-  grid-area: 1 / 2;
-  place-items: center;
-  clip-path: polygon(50% 0, 88% 20%, 96% 33%, 96% 67%, 88% 80%, 50% 100%, 12% 80%, 4% 67%, 4% 33%, 12% 20%);
-  background: light-dark(#ffd898, color-mix(in srgb, var(--scene-accent) 36%, var(--background)));
-}
-
-.toolEmblem > span {
-  display: grid;
-  inline-size: 43%;
-  aspect-ratio: 1;
-  place-items: center;
-  clip-path: inherit;
-  background: #fb9716;
-  color: #fff;
-}
-
-.learningArt {
-  container-type: inline-size;
-}
-
-.workbook {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  inline-size: min(100%, 28rem);
-  min-block-size: 15rem;
-  grid-area: 1 / 2;
-  grid-template-columns: minmax(0, 1fr);
-  padding: 1.25rem clamp(.75rem, 1.2vw, 1.25rem) 1.5rem clamp(1.125rem, 1.8vw, 1.5rem);
-  border-radius: .625rem 1rem 1rem .625rem;
-  background: linear-gradient(105deg, #7356f5, #4b2cb5);
-  color: var(--scene-ink);
-  box-shadow: 0 .75rem 2rem rgb(73 48 173 / 26%);
-}
-
-.workbook::before,
-.workbook::after {
-  position: absolute;
-  pointer-events: none;
-  content: "";
-}
-
-.workbook::before {
-  z-index: -1;
-  inset: .5rem .5rem 1.125rem .875rem;
-  border-radius: .2rem .65rem .65rem .2rem;
-  background: light-dark(#fbf8ff, var(--surface));
-  box-shadow: 0 .25rem light-dark(#e8dcfc, var(--border)), 0 .5rem light-dark(#cabbef, var(--background));
-}
-
-.workbook::after {
-  inset-block-start: .5rem;
-  inset-inline-end: 14%;
-  inline-size: .75rem;
-  block-size: 1.5rem;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
-  background: #7556ea;
-}
-
-.workbookLink {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: clamp(.5rem, 1vw, .875rem);
-  padding: .875rem .625rem;
-  color: inherit;
-}
-
-.workbookLink + .workbookLink {
-  border-block-start: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-}
-
-.workbookLink svg {
-  color: light-dark(#5834bd, var(--primary));
-}
-
-.workbookLink:hover {
-  background: color-mix(in srgb, var(--primary) 8%, transparent);
-}
-
-.workbookLink:focus-visible {
-  outline-color: light-dark(#5834bd, var(--showcase-ring));
-  outline-offset: -.125rem;
-}
-
-.communityDevice {
-  display: grid;
-  inline-size: min(100%, 17.25rem);
-  min-inline-size: 0;
-  grid-area: 1 / 2;
-  overflow: hidden;
-  border: .25rem solid #211b2c;
-  border-radius: 1.25rem;
-  background: #211b2c;
-  color: #fff;
-  box-shadow: 0 .75rem 2rem rgb(45 32 74 / 20%);
-}
-
-.communityPicture {
-  position: relative;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 1rem;
-  background: #38285e;
-}
-
-.communityPicture img {
-  object-fit: cover;
-}
-
-.communityDevice > span {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem;
-  padding: .75rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.platform {
-  display: grid;
-  inline-size: clamp(2.5rem, 5.6vw, 5rem);
-  aspect-ratio: 1;
-  place-items: center;
-  border-radius: 50%;
-  background: #fdddab;
-  color: #292929;
-}
-
-.platform.right {
-  background: #d5ceff;
-  color: #4032a1;
-}
-
-.directory {
-  inline-size: min(100%, 42rem);
-  min-inline-size: 0;
-}
-
-.directory > div {
-  text-align: start;
-}
-
-@media (max-width: 47.5rem) {
-  .copy { min-block-size: 0; }
-
-  .art {
-    min-block-size: clamp(16rem, 39svh, 23rem);
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem .625rem;
-  }
-
-  .toolEmblem,
-  .workbook,
-  .communityDevice { grid-area: 1 / 1 / 2 / -1; }
-
-  .toolEmblem { inline-size: min(48vw, 12rem); }
-
-  .workbook { inline-size: min(100%, 25rem); }
-
-  .left,
-  .right { translate: none; }
-
-  .left { grid-area: 2 / 1; }
-  .right { grid-area: 2 / 2; }
-
-  .communityDevice { inline-size: min(47vw, 10.5rem); }
-  .externalArt .left,
-  .externalArt .right { grid-row: 1; }
-  .externalArt .left { justify-self: start; translate: 0 -100%; }
-  .externalArt .right { justify-self: end; translate: 0 100%; }
-}
-
-@container (max-width: 20rem) {
-  .workbookLink { grid-template-columns: auto minmax(0, 1fr); }
-  .workbookLink svg:last-child { display: none; }
-}
-
-@container (max-width: 15rem) {
-  .workbookLink { grid-template-columns: minmax(0, 1fr); }
-  .workbookLink svg { display: none; }
-  .learningArt .left { grid-area: 2 / 1 / 3 / -1; }
-  .learningArt .right { grid-area: 3 / 1 / 4 / -1; }
-}
-
-@media (max-width: 25rem) {
-  .bubble {
-    grid-template-columns: minmax(0, 1fr);
-    gap: .375rem;
-    padding: .625rem .75rem;
-  }
-
-  .bubble svg {
-    inline-size: 1rem;
-    block-size: 1rem;
-  }
+@media (max-width: 21rem) {
+  .toolArt, .learningArt { grid-template-columns: minmax(0, 1fr); }
+  .workbookLink { grid-template-columns: minmax(0, 1fr) auto; }
+  .workbookLink svg:first-child { display: none; }
 }

@@ -2,6 +2,11 @@ import type { SiteGlyphKind } from "./home-glyph";
 
 export const MY_MEMBERSHIP = { href: "/membership", label: "我的会员", section: "membership" } as const;
 
+export const MEMBER_ORDER_LINKS = [
+  { label: "会员订单", href: "/membership?view=orders#membership-orders" },
+  { label: "我的辅导", href: "/tutoring" },
+] as const;
+
 export const PUBLIC_ACADEMY_NAVIGATION = [
   { href: "/knowledge", label: "知识库", section: "knowledge" },
   { href: "/community/idea_sharing", label: "社区", section: "community" },

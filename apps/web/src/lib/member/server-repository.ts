@@ -1,6 +1,7 @@
 import "server-only";
 import type { ChatSticker, DirectConversation, DirectMessage, EditableMemberProfile, FriendshipConnection, MemberProfile } from "@wavekb/domain";
 import { createClient } from "@/lib/supabase/server";
+import { isMissingPublicIdentityFunction } from "@/lib/member/public-identities";
 import { loadFriendships } from "@/lib/member/friendships";
 
 export type MemberSocialState = {
@@ -21,7 +22,12 @@ export type NameplateEntitlement = {
 
 export async function getMemberProfileByUid(uid: number): Promise<MemberProfile | null> {
   const client = await createClient();
-  const full = await client.rpc("search_profile_by_uid", { p_uid: uid });
+  const lookup = () => client.rpc("search_profile_by_uid", { p_uid: uid });
+  let full = await lookup();
+  // Retry a dropped connection once. Database and authorization errors are not retryable.
+  if (full.error && !full.error.code && /fetch failed|ECONNRESET/i.test(full.error.message)) {
+    full = await lookup();
+  }
   if (!full.error) {
     const profile = (Array.isArray(full.data) ? full.data[0] : full.data) as MemberProfile | null;
     if (!profile || profile.public_uid !== uid || typeof profile.id !== "string" || !profile.id.trim()) return null;
@@ -53,11 +59,14 @@ export async function getMemberProfileByUid(uid: number): Promise<MemberProfile 
   if (basic.error) throw basic.error;
   if (!basic.data) return null;
   const publicProfile = basic.data as Pick<MemberProfile, "id" | "public_uid" | "display_name" | "avatar_url" | "bio" | "markets" | "timeframes" | "created_at">;
+  if (publicProfile.public_uid !== uid || typeof publicProfile.id !== "string" || !publicProfile.id.trim()) return null;
   const identity = await client.rpc("get_public_post_profiles", { p_ids: [publicProfile.id] }).maybeSingle();
-  if (identity.error) throw identity.error;
-  const publicIdentity = identity.data as Pick<MemberProfile, "role" | "display_title" | "nameplate_style"> | null;
+  if (identity.error && !isMissingPublicIdentityFunction(identity.error)) throw identity.error;
+  const candidate = identity.data as Pick<MemberProfile, "id" | "public_uid" | "role" | "display_title" | "nameplate_style"> | null;
+  const publicIdentity = !identity.error && candidate?.id === publicProfile.id && candidate.public_uid === uid ? candidate : null;
+  const { id, public_uid, display_name, avatar_url, bio, markets, timeframes, created_at } = publicProfile;
   return {
-    ...publicProfile,
+    id, public_uid, display_name, avatar_url, bio, markets, timeframes, created_at,
     role: publicIdentity?.role ?? "member",
     display_title: publicIdentity?.display_title ?? "",
     nameplate_style: publicIdentity?.nameplate_style ?? "classic",

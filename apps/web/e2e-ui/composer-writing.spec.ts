@@ -36,7 +36,9 @@ for (const width of [320, 390, 768, 1280, 1440]) {
     const title = "这段回调，B 浪终点放在哪里？";
     await page.getByLabel("标题", { exact: true }).fill(title);
     await writing.fill("我的判断\n\n图中的反弹先形成一个小高点，随后又向上延伸了一段。我把第二个高点标为 B。\n\n> 如果从前一个高点开始数，后面的结构还能成立吗？");
-    await writing.press("Control+Home");
+    // macOS binds document-start in a textarea to Command+Up.
+    await writing.press(process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home");
+    await expect(writing).toHaveJSProperty("selectionStart", 0);
     await page.getByRole("button", { name: "小标题" }).click();
     await expect(writing).toBeFocused();
     await expect(writing).toHaveValue(/^# 我的判断/);

@@ -4,26 +4,38 @@
 
 ## 新版首页主视觉
 
-首页、社区、知识、工具和商业页面使用从 Hero 延伸的紫色品牌与明暗纸面。页级标题使用同一套衬线字型，主要按钮使用胶囊形状。
+首页、书架、图书详情和宽屏账户入口使用学园都市夜景。普通内页默认采用「深海波纹」的明暗纸面。已选择「云景紫」的用户保留原有配色。页级标题使用同一套衬线字型，主要按钮使用胶囊形状。
 
 | Token | 值 | 用途 |
 | --- | --- | --- |
-| `--hero-cloud-background`、`--showcase-surface`、`--showcase-ink` | 紫到白渐变、`#826ee6`、`#ffffff` | 首页、图书馆、翻页和重点展示。 |
-| `--showcase-action`、`--showcase-on-action` | `#292929`、`#ffffff` | 云景上的实心按钮与默认明亮主题主按钮。 |
+| `--academy-night`、`--academy-ice` | `#031930`、`#8be5ff` | 首页夜空背景及冰蓝强调色。 |
+| `--landing-bar-height`、`--landing-edge` | 64–72px、5vw 与最大版芯 74rem | 首页导航高度、锚点和主内容边距。 |
+| `--landing-accent`、`--landing-rule`、`--landing-threshold` | 冰蓝与白色混合、17% 白、`#ffdc89` | 主按钮、图表分隔线和验证虚线。 |
+| `--academy-landscape`、`--showcase-surface`、`--showcase-ink` | 山湖夜景、`#123d60`、`#ffffff` | 图书馆、翻页和重点展示。 |
+| `--book-soft-break` | `none` 或 `inline` | 原书正文局部样式。重排时隐藏中文行内断行，选择原换行时显示，保留原始字符。 |
+| `--showcase-action`、`--showcase-on-action` | `#103551`、`#ffffff` | 封面区的实心按钮。 |
 | `--site-header-height`、`--site-gutter` | 64px／72px（标准字号）；`clamp(1rem, 4vw, 3rem)` | 共享站点页头和主要内容边距。 |
-| `--font-display` | 本地 Fraunces Soft 600、Georgia | 全屏菜单的英文展示字体。 |
+| `--font-display` | 本地 Fraunces Soft 600、Georgia | 拉丁字母展示字体。 |
 | `--font-ui`、`--font-heading` | 系统无衬线、苹方、微软雅黑、思源黑体 | 正文、控件和次级标题。 |
 | `--font-editorial` | 宋体、思源宋体、Georgia | 中文页级与长文标题，通过 `type-editorial` 应用 500 字重及 1.2 行高。 |
 | `--leading-prose` | 1.85 | 长文段落的默认行高。 |
 
-首页主操作通过展示角色复用 Button 契约。云景上的正文与控件按实际渲染像素验收。离线回退也使用深紫纸面、衬线标题与胶囊按钮。
+在明暗模式和不同屏幕宽度下检查首页标题、图解、说明和操作的实际对比度。离线回退也使用深蓝纸面、衬线标题与胶囊按钮。
 
 展示字体来源为 Google Fonts 固定版本 `ac502d8eff76ef4d9477cdcc8ef7d0c84fde5372` 的 Fraunces 可变字体。使用 FontTools 固定 `opsz=90, wght=600, SOFT=60, WONK=0`，保留 `U+0020-007E` 后生成本地 WOFF2。项目随字体分发 SIL OFL 1.1。 [固定来源](https://github.com/google/fonts/tree/ac502d8eff76ef4d9477cdcc8ef7d0c84fde5372/ofl/fraunces)
+
+## 内页宽度与留白
+
+| 变量 | 值 | 使用方式 |
+| --- | --- | --- |
+| `--site-content` | `74rem` | 社区板块、知识库、订阅与个人主页的内容宽度上限。阅读正文可另设较窄的行宽。 |
+| `--site-edge` | `max(var(--site-gutter), (100% - var(--site-content)) / 2)` | 宽屏顶栏与内容左、右边缘对齐。 |
+| `--page-top` | `clamp(1.25rem, 2.5vw, 2.5rem)` | 顶栏与内页首块内容的距离。 |
 
 ## 1. Primitive → Semantic → Component
 
 ```text
-Primitive        #826ee6, #272136, #615674, 8px, 12px, 120ms ...
+Primitive        #185580, #10263b, #506477, 8px, 12px, 120ms ...
       │
       ▼
 Semantic         --primary, --foreground, --muted-foreground, --border,
@@ -41,18 +53,18 @@ Component        Button = primary + radius-pill + motion-fast
 
 | Token | Light | Dark | 用途 |
 |---|---|---|---|
-| `--background` | `#faf8ff` | `#1a1527` | 页面底色 |
-| `--surface` | `#ffffff` | `#251d34` | 卡片、面板 |
-| `--surface-subtle` | `#f3effb` | `#20192e` | 次级面板、悬停底 |
-| `--surface-sunken` | `#ece6f8` | `#161121` | 输入/代码/凹陷区域 |
-| `--surface-inverse` | `#2b223d` | `#f5f0fc` | 反色面板 |
-| `--foreground` | `#272136` | `#f5f0fc` | 主文本 |
-| `--foreground-secondary` | `#443955` | `#dfd5ed` | 强次文本 |
-| `--muted-foreground` | `#615674` | `#c3b8d5` | 辅助文本 |
-| `--border` | `#ddd4ed` | `#453957` | 默认边框 |
-| `--border-subtle` | `#ebe4f6` | `#392e49` | 分割线 |
-| `--border-strong` | `#887a9f` | `#9384a8` | 控件边框 |
-| `--primary` | 主题强调色 | 主题强调色可读变体 | 主操作 |
+| `--background` | `#f6f9fc` | `#071827` | 页面底色 |
+| `--surface` | `#ffffff` | `#0e2336` | 卡片、面板 |
+| `--surface-subtle` | `#edf3f8` | `#0b1f31` | 次级面板、悬停底 |
+| `--surface-sunken` | `#e4edf5` | `#051323` | 输入/代码/凹陷区域 |
+| `--surface-inverse` | `#10283d` | `#edf6ff` | 反色面板 |
+| `--foreground` | `#10263b` | `#edf6ff` | 主文本 |
+| `--foreground-secondary` | `#30495e` | `#d2e3ef` | 强次文本 |
+| `--muted-foreground` | `#506477` | `#aec5d8` | 辅助文本 |
+| `--border` | `#d3e0eb` | `#294359` | 默认边框 |
+| `--border-subtle` | `#e0e9f1` | `#223a4e` | 分割线 |
+| `--border-strong` | `#71869a` | `#7794ae` | 控件边框 |
+| `--primary` | `#185580` | `#8be5ff` | 主操作 |
 | `--primary-selected` | 主题色 14% + 白 | 主题色 22% + 深色面板 | 选中/激活底 |
 | `--success` | `#1d6e4e` | `#6dd3a8` | 成功、确认、目标命中 |
 | `--warning` | `#7f5610` | `#f0c36a` | 警告、额度、待处理 |

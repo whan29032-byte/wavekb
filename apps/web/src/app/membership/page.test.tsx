@@ -44,7 +44,7 @@ it("preserves a valid tier through authentication and links to real order histor
   render(await Page({ searchParams: Promise.resolve({ plan: "svip" }) }));
   expect(mocks.actor).toHaveBeenCalledWith("/membership?plan=svip#membership-checkout");
   expect(mocks.wallet).toHaveBeenCalledWith(expect.objectContaining({ initialPlanKey: "svip" }));
-  const target = screen.getByRole("link", { name: "我的订单" }).getAttribute("href")!;
+  const target = screen.getByRole("link", { name: "会员订单" }).getAttribute("href")!;
   expect(document.querySelector(target)?.textContent).toContain("钱包支付组件");
 });
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { Button } from "@wavekb/ui";
+import styles from "./desk.module.css";
 import type { TradingWorkbenchView } from "@/lib/trading/workbench-repository";
 
 const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
@@ -72,12 +73,12 @@ export function TradingPnlCalendar({ calendar, timezone, trades }: CalendarProps
     setSelected(null);
   }
 
-  return <section aria-labelledby={heading} className="min-w-0 rounded-card border bg-surface p-4 sm:p-5">
+  return <section aria-labelledby={heading} className={styles.calendar}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 id={heading} className="text-xl font-semibold">交易日历</h2>
       <p className="text-xs text-muted-foreground">每日盈亏（USD） · {timezone}</p>
     </div>
-    <div className="my-3 flex items-center justify-between gap-2">
+    <div className="my-2 flex flex-wrap items-center justify-between gap-2">
       <Button type="button" size="icon" variant="ghost" aria-label="上一月" disabled={month <= firstMonth} onClick={() => moveMonth(-1)}><CaretLeft size={18} aria-hidden /></Button>
       <span aria-live="polite" className="font-semibold tabular-nums">{monthName.format(first)}</span>
       <Button type="button" size="icon" variant="ghost" aria-label="下一月" disabled={month >= latestMonth} onClick={() => moveMonth(1)}><CaretRight size={18} aria-hidden /></Button>
@@ -98,7 +99,7 @@ export function TradingPnlCalendar({ calendar, timezone, trades }: CalendarProps
         </button>;
       })}
     </div>
-    <p className="mt-3 text-xs text-muted-foreground">绿色为盈利，红色为亏损；颜色越深，本月同一统计范围内的盈亏绝对值越大。</p>
+    <p className="mt-3 text-xs text-muted-foreground">绿色表示盈利，红色表示亏损。颜色越深，盈亏金额越大。</p>
     <div className="mt-3 border-t pt-3" aria-live="polite">
       {active ? <>
         <p className="flex flex-wrap items-center justify-between gap-2 text-sm"><strong>{active}</strong>{selectedAmount === null ? null : <span className="tabular-nums">{formatPnl(selectedAmount)}</span>}</p>
@@ -106,9 +107,9 @@ export function TradingPnlCalendar({ calendar, timezone, trades }: CalendarProps
           {selectedTrades.map((trade) => {
             const amount = usd(trade.usd_net_pnl);
             return <li key={trade.id}>
-              <Link href={`/workbench/trades/${trade.id}`} className="flex min-h-9 items-center justify-between gap-2 rounded-control bg-surface-subtle px-2 py-1 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+              <Link href={`/workbench/trades/${trade.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-control bg-surface-subtle px-2 py-1 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="min-w-0 truncate">{trade.symbol} <span className="text-xs text-muted-foreground">{trade.account_label}</span></span>
-                <span className="shrink-0 tabular-nums">{amount === null ? "—" : formatPnl(amount)}</span>
+                <span className="min-w-0 tabular-nums [overflow-wrap:anywhere]">{amount === null ? "—" : formatPnl(amount)}</span>
               </Link>
             </li>;
           })}

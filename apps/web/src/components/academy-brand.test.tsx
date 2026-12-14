@@ -1,21 +1,21 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { ACADEMY_NAV_LOGO } from "@/lib/academy-logo";
 import { ACADEMY_BRAND_NAME, AcademyBrand } from "./academy-brand";
 import { MY_MEMBERSHIP, PUBLIC_ACADEMY_NAVIGATION, academyNavigationCurrent } from "./academy-navigation";
 
 afterEach(cleanup);
 
-it("uses the supplied bilingual logo and keeps the accessible home link", () => {
+it("renders a bilingual wordmark with a scalable crystal and keeps the accessible home link", () => {
   render(<AcademyBrand />);
   const brand = screen.getByRole("link", { name: "学园都市首页" });
   expect(brand.getAttribute("href")).toBe("/");
   const logo = screen.getByRole("img", { name: ACADEMY_BRAND_NAME });
   expect(brand.contains(logo)).toBe(true);
-  expect(logo.getAttribute("src")).toBe(ACADEMY_NAV_LOGO.src);
-  expect(logo.getAttribute("width")).toBe(String(ACADEMY_NAV_LOGO.width));
-  expect(logo.getAttribute("height")).toBe(String(ACADEMY_NAV_LOGO.height));
-  expect(brand.querySelector("svg")).toBeNull();
+  expect(logo.tagName.toLowerCase()).toBe("svg");
+  expect(logo.getAttribute("viewBox")).toBe("0 0 40 40");
+  expect(brand.querySelector("img")).toBeNull();
+  expect(brand.querySelector("[lang=en]")?.textContent).toBe("ACADEMY CITY");
+  expect(brand.querySelector(".academy-brand__name")?.textContent).toBe("学园都市");
 });
 
 it("keeps the public destinations separate from the private membership shortcut", () => {

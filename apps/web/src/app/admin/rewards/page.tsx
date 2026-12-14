@@ -13,5 +13,5 @@ export default async function AdminRewardsPage() {
   const actor = await requireAdminActor("/admin/rewards");
   if (!actor) return null;
   const [store, lottery] = await Promise.all([getAdminRewardStore(), getAdminRewardLottery()]);
-  return <main className="grid gap-6 p-4 md:p-6 lg:p-8"><PageHeader eyebrow="Commerce & rewards" title="积分商城" description="管理抽奖活动、独立奖池、商品、库存、铭牌授权与兑换订单。用户积分调整已经归入用户管理。" icon={<Coins aria-hidden size={18} weight="duotone" className="text-primary" />} /><AdminRewardLottery actorId={actor.id} initialStore={lottery} /><AdminRewards actorId={actor.id} initialStore={store} /></main>;
+  return <main className="grid gap-6 p-4 md:p-6 lg:p-8"><PageHeader eyebrow="积分与兑换" title="积分商城" description="管理抽奖活动、独立奖池、商品、库存、铭牌授权与兑换订单。用户积分调整已经归入用户管理。" icon={<Coins aria-hidden size={18} weight="duotone" className="text-primary" />} /><AdminRewardLottery actorId={actor.id} initialStore={lottery} /><AdminRewards actorId={actor.id} initialStore={store} /></main>;
 }

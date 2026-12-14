@@ -12,7 +12,10 @@ it("mounts one admin navigation, appearance and return controls only for the ver
   mocks.actor.mockResolvedValue({id:"a",displayName:"管理员甲"});
   const view=render(await AdminLayout({children:<main>本页内容</main>}));
   expect(view.container.querySelector('[data-academy-admin-shell="authorized"]')).not.toBeNull();
-  expect(screen.getByRole("navigation",{name:"后台导航"})).toBeTruthy();
+  const navigation = screen.getByRole("navigation", { name: "后台导航" });
+  expect(navigation.querySelector("a[aria-current=page]")?.getAttribute("href")).toBe("/admin/courses");
+  expect(screen.getByRole("link", { name: "学园都市首页" }).getAttribute("href")).toBe("/");
+  expect(screen.getByRole("button", { name: /切换栏目/ }).getAttribute("aria-controls")).toBe(navigation.id);
   expect(screen.getByRole("button",{name:"网站外观"})).toBeTruthy();
   expect(screen.getByRole("link",{name:"返回网站"}).getAttribute("href")).toBe("/");
   expect(screen.getAllByRole("main")).toHaveLength(1);

@@ -7,16 +7,22 @@
   overflow-wrap: anywhere;
 }
 
-.article { display: grid; min-width: 0; gap: clamp(1.5rem, 3vw, 2.5rem); }
+.article, .content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: clamp(1.25rem, 2.75vw, 2.25rem);
+}
+.article { row-gap: 1.125rem; }
 .reader :is([tabindex="-1"], h2[id]) { scroll-margin-block-start: 6.5rem; }
-.header, .column, .discussion, .end, .body, .comparison, .gallery, .hint {
+.header, .shortcuts, .column, .discussion, .end, .body, .comparison, .gallery, .hint {
   width: min(100%, 48rem);
   margin-inline: auto;
   min-width: 0;
 }
 
 .header { display: grid; gap: 1rem; }
-.header h1 { text-wrap: balance; line-height: 1.3; }
+.header h1 { text-wrap: balance; font-size: clamp(1.75rem, 3.25vw, 2.875rem); line-height: 1.35; }
 .back, .shortcuts a {
   display: inline-flex;
   min-height: max(44px, 2.75rem);
@@ -51,6 +57,8 @@
   color: var(--primary);
 }
 
+.indexTitle, .shortcuts .return { display: none; }
+.shortcuts svg { flex: none; }
 .evidence { min-width: 0; }
 .gallery {
   display: grid;
@@ -96,4 +104,55 @@
 
 @media (max-width: 23rem) {
   .shortcuts:has(a:nth-child(4)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 64rem) and (min-height: 32rem) {
+  .reader:has(.article[data-indexed]) {
+    grid-template-columns: 11rem minmax(0, 50rem);
+    column-gap: clamp(2.25rem, 5vw, 4.75rem);
+    justify-content: center;
+  }
+  .article[data-indexed] {
+    grid-template-columns: subgrid;
+    grid-column: 1/-1;
+    align-items: start;
+    column-gap: inherit;
+    row-gap: 1.75rem;
+  }
+  .article[data-indexed] .header, .article[data-indexed] .content,
+  .article[data-indexed] ~ :is(.discussion, .end) {
+    grid-column: 2;
+    width: 100%;
+  }
+  .article[data-indexed] .shortcuts {
+    grid-column: 1;
+    grid-row: 2;
+    position: sticky;
+    top: calc(var(--site-header-height) + 1.5rem);
+    display: grid;
+    border-block: 0;
+    padding-block: 0;
+    border-inline-end: 1px solid var(--border);
+    color: var(--foreground-secondary);
+    max-height: calc(100dvh - var(--site-header-height) - 2rem);
+    overflow: auto;
+  }
+  .article[data-indexed] .indexTitle {
+    display: block;
+    font-family: var(--font-editorial);
+    font-size: 1.25rem;
+    padding: .3rem .6rem .7rem;
+    color: var(--foreground);
+  }
+  .article[data-indexed] .shortcuts a { padding-inline: .6rem; width: 100%; font-weight: 500; }
+  .article[data-indexed] .shortcuts .return { display: inline-flex; color: var(--muted-foreground); margin-top: .6rem; }
+  .article[data-indexed] .shortcuts a:hover,
+  .reader:has([id="post-evidence"]:target) .shortcuts a[href="#post-evidence"],
+  .reader:has([id="post-body"]:target) .shortcuts a[href="#post-body"],
+  .reader:has([id="post-review"]:target) .shortcuts a[href="#post-review"] {
+    color: var(--primary);
+    background: var(--primary-selected);
+  }
+  .article[data-indexed] .shortcuts a:focus-visible { outline-offset: -2px; }
+  .article[data-indexed] .body { width: min(100%, 45rem); }
 }

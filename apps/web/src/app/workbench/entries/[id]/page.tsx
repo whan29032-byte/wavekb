@@ -14,7 +14,7 @@ export default async function PrivateEntryPage({ params }: { params: Promise<{ i
   const entry = await getPrivateEntry(id, actor.id);
   if (!entry) notFound();
   return (
-    <main className="mx-auto grid max-w-5xl gap-7 px-4 py-10 md:px-6 md:py-14">
+    <main className="academy-page academy-page--compact">
       <PageHeader title="编辑私人记录" icon={<SiteGlyph kind="record" className="text-primary" />} description="修改正文、核验结果或私密图片。旧版 TradingView 数据会原样保留。" />
       <PrivateEntryEditor actorId={actor.id} entry={entry} />
     </main>

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { verifyOwnerShortcuts } from "./profile-acceptance-steps";
 
 const identifier = process.env.E2E_POSTING_IDENTIFIER;
 const password = process.env.E2E_POSTING_PASSWORD;
@@ -52,9 +53,7 @@ test.describe("authenticated member shell acceptance", () => {
     await expect(actions.getByRole("link", { name: "交易工作台" })).toHaveAttribute("href", "/workbench");
     await expect(actions.getByRole("link", { name: "积分商城" })).toHaveCount(0);
     await expect(actions.locator('a[href="/membership"]')).toHaveCount(0);
-    const shortcuts = page.getByRole("navigation", { name: "个人中心快捷入口" });
-    await expect(shortcuts.getByRole("link")).toHaveText(["我的会员"]);
-    await expect(shortcuts.getByRole("link", { name: "我的会员", exact: true })).toHaveAttribute("href", "/membership");
+    await verifyOwnerShortcuts(page);
 
     const friends = page.locator('[data-floating-window="friends"]');
     if (await friends.isVisible()) await friends.getByRole("button", { name: "关闭", exact: true }).click();

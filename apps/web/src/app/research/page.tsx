@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button, Field, FieldHelp, Input, Label, PageHeader, Select } from "@wavekb/ui";
-import { SiteGlyph } from "@/components/home-glyph";
 import { ResearchList } from "@/components/research-list";
 import { ResearchRefresh } from "@/components/research-refresh";
 import { researchView } from "@/lib/tline/presentation";
@@ -19,8 +18,8 @@ function localTime(value: string) {
 
 function recovery() {
   return (
-    <main className="mx-auto grid max-w-6xl gap-8 px-4 py-12 md:px-6 md:py-16">
-      <PageHeader title="机构研报" icon={<SiteGlyph kind="report" className="text-primary" />} className="[&_h1]:text-display" />
+    <main className="academy-page">
+      <PageHeader title="机构研报" eyebrow="研究资料" />
       <div className="grid justify-items-start gap-4 rounded-card border border-border bg-surface-subtle p-6">
         <p role="alert" className="text-sm leading-7">分页窗口无效或搜索条件有误，请重新查看最近 7 天。</p>
         <Button asChild variant="secondary"><Link href="/research">重新打开研报</Link></Button>
@@ -55,13 +54,12 @@ export default async function ResearchPage({ searchParams }: { searchParams: Pro
   const filtered = Boolean(query.q || query.institution);
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-8 px-4 py-12 md:px-6 md:py-16">
+    <main className="academy-page">
       <PageHeader
         title="机构研报"
-        icon={<SiteGlyph kind="report" className="text-primary" />}
-        description="检索最近 7 天已同步的机构研究，阅读摘要并追溯相关观点与资产。"
+        eyebrow="研究资料"
+        description="按机构、关键词或资产代码查找最近 7 天的研报。"
         actions={<ResearchRefresh href={latestHref} alreadyLatest={alreadyLatest} />}
-        className="[&_h1]:text-display"
       />
 
       {!result.initialized ? (

@@ -1,48 +1,27 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowRight } from "@phosphor-icons/react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, List, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { PUBLIC_ACADEMY_NAVIGATION } from "./academy-navigation";
-import { HomeGlyphBadge } from "./home-glyph";
+import { HomeSearchLink } from "./home-search";
+import { useMediaQuery } from "./use-media-query";
 import { ReadingPriorityLink as Link } from "./reading-priority-link";
 import styles from "./site-header.module.css";
 
-const landingLabels = { knowledge: "LIBRARY", community: "COMMUNITY", tools: "TOOLS", subscribe: "SUBSCRIBE" } as const;
 const secondaryLinks = [
-  { href: "/research", label: "机构研报", display: "RESEARCH" },
-  { href: "/terms", label: "服务条款", display: "TERMS OF USE" },
-  { href: "/privacy", label: "隐私政策", display: "PRIVACY POLICY" },
+  { href: "/tutoring", label: "我的辅导" },
+  { href: "/research", label: "机构研报" },
+  { href: "/terms", label: "服务条款" },
+  { href: "/privacy", label: "隐私政策" },
 ] as const;
 
-export function LandingNavigation({ children }: { children: ReactNode }) {
+export function LandingNavigation({ children, account }: { children: ReactNode; account: ReactNode }) {
+  const desktop = useMediaQuery("(min-width: 960px)");
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const links = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
-  const [scene, setScene] = useState<string>();
   const id = useId();
-
-  useEffect(() => {
-    let frame = 0;
-    function updateScene() {
-      frame = 0;
-      const menu = trigger.current?.getBoundingClientRect();
-      if (!menu) return;
-      const underMenu = document.elementFromPoint(1, menu.top + menu.height / 2)?.closest<HTMLElement>("[data-nyatwa-scene]");
-      setScene(underMenu?.dataset.nyatwaScene);
-    }
-    function scheduleUpdate() {
-      if (!frame) frame = window.requestAnimationFrame(updateScene);
-    }
-    scheduleUpdate();
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
-    };
-  }, []);
 
   function openMenu() {
     if (!dialog.current || dialog.current.open) return;
@@ -59,21 +38,26 @@ export function LandingNavigation({ children }: { children: ReactNode }) {
     <>
       <nav className={styles.landingLinks} aria-label="首页快捷导航">
         {PUBLIC_ACADEMY_NAVIGATION.map(({ href, label, section }) => (
-          <Link key={href} prefetch={false} href={section === "community" ? "#home-community" : href}>{label}</Link>
+          <Link key={href} prefetch={false} href={href} data-analytics-event={section === "community" ? "community_open" : undefined}>{label}</Link>
         ))}
       </nav>
+      <div className={styles.shortcuts}>
+        <HomeSearchLink><MagnifyingGlass aria-hidden size={19} />搜索<kbd aria-hidden>⌘ K</kbd></HomeSearchLink>
+        <Link href="/tutoring" prefetch={false}>我的辅导</Link>
+        <div className={styles.account}>{desktop && account}</div>
+      </div>
+      <a className={styles.mobileCommunity} href="#home-community">社区</a>
       <button
         ref={trigger}
         type="button"
         className={styles.menuButton}
-        data-scene={scene}
         aria-label="展开主导航"
         aria-controls={id}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={openMenu}
       >
-        <span className={styles.menuGlyph} aria-hidden="true" />
+        <span>菜单</span><List aria-hidden size={20} />
       </button>
       <dialog
         id={id}
@@ -86,42 +70,35 @@ export function LandingNavigation({ children }: { children: ReactNode }) {
         }}
       >
         <button type="button" className={`${styles.menuButton} ${styles.menuClose}`} aria-label="关闭主导航" onClick={closeMenu}>
-          <span className={styles.menuGlyph} aria-hidden="true" />
+          <X aria-hidden size={22} />
         </button>
-        <div className={styles.menuContent}>
-          <div className={styles.menuNavigation}>
-            <nav ref={links} aria-label="主导航">
-              <ul className={styles.menuLinks}>
-                {PUBLIC_ACADEMY_NAVIGATION.map(({ href, label, section }) => (
-                  <li key={href}>
-                    <Link href={href} prefetch={false} aria-label={label} tabIndex={0} data-analytics-event={section === "community" ? "community_open" : undefined} onClick={closeMenu}>
-                      <ArrowRight aria-hidden="true" weight="bold" />
-                      <span lang="en">{landingLabels[section]}</span><small aria-hidden="true">{label}</small>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
+        <div className={styles.menuNavigation}>
+          <nav ref={links} aria-label="主导航">
             <ul className={styles.menuLinks}>
-              {secondaryLinks.map(({ href, label, display }) => (
+              {PUBLIC_ACADEMY_NAVIGATION.map(({ href, label, section }) => (
                 <li key={href}>
-                  <Link href={href} prefetch={false} aria-label={label} tabIndex={0} onClick={closeMenu}>
+                  <Link href={href} prefetch={false} aria-label={label} tabIndex={0} data-analytics-event={section === "community" ? "community_open" : undefined} onClick={closeMenu}>
                     <ArrowRight aria-hidden="true" weight="bold" />
-                    <span lang="en">{display}</span><small aria-hidden="true">{label}</small>
+                    {label}
                   </Link>
                 </li>
               ))}
             </ul>
-          </div>
-          <div className={styles.menuArt} aria-hidden="true">
-            <HomeGlyphBadge kind="discussion" className={styles.menuDiscussion} />
-            <HomeGlyphBadge kind="analysis" className={styles.menuChart} />
-            <HomeGlyphBadge kind="library" className={styles.menuLibrary} />
-          </div>
-          <div className={styles.menuFooter}>
-            <a href="mailto:whan29032@gmail.com" className={styles.menuContact} aria-label="联系网站" lang="en">GET IN TOUCH</a>
-            <div className={styles.menuUtilities}>{children}</div>
-          </div>
+          </nav>
+          <ul className={styles.menuLinks}>
+            {secondaryLinks.map(({ href, label }) => (
+              <li key={href}>
+                <Link href={href} prefetch={false} aria-label={label} tabIndex={0} onClick={closeMenu}>
+                  <ArrowRight aria-hidden="true" weight="bold" />
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className={styles.menuFooter}>
+          <a href="mailto:whan29032@gmail.com" className={styles.menuContact}>联系网站</a>
+          <div className={styles.menuUtilities}>{children}{!desktop && account}</div>
         </div>
       </dialog>
     </>

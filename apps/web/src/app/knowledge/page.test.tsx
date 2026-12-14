@@ -118,6 +118,10 @@ describe("knowledge library landing page", () => {
     expect(screen.getByRole("link", { name: "浏览图书馆" }).getAttribute("href")).toBe("/knowledge/books");
     expect(screen.getByRole("link", { name: "知识问答" }).getAttribute("href")).toBe("/knowledge/ask");
     expect(screen.getAllByRole("link", { name: /封面/ })).toHaveLength(4);
+    const guide = within(screen.getByRole("navigation", { name: "原书重点页" }));
+    expect(guide.getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(
+      [31, 57, 60].map(page => `/knowledge/books/${SOURCE_BOOK_ID}#page-${page}`),
+    );
     const browse = within(screen.getByRole("navigation", { name: "知识库索引" }));
     expect(browse.getByRole("link", { name: "按书查阅" }).getAttribute("href")).toBe("#book-shelf");
     expect(browse.getByRole("link", { name: "按问题查阅" }).getAttribute("href")).toBe(`/knowledge/books/${UNIT_BOOK_ID}?section=questions#core-questions`);

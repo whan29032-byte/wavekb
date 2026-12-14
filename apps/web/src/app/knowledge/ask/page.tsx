@@ -16,7 +16,7 @@ export const metadata: Metadata = publicMetadata({
 export default function AskPage() {
   const topics = buildAnswerIndex();
   return (
-    <main className="mx-auto grid min-w-0 max-w-3xl gap-6 px-4 py-6 [overflow-wrap:anywhere] md:px-6 md:py-10">
+    <main className="academy-page academy-page--prose">
       <Link href="/knowledge" className="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary hover:underline">
         <ArrowLeft aria-hidden size={17} />返回知识库
       </Link>

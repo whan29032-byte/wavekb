@@ -4,6 +4,20 @@ import { KnowledgeBookText, parseKnowledgeBookText } from "./knowledge-book-text
 import { knowledgeData } from "@wavekb/knowledge";
 
 describe("reviewed book text", () => {
+  it("reflows soft wraps only for original scans and keeps notation and captions", () => {
+    const text = "首选浪形的回撤\n需要核对 61.8%。\n图 1-23\n例子中的 5-3-5 与 (A) 不变。";
+    const { container, rerender } = render(<KnowledgeBookText text={text} reflow />);
+    expect([...container.querySelectorAll("p > span")].map(el => el.textContent)).toEqual([
+      "首选浪形的回撤\n需要核对 61.8%。", "图 1-23", "例子中的 5-3-5 与 (A) 不变。",
+    ]);
+    expect(container.querySelector("p > span > span")?.textContent).toBe("\n");
+    rerender(<KnowledgeBookText text={"The Elliott Wave\nPrinciple 61.8%"} reflow />);
+    expect(container.querySelector("p > span > span")).toBeNull();
+    expect(container.querySelector("p")?.textContent).toBe("The Elliott Wave\nPrinciple 61.8%");
+    rerender(<KnowledgeBookText text={text} />);
+    expect(container.querySelector("p")?.textContent).toEqual(text);
+  });
+
   it("places a source-grounded image immediately after its exact reviewed heading without consuming text", () => {
     const page = knowledgeData().library.books.find((book) => book.id === "elliott-wave-natural-law")!.text_pages.find((page) => page.page === 7)!;
     const figure = page.illustrations![0];

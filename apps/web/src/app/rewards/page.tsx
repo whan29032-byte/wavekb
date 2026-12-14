@@ -11,5 +11,5 @@ export default async function RewardsPage() {
   const actor = await requireActiveMember("/rewards");
   const [center, leaderboard, lottery] = await Promise.all([getMyRewardCenter(), listRewardLeaderboard(20), getMyRewardLottery()]);
   const profile = await getMyProfile(actor.id);
-  return <main className="mx-auto max-w-6xl px-4 py-10 md:px-6 md:py-14"><RewardCenter actorId={actor.id} initialCenter={center} leaderboard={leaderboard} lottery={lottery} profile={profile ?? undefined} /></main>;
+  return <main className="academy-page"><RewardCenter actorId={actor.id} initialCenter={center} leaderboard={leaderboard} lottery={lottery} profile={profile ?? undefined} /></main>;
 }

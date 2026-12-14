@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { authContinuationPath } from "@/lib/auth/return-path";
+import { MEMBER_ORDER_LINKS } from "./academy-navigation";
 import { AcademyPageShell } from "./academy-page-shell";
 import { AcademyNetworkBadges } from "./academy-payment-rail";
 import { HomeGlyph } from "./home-glyph";
@@ -16,7 +17,7 @@ const sections = [
 const descriptions = {
   plans: "比较年度会员的 AI 次数和导师优惠。会员不含一对一辅导。",
   mentors: "选择导师，查看可选方案、服务周期和每周提问次数。辅导单独付费。",
-  courses: "按课程选择授课导师，查看服务周期、每周提问次数和报价。",
+  courses: "选课后可比较导师的服务周期、提问次数和报价。",
 };
 
 export function SubscriptionShell({ section, signedIn, actions, children }: {
@@ -27,13 +28,16 @@ export function SubscriptionShell({ section, signedIn, actions, children }: {
 }) {
   const plans = section === "plans";
   const courses = section === "courses";
-  const destination = plans ? "/membership?view=orders#membership-orders" : "/tutoring";
   return (
     <AcademyPageShell title="订阅" className={styles.shell}
       actions={<>
-        <Link href={signedIn ? destination : authContinuationPath("/login", destination)} className="academy-section-link" prefetch={false}>
-          {plans ? "我的订单" : courses ? "我的课程与辅导" : "我的辅导"} <ArrowUpRight aria-hidden size={17} />
-        </Link>
+        <nav aria-label="我的订单" className="flex flex-wrap items-center gap-x-4">
+          {MEMBER_ORDER_LINKS.map(({ href, label }) => (
+            <Link key={href} href={signedIn ? href : authContinuationPath("/login", href)} className="academy-section-link min-h-11" prefetch={false}>
+              {courses && href === "/tutoring" ? "我的课程与辅导" : label} <ArrowUpRight aria-hidden size={16} />
+            </Link>
+          ))}
+        </nav>
         {actions}
       </>}
       footerRail={plans ? <>

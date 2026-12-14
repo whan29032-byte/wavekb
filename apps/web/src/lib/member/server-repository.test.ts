@@ -84,7 +84,7 @@ it("keeps the anonymous public profile and public identity queries unchanged", a
   db.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501" } });
   const basic = publicLookup();
   basic.maybeSingle.mockResolvedValue({ data: tags, error: null });
-  publicLookup().maybeSingle.mockResolvedValue({ data: { role: "member", nameplate_style: "rainbow" }, error: null });
+  publicLookup().maybeSingle.mockResolvedValue({ data: { id: profile.id, public_uid: uid, role: "member", nameplate_style: "rainbow" }, error: null });
   expect(await getMemberProfileByUid(uid)).toMatchObject({ ...tags, nameplate_style: "rainbow", cover_url: null });
   expect(basic.eq).toHaveBeenCalledExactlyOnceWith("public_uid", uid);
   expect(db.rpc.mock.calls).toEqual([
@@ -92,5 +92,48 @@ it("keeps the anonymous public profile and public identity queries unchanged", a
     ["get_public_profiles", { p_ids: null }],
     ["get_public_post_profiles", { p_ids: [profile.id] }],
   ]);
+  expect(db.from).not.toHaveBeenCalled();
+});
+
+it("retries a dropped UID connection once before querying legacy public projections", async () => {
+  const complete = { ...profile, ...tags, nameplate_style: "rainbow" };
+  db.rpc.mockResolvedValueOnce({ error: { code: "", message: "TypeError: fetch failed" }, data: null })
+    .mockResolvedValueOnce({ error: null, data: [complete] });
+  expect(await getMemberProfileByUid(uid)).toEqual(complete);
+  expect(db.rpc.mock.calls).toEqual(Array(2).fill(["search_profile_by_uid", { p_uid: uid }]));
+});
+
+it.each(["PGRST202", "42883"])("uses only the verified public fields when identity RPC is missing (%s)", async (code) => {
+  db.rpc.mockResolvedValueOnce({ error: { code: "", message: "TypeError: fetch failed" } })
+    .mockResolvedValueOnce({ error: { code: "", message: "TypeError: fetch failed" } });
+  publicLookup().maybeSingle.mockResolvedValueOnce({ data: { ...tags, private_note: "hidden", role: "admin" } });
+  publicLookup().maybeSingle.mockResolvedValueOnce({ data: null, error: { code } });
+  expect(await getMemberProfileByUid(uid)).toEqual({
+    ...tags, role: "member", display_title: "", nameplate_style: "classic", cover_url: null, cover_style: "chart-dark",
+  });
+  expect(db.rpc).toHaveBeenCalledTimes(4);
+  expect(db.from).not.toHaveBeenCalled();
+});
+
+it("rejects stale UID matches before requesting identity details", async () => {
+  db.rpc.mockResolvedValueOnce({ error: { code: "42501" } });
+  publicLookup().maybeSingle.mockResolvedValueOnce({ data: { ...tags, public_uid: uid + 1 } });
+  expect(await getMemberProfileByUid(uid)).toBeNull();
+  expect(db.rpc).toHaveBeenCalledTimes(2);
+});
+
+it("does not use another member's badge on the public fallback", async () => {
+  db.rpc.mockResolvedValueOnce({ error: { code: "42501" } });
+  publicLookup().maybeSingle.mockResolvedValueOnce({ data: tags });
+  publicLookup().maybeSingle.mockResolvedValueOnce({ data: { ...tags, id: "other", role: "admin", nameplate_style: "rainbow" } });
+  expect(await getMemberProfileByUid(uid)).toMatchObject({ ...tags, role: "member", nameplate_style: "classic" });
+});
+
+it("does not treat a denied identity lookup as a missing RPC", async () => {
+  db.rpc.mockResolvedValueOnce({ error: { code: "42501" } });
+  publicLookup().maybeSingle.mockResolvedValueOnce({ data: tags });
+  publicLookup().maybeSingle.mockResolvedValueOnce({ data: null, error: { code: "42501" } });
+  await expect(getMemberProfileByUid(uid)).rejects.toMatchObject({ code: "42501" });
+  expect(db.rpc).toHaveBeenCalledTimes(3);
   expect(db.from).not.toHaveBeenCalled();
 });

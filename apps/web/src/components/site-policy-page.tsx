@@ -5,7 +5,7 @@ import { youtubePolicyVersion } from "@/lib/youtube/contracts";
 export const policyLinkClass = "text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-4";
 
 export function SitePolicyPage({ title, summary, children }: { title: string; summary: string; children: ReactNode }) {
-  return <main className="mx-auto grid max-w-3xl gap-8 px-4 py-8 md:px-6 md:py-12">
+  return <main className="academy-page academy-page--prose">
     <header className="grid gap-3 border-b pb-6">
       <p className="text-sm font-medium text-primary">学园都市 · 数据与使用说明</p>
       <h1 className="type-editorial text-title">{title}</h1>

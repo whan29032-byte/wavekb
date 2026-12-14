@@ -19,7 +19,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const OwnPublicProfile: Story = { render: (args) => <><MemberProfileActions {...args} /><PersonalCenterShortcuts /></> };
+export const OwnPublicProfile: Story = { render: (args) => <><MemberProfileActions {...args} /><PersonalCenterShortcuts includeOrders /></> };
 export const OtherResearcher: Story = { args: { actorId: "00000000-0000-4000-8000-000000000099" } };
 export const Guest: Story = { args: { actorId: null } };
 export const PrivateProfile: Story = { render: () => <><PersonalCenterShortcuts /><MembershipPersonalCenterEntry /></> };

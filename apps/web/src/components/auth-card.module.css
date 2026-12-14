@@ -1,0 +1,64 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-height: calc(100svh - var(--site-header-height));
+  padding: clamp(1.5rem, 5vh, 4rem) var(--site-gutter);
+}
+.panel {
+  width: min(100%, 61rem);
+  display: grid;
+  grid-template-columns: minmax(0, .93fr) minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
+}
+.intro {
+  background: linear-gradient(var(--academy-night) 18%, transparent 90%), var(--academy-landscape) 82% 50% / cover no-repeat, var(--academy-night);
+  color: var(--showcase-ink);
+  border-radius: var(--radius-panel) 0 0 var(--radius-panel);
+  padding: clamp(2rem, 4vw, 3.5rem) clamp(2rem, 3.5vw, 3rem);
+}
+.intro h1::before {
+  display: block;
+  width: 2.25rem;
+  height: 2px;
+  margin-bottom: 1.25rem;
+  background: var(--academy-ice);
+  content: "";
+}
+.intro p { margin-top: .875rem; color: var(--showcase-glow); line-height: 1.8; }
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 1.5rem;
+  padding: clamp(1.75rem, 3vw, 2.75rem);
+  min-height: 26rem;
+  min-width: 0;
+}
+.form footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: .5rem;
+  font-size: .9375rem;
+  color: var(--muted-foreground);
+}
+.form footer a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (width < 56rem) {
+  .page { align-items: start; padding-block: var(--page-top) 2rem; }
+  .panel { max-width: 31rem; grid-template-columns: minmax(0, 1fr); }
+  .intro { background: none; padding: 1.5rem min(5vw, 2rem) 0; color: var(--foreground); }
+  .intro h1::before { display: none; }
+  .intro p { color: var(--muted-foreground); margin-top: .5rem; }
+  .form { padding: 1.5rem min(5vw, 2rem) 1rem; min-height: auto; }
+}
+@media (width < 26rem) {
+  .panel { border: none; background: transparent; box-shadow: none; }
+  .intro, .form { padding-inline: 0; }
+  .intro { padding-top: .5rem; }
+}

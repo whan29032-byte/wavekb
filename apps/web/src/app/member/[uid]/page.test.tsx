@@ -19,16 +19,19 @@ vi.mock("@/lib/member/server-repository", () => ({
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const props = () => ({ params: Promise.resolve({ uid: "12345" }) });
 
-it("keeps only the owner's membership shortcut without duplicating the top navigation", async () => {
+it("separates the owner's membership, orders and tutoring links", async () => {
   mocks.actor.mockResolvedValue({ id: "owner" });
   render(await Page(props()));
 
   expect(screen.getByRole("region", { name: "个人研究统计" }).textContent).toContain("仅自己可见");
+  expect(screen.getByRole("region", { name: "我的学习" }).textContent).toContain("本机收藏");
   expect(screen.getByRole("link", { name: "发帖" }).getAttribute("href")).toBe("/community/idea_sharing/new");
   expect(screen.queryByRole("link", { name: "开通 / 管理 VIP" })).toBeNull();
   const shortcuts = within(screen.getByRole("navigation", { name: "个人中心快捷入口" }));
   expect(shortcuts.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
     ["我的会员", "/membership"],
+    ["会员订单", "/membership?view=orders#membership-orders"],
+    ["我的辅导", "/tutoring"],
   ]);
 });
 
@@ -45,6 +48,7 @@ it.each([null, { id: "other" }])("keeps personal navigation off public profile v
   render(await Page(props()));
 
   expect(screen.queryByRole("region", { name: "个人研究统计" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "我的学习" })).toBeNull();
   expect(mocks.summary).not.toHaveBeenCalled();
   expect(screen.queryByRole("link", { name: "发帖" })).toBeNull();
   expect(screen.queryByRole("navigation", { name: "个人中心快捷入口" })).toBeNull();

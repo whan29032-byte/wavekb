@@ -35,6 +35,33 @@ test("the private workbench stays protected and exposes no order mutation route"
   await expect(mutation.json()).resolves.toEqual({ error: "not_found" });
 });
 
+test("the realtime leaderboard remains public and renders only safe aggregate fields", async ({ page }) => {
+  const response = await page.goto("/leaderboard");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("收益排行榜");
+  const main = page.getByRole("main");
+  const board = main.getByRole("region", { name: "收益排名" });
+  await expect(board).toBeVisible();
+  if (await board.getByRole("table").count()) {
+    await expect(board.getByRole("table", { name: "公开收益排名" }).locator("tbody tr").first()).toBeVisible();
+    const mobileSort = board.getByRole("combobox", { name: "排序依据" });
+    if (await mobileSort.isVisible()) {
+      await mobileSort.selectOption("cumulative_profit_usdt");
+      await expect(mobileSort.locator("option:checked")).toHaveText("按累计盈利");
+    } else {
+      await expect(board.getByRole("button", { name: "累计盈利" })).toBeVisible();
+    }
+  } else {
+    await expect(board.getByText(/当前权益和累计盈利/)).toBeVisible();
+    await expect(board.getByText(/最近 6 小时/)).toBeVisible();
+    await expect(board.getByRole("searchbox")).toHaveCount(0);
+    if (liveAcceptanceRequired) await expect(board.getByRole("heading", { name: "暂无公开排名" })).toBeVisible();
+  }
+  await expect(main.getByRole("link", { name: "登录后连接" })).toHaveAttribute("href", "/login?next=%2Fworkbench");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  expect(await page.locator("body").innerText()).not.toMatch(/api[_-]?key|secret[_-]?key|private[_-]?key/i);
+});
+
 test.describe("authenticated automatic trade review acceptance", () => {
   test.skip(!liveAcceptanceRequired && (!identifier || !password), "Dedicated acceptance account is not configured for local guest-only checks.");
 
@@ -56,14 +83,6 @@ test.describe("authenticated automatic trade review acceptance", () => {
     await expect(filters.getByRole("combobox", { name: "交易账户", exact: true })).toHaveValue("");
 
     await verifyWorkbenchAccountManagement(page);
-  });
-
-  test("the realtime leaderboard remains public and renders only safe aggregate fields", async ({ page }) => {
-    const response = await page.goto("/leaderboard");
-    expect(response?.status()).toBe(200);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("收益排行榜");
-    await expect(page.getByText("累计盈利", { exact: true }).first()).toBeVisible();
-    expect(await page.locator("body").innerText()).not.toMatch(/api[_-]?key|secret[_-]?key|private[_-]?key/i);
   });
 
   test("TradeX pilot opens a live Binance chart and defaults to a private share preview", async ({ page }) => {

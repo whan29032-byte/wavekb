@@ -19,6 +19,8 @@ vi.mock("@/lib/mentor/server-repository", () => ({
   getMyMentorSettings: async () => null,
   getMentorCatalogDiscountPlans: async () => [{ key: "vip", mentor_discount_bps: 1000 }, { key: "svip", mentor_discount_bps: 2000 }],
   listMyMentorAccess: async () => [],
+  tutoringThreadsByOrder: async () => ({ first: "first-thread", second: "second-thread" }),
+  mentorAvailability: async () => ({ mentor: "open" }),
   listMentorCatalog: async () => [{ mentor_id: "mentor", display_name: "导师", specialties: [], credentials: [], languages: [], offers: [{ ...offer, price_cents: 50000 }, { ...offer, id: "cheapest", price_cents: 10000 }, { ...offer, id: "disabled", price_cents: 100, active: false }] }],
 }));
 
@@ -254,7 +256,7 @@ describe("mentor payment reliability", () => {
 
   it("excludes legacy transfers from new checkout", async () => {
     checkout({ ...method, kind: "binance", label: "币安 UID", account_value: "123456789", network: "USDT" });
-    expect(await screen.findByText("尚未配置 USDT 收款地址")).toBeDefined();
+    expect(await screen.findByText("暂未开放下单")).toBeDefined();
     expect(screen.queryByText("123456789")).toBeNull();
     expect(writes).toEqual([]);
   });
@@ -404,7 +406,7 @@ describe("mentor payment reliability", () => {
     { network: "ERC20", account_value: "0x1234567890abcdef1234567890abcdef12345678" },
   ])("never renders a malformed or unsupported new destination: $network / $account_value", async (invalid) => {
     checkout({ ...method, ...invalid, label: `USDT ${invalid.network}` });
-    await screen.findByText("尚未配置 USDT 收款地址");
+    await screen.findByText("暂未开放下单");
     expect(screen.queryByText(invalid.account_value)).toBeNull();
     expect(screen.queryByRole("button", { name: /复制收款/ })).toBeNull();
     expect(writes).toEqual([]);
@@ -451,6 +453,17 @@ describe("mentor payment reliability", () => {
     fireEvent.click(screen.getByRole("button", { name: "刷新付款状态" }));
     await screen.findByText("导师已确认");
     expect(boundary.router.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("opens the right order for renewals and sends unmatched claims to the service list", async () => {
+    claims = ["second", "first", "missing"].map((id) => ({ ...claim, id, order_id: id, status: "confirmed" }));
+    render(await TutoringPage());
+    const links = await screen.findAllByRole("link", { name: "打开本单会话" });
+    expect(links.map((item) => item.getAttribute("href"))).toEqual(["/tutoring/second-thread", "/tutoring/first-thread"]);
+    const fallback = screen.getByRole("link", { name: "查看全部辅导" }).getAttribute("href");
+    expect(fallback).toBe("#my-services");
+    expect(document.querySelector(fallback!)).not.toBeNull();
+    expect(writes).toEqual([]);
   });
 
   it("shows the minimum enabled price rather than the first sorted offer", async () => {
@@ -703,6 +716,13 @@ describe("mentor payment reliability", () => {
 });
 
 describe("mentor conversation reliability", () => {
+  it.each(["refunded", "revoked"] as const)("explains %s without calling it an expiry", (status) => {
+    render(<MentorThread actorId="student" thread={{ ...thread, status }} initialMessages={[]} />);
+    const input = screen.getByRole("textbox", { name: "发送问题" }) as HTMLTextAreaElement;
+    expect(input.disabled).toBe(true);
+    expect(input.placeholder).toContain(status === "refunded" ? "退款" : "撤销");
+  });
+
   it("treats elapsed active rights as read-only and offers the same mentor renewal route", () => {
     render(<MentorThread actorId="student" thread={{ ...thread, ends_at: "2026-01-02T00:00:00Z" }} initialMessages={[]} />);
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
@@ -744,6 +764,7 @@ describe("mentor conversation reliability", () => {
     fireEvent.click(screen.getByRole("button", { name: "确认服务完成" }));
     await screen.findByText(/会话已转为只读/);
     expect(writes).toContain("respond_mentor_service_completion");
+    expect(screen.getByPlaceholderText("服务已确认完成，历史消息仍可查看。")).toBeDefined();
     expect((screen.getByRole("textbox", { name: "发送问题" }) as HTMLTextAreaElement).disabled).toBe(true);
   });
 });

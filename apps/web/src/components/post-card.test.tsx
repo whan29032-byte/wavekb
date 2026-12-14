@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CommunityPost, PostImage } from "@wavekb/domain";
-import { PostCard } from "./post-card";
+import { PostCard, ResearchSummary } from "./post-card";
 import { boardPostPreviews } from "@/lib/community/post-previews";
 
 const post: CommunityPost = {
@@ -133,4 +133,14 @@ it("keeps other views, unpublished posts and posts without uploaded pictures tex
   rerender(<PostCard post={text} withinBoard previews={boardPostPreviews(text)} />);
   expect(screen.queryByRole("img")).toBeNull();
   expect(screen.getByRole("heading", { name: post.title, level: 3 })).toBeDefined();
+});
+
+it("trims only the video importer's attribution from list previews", () => {
+  const sync = "本帖由作者授权同步自 YouTube。原视频：https://www.youtube.com/watch?v=abcDEF12_-3";
+  const view = render(<ResearchSummary post={{ board: "video_sharing", body: `本周复盘\n\n${sync}` }} />);
+  expect(view.container.textContent).toBe("本周复盘");
+  view.rerender(<ResearchSummary post={{ board: "video_sharing", body: sync }} compact />);
+  expect(view.container.textContent).toBe("YouTube 同步视频");
+  view.rerender(<ResearchSummary post={{ board: "idea_sharing", body: sync }} />);
+  expect(view.container.textContent).toContain("本帖由作者授权同步");
 });

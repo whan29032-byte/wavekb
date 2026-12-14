@@ -29,7 +29,10 @@ export default async function MembershipPage({ searchParams }: { searchParams?: 
   return (
     <AcademyPageShell
       title="订阅"
-      description={<Link href="#membership-orders" className="academy-section-link">我的订单 <ArrowUpRight aria-hidden size={17} /></Link>}
+      description={<span className="inline-flex flex-wrap gap-x-4">
+        <Link href="#membership-orders" className="academy-section-link min-h-11">会员订单 <ArrowUpRight aria-hidden size={16} /></Link>
+        <Link href="/tutoring" className="academy-section-link min-h-11" prefetch={false}>我的辅导 <ArrowUpRight aria-hidden size={16} /></Link>
+      </span>}
       actions={<Link href={personalCenterPath(actor.id, profile)} className="inline-flex min-h-11 items-center rounded-control border border-academy-border bg-academy-surface px-4 text-sm font-semibold text-academy-text hover:border-academy-accent focus-visible:ring-2 focus-visible:ring-ring">返回个人中心</Link>}
     >
       <div className="grid max-w-[86rem] gap-10">

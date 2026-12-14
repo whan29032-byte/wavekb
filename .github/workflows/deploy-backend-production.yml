@@ -205,9 +205,10 @@ jobs:
           case "$live_schema" in
             202611270005)
               test "$ACADEMY_BACKUP_VERIFIED" = true
-              [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
-              [[ "$ACADEMY_BACKUP_RECEIPT" =~ ^${GITHUB_SHA}-[a-f0-9]{16}$ ]]
-              [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+              # A failed [[ ... ]] alone does not trigger errexit in Bash 3.2.
+              [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
+              [[ "$ACADEMY_BACKUP_RECEIPT" =~ ^${GITHUB_SHA}-[a-f0-9]{16}$ ]] || exit 1
+              [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || exit 1
               {
                 cat scripts/wavekb-database-backup.mjs
                 printf '\nawait confirmProductionBackup("%s", "%s");\n' "$GITHUB_SHA" "$ACADEMY_BACKUP_RECEIPT"
@@ -215,7 +216,7 @@ jobs:
                 "${DEPLOY_USER}@${DEPLOY_HOST}" 'sudo -n /usr/bin/node --input-type=module -'
               drain_checks=8
               ;;
-            202611290007) drain_checks=1 ;; # Already migrated; keep checking the safe Edge version on code retries.
+            202611290007|202612140001) drain_checks=1 ;; # Already migrated; keep checking the safe Edge version on code retries.
             *) echo 'Unexpected Academy schema marker'; exit 1 ;;
           esac
           # Wait longer than the hosted worker time limit (400s) after observing
@@ -274,7 +275,7 @@ jobs:
           # Validate the marker before any DDL, then repair this marker-neutral
           # baseline even when the latest version has already been recorded.
           case "$schema_before" in
-            202609090002|202609100001|202610080001|202610080002|202610080003|202610080004|202610100001|202610100002|202610100003|202610100004|202610100005|20261010223739|20261011001354|20261011152711|202610190001|202610220001|202610220002|202611240001|202611240002|202611250001|202611250002|202611260001|202611270001|202611270002|202611270003|202611270004|202611270005|202611290007) ;;
+            202609090002|202609100001|202610080001|202610080002|202610080003|202610080004|202610100001|202610100002|202610100003|202610100004|202610100005|20261010223739|20261011001354|20261011152711|202610190001|202610220001|202610220002|202611240001|202611240002|202611250001|202611250002|202611260001|202611270001|202611270002|202611270003|202611270004|202611270005|202611290007|202612140001) ;;
             *)
               echo "Unexpected production schema marker; refusing migration."
               exit 1
@@ -399,7 +400,7 @@ jobs:
             202611270004)
               echo "Transactional strategy publishing applied; adding strategy marker comment safeguards."
               ;;
-            202611270005|202611290007)
+            202611270005|202611290007|202612140001)
               echo "Production migrations already applied; continuing idempotently."
               ;;
             *)
@@ -460,6 +461,9 @@ jobs:
           fi
           if [[ "$schema_before" < 202611290007 ]]; then
             psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/academy-commerce-cutover.sql
+          fi
+          if [[ "$schema_before" < 202612140001 ]]; then
+            psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/202612140001_restore_public_trading_equity.sql
           fi
           schema_after=$(psql "$SUPABASE_DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c 'select public.wavekb_schema_version();' | tr -d '[:space:]')
           test "$schema_after" = "$expected_schema"

@@ -5,7 +5,7 @@ const meta = {
   title: "Rewards/Member reward center",
   component: RewardCenter,
   parameters: { layout: "fullscreen" },
-  decorators: [(Story) => <main className="mx-auto max-w-6xl px-4 py-10 md:px-6 md:py-14"><Story /></main>],
+  decorators: [(Story) => <main className="academy-page"><Story /></main>],
   args: {
     actorId: "79facf84-b98c-44f6-a223-b9ee4bc31f08",
     initialCenter: {

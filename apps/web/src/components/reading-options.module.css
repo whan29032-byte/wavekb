@@ -1,0 +1,110 @@
+.text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-inline: auto;
+  inline-size: 100%;
+  max-inline-size: 45rem;
+  min-width: 0;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.directory { display: none; }
+.compact { grid-column: 1/-1; border-block-start: 1px solid var(--border); min-width: 0; }
+.compact summary { cursor: pointer; color: var(--primary); font-weight: 550; font-size: .95rem; padding: .85rem 0 .25rem; min-height: 44px; }
+.chapters { list-style: none; padding: 0; margin: 0; }
+.chapters a, .appendix, .search {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  font-size: .9rem;
+  gap: .65rem;
+  min-height: 44px;
+  padding: .5rem .55rem;
+  border-inline-start: 2px solid transparent;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.chapters a > :first-child { font: italic 1rem var(--font-display); color: var(--muted-foreground); }
+.chapters a > :last-child, .appendix span, .directoryHeading span, .progress {
+  color: var(--muted-foreground);
+  font-size: .8125rem;
+}
+.appendix, .search { display: flex; justify-content: space-between; }
+.search { border-block-start: 1px solid var(--border); font-weight: 550; color: var(--primary); }
+.chapters a:hover, .directory a:hover { background: var(--surface-subtle); color: var(--primary); }
+.chapters a[aria-current], .directory a[aria-current] {
+  color: var(--primary);
+  background: var(--primary-selected);
+  border-inline-start-color: currentColor;
+  font-weight: 650;
+}
+.directoryHeading { display: flex; align-items: center; justify-content: space-between; min-height: 53px; border-block-end: 1px solid var(--border); }
+.directoryHeading h2 { font-size: 1.3rem; }
+.progress { display: grid; gap: .55rem; padding: .75rem .55rem; font-variant-numeric: tabular-nums; }
+.progress progress { width: 100%; height: .25rem; border: 0; appearance: none; background: var(--border); }
+.progress progress::-webkit-progress-bar { background: var(--border); }
+.progress progress::-webkit-progress-value { background: var(--primary); }
+.progress progress::-moz-progress-bar { background: var(--primary); }
+.chapters a > :nth-child(2) { text-wrap: balance; }
+.chapters a:focus-visible, .directory a:focus-visible { outline-offset: -2px; }
+@media (min-width: 64rem) and (min-height: 32rem) {
+  .text[data-chapters] {
+    max-inline-size: 68rem;
+    grid-template-columns: minmax(14rem, 17rem) minmax(0, 45rem);
+    column-gap: clamp(2rem, 5vw, 5rem);
+    justify-content: center;
+    align-items: start;
+  }
+  .text[data-chapters] > :not(.directory) { grid-column: 2; }
+  .directory {
+    display: block;
+    grid-column: 1;
+    grid-row: 2 / span 2;
+    position: sticky;
+    top: var(--site-header-height);
+    max-block-size: calc(100dvh - var(--site-header-height) - 1rem);
+    overflow-y: auto;
+    padding: 0 1.1rem .5rem .2rem;
+    border-inline-end: 1px solid var(--border);
+    align-self: start;
+  }
+}
+.bar {
+  position: sticky;
+  top: var(--site-header-height);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+  padding-block: .25rem;
+}
+.bar a, .bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+  font-size: .875rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: clamp(.375rem, 1.5vw, .875rem);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.bar a { margin-right: auto; padding-inline-start: 0; }
+.bar a:hover { text-decoration: underline; }
+.bar button:hover { background: var(--surface-subtle); }
+.bar button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
+.bar + div { overflow-anchor: none; border-block-start: 0; }
+.bar + div > section { scroll-margin-block-start: calc(var(--site-header-height) + 4rem); }
+.bar + div > section > header { margin-block-end: .7rem; }
+.bar:has([data-size-toggle][aria-pressed="true"]) + div { --book-size: 1.375rem; }
+.bar:has([data-line-toggle][aria-pressed="true"]) + div { --book-wrap: pre-line; --book-paragraph-gap: 0; --book-soft-break: inline; }
+@media (max-width: 360px) {
+  .bar button svg { display: none; }
+}
+@media (max-width: 19rem), (max-height: 28rem) {
+  .bar { position: static; }
+}

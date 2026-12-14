@@ -2,25 +2,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowUpRight, ArrowRight, DiscordLogo, XLogo } from "@phosphor-icons/react/dist/ssr";
-import { StartPost } from "@/components/home-community";
-import { Button } from "@wavekb/ui";
+import { originalBookGuide } from "@/lib/knowledge/reading-guide";
+import { SOURCE_BOOK_ID } from "@/lib/knowledge/book-catalog";
 import { DirectoryAvatar } from "@/components/directory-avatar";
 import { HomeFeatureScenes } from "@/components/home-feature-scenes";
-import { HomeGlyphBadge } from "@/components/home-glyph";
+import { HomeSearchLink, HomeSearchDialog } from "@/components/home-search";
+import { HomeGlyph } from "@/components/home-glyph";
 import { WaveCaseLink } from "@/components/wave-case";
-import { WavePlot } from "@/components/wave-plot";
 import { PostCard } from "@/components/post-card";
 import { boardPostPreviews } from "@/lib/community/post-previews";
-import { casePath } from "@/lib/knowledge/wave-example";
-import { ReadingShelf } from "@/components/reading-shelf";
+import { casePath, exampleCount, prices } from "@/lib/knowledge/wave-example";
+import { ReadingShelf, ReadingShortcut } from "@/components/reading-shelf";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { authContinuationPath } from "@/lib/auth/return-path";
 import { listRecentPublishedPosts } from "@/lib/community/server-repository";
 import { listPublicDirectory, type DirectoryResource } from "@/lib/directory/server-repository";
 import styles from "./home.module.css";
-
-const HERO_ICONS = ["library", "discussion", "analysis"] as const;
-const CLOUDS = [1, 2, 3, 4] as const;
 
 function DirectoryGroup({ platform, resources }: { platform: "x" | "discord"; resources: DirectoryResource[] }) {
   if (resources.length === 0) return null;
@@ -64,8 +61,7 @@ async function PublicDirectory() {
   );
 }
 
-async function RecentDiscussions() {
-  const user = await getCurrentUser().catch(() => undefined);
+async function RecentDiscussions({ user }: { user: Awaited<ReturnType<typeof getCurrentUser>> | undefined }) {
   if (user === undefined) return <p className={styles.discussionNote}>暂时读不到帖子，可以先逛板块。</p>;
   if (!user) return (
     <>
@@ -76,7 +72,17 @@ async function RecentDiscussions() {
           <p>换一个转折点，比较两种标法的 B 浪回撤。</p>
           <span>试试两种标法 <ArrowRight size={16} aria-hidden /></span>
         </div>
-        <WavePlot count={{ a: 3, b: 8 }} />
+        <div className={styles.retracements} aria-hidden="true">
+          <small>B 浪回撤</small>
+          {[prices[3], prices[exampleCount.a]].map((a) => {
+            const percent = Number((100 * (prices[exampleCount.b] - a) / (prices[0] - a)).toFixed(1));
+            return <div key={a}>
+              <span>A {a}</span>
+              <i><i style={{ width: percent + "%" }} /></i>
+              <b>{percent}%</b>
+            </div>;
+          })}
+        </div>
       </a>
       <p className={styles.discussionNote}>登录后可以看帖子。 <Link className="font-medium text-primary underline underline-offset-4" href={authContinuationPath("/login", "/#home-community")} prefetch={false}>登录</Link></p>
     </>
@@ -97,45 +103,34 @@ async function RecentDiscussions() {
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  // Resolve only the session here so the navigation and post link work without streaming scripts.
+  const user = await getCurrentUser().catch(() => undefined);
   return (
     <main className={`nyatwa-landing ${styles.home}`}>
       <section className={styles.hero} aria-labelledby="home-title" data-nyatwa-hero>
-        <div className={styles.icons} aria-hidden="true">
-          {HERO_ICONS.map((kind) => <HomeGlyphBadge key={kind} kind={kind} />)}
-        </div>
-        <div className={styles.cloudField} aria-hidden="true">
-          <div className={styles.cloudTrack}>
-            {[0, 1].map((tile) => (
-              <div key={tile} className={styles.cloudTile}>
-                {CLOUDS.map((cloud) => (
-                  <picture key={cloud}>
-                    <source media="(max-width: 759px)" srcSet={`/images/nyatwa/cloud-${cloud}-mobile.webp`} />
-                    <Image src={`/images/nyatwa/cloud-${cloud}.webp`} alt="" width={800} height={400} unoptimized loading="eager" />
-                  </picture>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
+        <Image className={styles.landscape} src="/images/academy/academy-city-landscape.webp" alt="" fill unoptimized loading="eager" />
         <div className={styles.heroContent}>
           <div className={styles.intro}>
-            <h1 id="home-title" aria-label="艾略特波浪理论社区" className={styles.title}>艾略特<span>波浪理论社区</span></h1>
-            <p className={styles.lede}>同一张走势图，你从哪儿开始数？</p>
+            <p className={styles.kicker}>原书研读 · 图解练习</p>
+            <h1 id="home-title" aria-label="艾略特波浪理论社区" className={styles.title}>艾略特波浪理论社区</h1>
+            <p className={styles.lede}>读原书、查规则，用一张图练习数浪。</p>
             <nav className={styles.heroExplore} aria-label="首页入口">
-              <Button asChild className={styles.heroAction}>
-                <a href="#home-community"><span>逛社区</span><ArrowRight size={18} aria-hidden /></a>
-              </Button>
-              <StartPost className={`${styles.heroAction} ${styles.heroSecondary}`} />
+              <ReadingShortcut defaultHref={`/knowledge/books/${SOURCE_BOOK_ID}#page-${originalBookGuide[0].page}`}>
+                <HomeGlyph kind="library" />
+              </ReadingShortcut>
+              <HomeSearchLink><HomeGlyph kind="search" /><span>查规则</span></HomeSearchLink>
             </nav>
           </div>
           <WaveCaseLink />
         </div>
       </section>
 
+      <HomeSearchDialog />
       <ReadingShelf />
       <HomeFeatureScenes
-        recentDiscussions={<Suspense fallback={<p className={styles.discussionNote}>正在加载讨论…</p>}><RecentDiscussions /></Suspense>}
+        guest={!user}
+        recentDiscussions={<Suspense fallback={<p className={styles.discussionNote}>正在加载讨论…</p>}><RecentDiscussions user={user} /></Suspense>}
         directory={<Suspense fallback={<p className="text-sm text-muted-foreground">正在加载外部资源…</p>}><PublicDirectory /></Suspense>}
       />
 

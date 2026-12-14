@@ -5,7 +5,7 @@ import { CourseCatalog } from "@/components/course-catalog";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { buildCourseCatalog } from "@/lib/mentor/academy-courses";
 import { listAcademyCourses } from "@/lib/mentor/academy-courses-server";
-import { listMentorCatalog } from "@/lib/mentor/server-repository";
+import { listMentorCatalog, mentorAvailability } from "@/lib/mentor/server-repository";
 
 function EmptyCatalog() {
   return (
@@ -35,9 +35,12 @@ export default async function CourseOffers() {
       .catch(() => null),
     getCurrentUser(),
   ]);
+  const availability = courses?.length
+    ? await mentorAvailability(courses.flatMap((course) => course.instructors.map((item) => item.mentor_id)))
+    : {};
   return (
     <AcademyCatalogShell section="courses" signedIn={Boolean(user)}>
-      {courses === null ? <CatalogError /> : courses.length ? <CourseCatalog courses={courses} /> : <EmptyCatalog />}
+      {courses === null ? <CatalogError /> : courses.length ? <CourseCatalog courses={courses} availability={availability} /> : <EmptyCatalog />}
     </AcademyCatalogShell>
   );
 }

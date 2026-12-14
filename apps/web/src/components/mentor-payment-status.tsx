@@ -98,13 +98,33 @@ function PendingOrderRecovery({ order, refresh, onResolved }: { order: BuyerPend
   </div>;
 }
 
-export function MentorClaimList({ claims, pendingOrders = [], checkedAt, error, refresh }: { claims: BuyerMentorClaim[]; pendingOrders?: BuyerPendingMentorOrder[]; checkedAt: string | null; error: string; refresh: () => Promise<void> }) {
+export function MentorClaimList({ claims, pendingOrders = [], checkedAt, error, refresh, threads = {} }: { threads?: Record<string, string>; claims: BuyerMentorClaim[]; pendingOrders?: BuyerPendingMentorOrder[]; checkedAt: string | null; error: string; refresh: () => Promise<void> }) {
   const labels = { submitted: "待导师核对", confirmed: "导师已确认", rejected: "导师未确认付款", cancelled: "已取消" };
   return <section className="grid gap-3 rounded-xl border bg-surface p-5" aria-label="付款声明状态">
     <h2 className="text-xl font-semibold">付款声明</h2>
     <p className="text-sm text-muted-foreground">声明不代表已到账；导师确认后才发放权益。请勿重复转账或提交。</p>
     {pendingOrders.map((order) => <article key={order.id} className="grid gap-3 rounded-lg border p-3 text-sm"><strong>订单已创建，付款声明待核实</strong><OrderTerms order={order} /><span className="break-all text-xs text-muted-foreground">待核实订单编号：{order.id}</span><PendingOrderRecovery order={order} refresh={refresh} /><Link className="text-primary" href={`/mentors/${order.mentor_id}`}>查看导师方案</Link></article>)}
-    {claims.map((claim) => <article key={claim.id} className="grid gap-2 rounded-lg border p-3 text-sm"><strong>{labels[claim.status]}</strong><OrderTerms order={claim.order} /><span className="break-all text-xs text-muted-foreground">订单编号：{claim.order_id}</span><span>提交时间：<time dateTime={claim.submitted_at}>{new Date(claim.submitted_at).toLocaleString("zh-CN")}</time></span>{claim.reviewed_at ? <span>核对时间：<time dateTime={claim.reviewed_at}>{new Date(claim.reviewed_at).toLocaleString("zh-CN")}</time></span> : null}<Link className="text-primary" href={claim.status === "confirmed" ? "/tutoring" : `/mentors/${claim.mentor_id}`}>{claim.status === "confirmed" ? "查看已发放权益" : "查看导师方案"}</Link></article>)}
+    {claims.map((claim) => {
+      const confirmed = claim.status === "confirmed";
+      const thread = threads[claim.order_id];
+      return (
+        <article key={claim.id} className="grid gap-2 rounded-lg border p-3 text-sm">
+          <strong>{labels[claim.status]}</strong>
+          <OrderTerms order={claim.order} />
+          <span className="break-all text-xs text-muted-foreground">订单编号：{claim.order_id}</span>
+          <span>提交时间：<time dateTime={claim.submitted_at}>{new Date(claim.submitted_at).toLocaleString("zh-CN")}</time></span>
+          {claim.reviewed_at ? <span>核对时间：<time dateTime={claim.reviewed_at}>{new Date(claim.reviewed_at).toLocaleString("zh-CN")}</time></span> : null}
+          {confirmed && !thread ? (
+            <a className="inline-flex min-h-11 w-fit items-center font-semibold text-primary hover:underline" href="#my-services">查看全部辅导</a>
+          ) : (
+            <Link prefetch={false} className="inline-flex min-h-11 w-fit items-center font-semibold text-primary hover:underline"
+              href={confirmed ? `/tutoring/${thread}` : `/mentors/${claim.mentor_id}`}>
+              {confirmed ? "打开本单会话" : "查看导师方案"}
+            </Link>
+          )}
+        </article>
+      );
+    })}
     {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
     {checkedAt ? <p className="text-xs text-muted-foreground">上次查询：<time dateTime={checkedAt}>{new Date(checkedAt).toLocaleTimeString("zh-CN")}</time></p> : null}
     <Button type="button" variant="secondary" className="min-h-11 w-fit" onClick={() => void refresh()}>{error ? "重试查询状态" : "刷新付款状态"}</Button>
@@ -124,7 +144,7 @@ export function MentorPaymentSummary({ claims, pendingOrders = [], error, refres
   </section>;
 }
 
-export function MentorPaymentStatus({ actorId }: { actorId: string }) {
+export function MentorPaymentStatus({ actorId, threads }: { actorId: string; threads: Record<string, string> }) {
   const state = useBuyerMentorClaims(actorId);
   const router = useRouter();
   const previousClaims = useRef<{ actorId: string; pendingIds: string[] }>({ actorId, pendingIds: [] });
@@ -135,5 +155,5 @@ export function MentorPaymentStatus({ actorId }: { actorId: string }) {
   }, [actorId, state.claims, state.loading, state.error, router]);
   if (state.loading) return <p role="status" className="text-sm text-muted-foreground">正在查询付款声明状态…</p>;
   if (!state.claims.length && !state.pendingOrders.length && !state.error) return null;
-  return <MentorClaimList {...state} />;
+  return <MentorClaimList {...state} threads={threads} />;
 }

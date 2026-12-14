@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { requiredRuntimeSchema } from "../scripts/deploy-preflight.mjs";
 import {
   inspectTradingReleaseFiles,
   validateTradingRelease,
@@ -30,8 +31,8 @@ const hosts = {
 
 function release(overrides = {}) {
   return {
-    expectedSchemaVersion: "202611290007",
-    schemaVersion: "202611290007",
+    expectedSchemaVersion: "202612140001",
+    schemaVersion: "202612140001",
     releaseSha: sha,
     rollbackTarget: rollback,
     sameCodeRollback: false,
@@ -47,7 +48,7 @@ test("accepts a current reversible release and emits only safe operational field
   const result = validateTradingRelease(release({ secrets: { api_key: "must-not-leak" } }));
   assert.deepEqual(result.enabledProviders, ["binance", "okx", "bybit", "bitget", "exness"]);
   assert.equal(result.workbenchEnabled, true);
-  assert.equal(result.schemaVersion, "202611290007");
+  assert.equal(result.schemaVersion, "202612140001");
   assert.equal(result.publicStrategiesEnabled, false);
   assert.equal(result.rollbackTarget, rollback);
   assert.equal(result.sameCodeRollback, false);
@@ -92,6 +93,7 @@ test("accepts isolated account failures from a completed worker run as degraded"
 test("fails closed on schema drift, unsafe origins, stale workers and invalid rollback state", () => {
   const invalid = [
     release({ schemaVersion: "202611240001" }),
+    release({ schemaVersion: "202611290007" }),
     release({ expectedSchemaVersion: "202611270004", schemaVersion: "202611270004" }),
     release({ providerOrigins: { ...hosts, okx: "http://attacker.invalid" } }),
     release({ worker: { lastRunAt: "2026-11-24T10:00:00Z", checked: 5, failed: 0 } }),
@@ -114,6 +116,7 @@ test("repository preflight enforces migration order, compatibility routes, reten
     "202611270003_public_strategy_snapshots.sql",
     "202611270004_public_strategy_publish.sql",
     "202611270005_strategy_marker_comments.sql",
+    "202612140001_restore_public_trading_equity.sql",
   ]);
   assert.equal(result.legacyCompatibility, true);
   assert.equal(result.retentionMaintenance, true);
@@ -126,6 +129,8 @@ test("the schema marker command returns the same marker required by release vali
   ], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.trim(), release().expectedSchemaVersion);
+  const directory = path.resolve(import.meta.dirname, "../supabase/migrations");
+  assert.equal(requiredRuntimeSchema(fs.readdirSync(directory)), result.stdout.trim());
 });
 
 test("packaged runtime mode validates a bounded safe observation file without repository files", (t) => {

@@ -35,11 +35,11 @@ export default async function KnowledgeThemePage({ params }: PageProps) {
   const pages = unitIds.map((unitId) => getKnowledgePage(`unit-${unitId}`)).filter((page) => page !== null);
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-8 px-4 py-10 md:px-6 md:py-14">
+    <main className="academy-page academy-page--compact">
       <a href={`/knowledge/books/${UNIT_BOOK_ID}?section=themes#core-themes`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><ArrowLeft aria-hidden size={17} />返回八大主题</a>
       <header className="grid gap-3 border-b pb-7">
         <span className="text-sm font-medium text-primary">主题阅读路径</span>
-        <h1 className="max-w-[22ch] text-3xl font-semibold leading-tight tracking-[-0.035em] md:text-5xl">{theme.title}</h1>
+        <h1 className="max-w-[22ch] type-editorial text-title">{theme.title}</h1>
         <p className="max-w-[68ch] text-sm leading-6 text-muted-foreground">本主题共 {pages.length} 个知识条目。先浏览完整目录，再按顺序进入正文，不会直接跳过主题结构。</p>
       </header>
 

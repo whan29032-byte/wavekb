@@ -59,6 +59,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Feed: Story = {};
+export const Visitor: Story = {
+  args: { entries: examples.map(({ post }) => ({ post, previews: [] })) },
+};
+export const TextOnly: Story = {
+  args: { entries: examples.slice(2), total: 1 },
+};
 export const HomeMember: Story = {
   parameters: { nextjs: { navigation: { pathname: "/" } } },
   args: {

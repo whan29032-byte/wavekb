@@ -14,7 +14,7 @@ export default async function AdminEngagementPage() {
   return (
     <main className="grid gap-6 p-4 md:p-6 lg:p-8">
       <PageHeader
-        eyebrow="Community display governance"
+        eyebrow="社区管理"
         title="互动与展示"
         description="调节浏览/点赞展示加成、真实点赞积分和活跃权重。虚拟数据与真实积分完全隔离，关闭开关即可恢复只显示真实计数。"
         icon={<ChartLineUp aria-hidden size={18} weight="duotone" className="text-primary" />}

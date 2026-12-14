@@ -16,6 +16,9 @@ for (const width of [320, 390, 768, 1440]) {
     const directory = page.getByRole("region", { name: "导师目录" });
     const cards = directory.getByRole("article");
     await expect(cards).toHaveCount(2);
+    await expect(cards.first().getByText("已开放下单")).toBeVisible();
+    await expect(cards.last().getByText("暂未开放下单")).toBeVisible();
+    await expect(cards.last().getByRole("link", { name: /查看方案/ })).toHaveAttribute("href", /mentors\/55555555-/);
     await expect(directory.getByText("88 USDT 起")).toBeVisible();
     await expect(cards.first().getByText("服务 30 天 · 每周可提问 3 次")).toBeVisible();
     await expect(page.getByRole("link", { name: "对照会员权益" })).toHaveAttribute("href", "/subscribe");
@@ -28,6 +31,9 @@ for (const width of [320, 390, 768, 1440]) {
     if (width >= 640) {
       expect(first!.y).toBeCloseTo(second!.y);
       expect(second!.x).toBeGreaterThan(first!.x);
+      const firstPrice = await cards.first().getByText("88 USDT 起").boundingBox();
+      const secondPrice = await cards.last().getByText("128 USDT 起").boundingBox();
+      expect(secondPrice!.y).toBeCloseTo(firstPrice!.y, 0);
       if (width >= 1280) expect(width - second!.x - second!.width).toBeGreaterThan(280);
     } else {
       expect(second!.y).toBeGreaterThan(first!.y + first!.height);
@@ -36,6 +42,12 @@ for (const width of [320, 390, 768, 1440]) {
     await link.focus();
     await expect(link).toBeFocused();
     await expect(page.getByText("导师服务直接结算，到账后由导师确认")).toBeVisible();
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width <= 768) {
+      const enlarged = await cards.first().boundingBox();
+      expect((await cards.last().boundingBox())!.y).toBeGreaterThan(enlarged!.y + enlarged!.height);
+    }
     expect(errors).toEqual([]);
   });
 }

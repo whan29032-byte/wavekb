@@ -42,7 +42,7 @@ export function BookSearch({ bookId, items, placeholder = "搜索本书章节、
   }
 
   return (
-    <section role="search" className="grid gap-3 border-y py-5" aria-labelledby={`${bookId}-search-title`}>
+    <section id="book-search" tabIndex={-1} role="search" className="grid scroll-mt-24 gap-3 border-y py-5" aria-labelledby={`${bookId}-search-title`}>
       <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
         <div className="grid gap-2">
           <Label id={`${bookId}-search-title`} htmlFor={`${bookId}-search`} className="text-sm font-semibold">搜索本书</Label>

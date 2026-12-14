@@ -21,7 +21,7 @@ it("publishes an installable Academy City standalone manifest", async () => {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    theme_color: "#faf8ff",
+    theme_color: "#f6f9fc",
   });
   expect(manifest?.icons).toEqual(expect.arrayContaining([
     expect.objectContaining({ sizes: "192x192", type: "image/png" }),

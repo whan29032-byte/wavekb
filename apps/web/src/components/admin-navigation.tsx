@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useId, useRef, useState } from "react";
+import { useMediaQuery } from "./use-media-query";
 import { usePathname } from "next/navigation";
-import { Certificate, ChartBar, ChartLineUp, Coins, Cpu, GraduationCap, ListMagnifyingGlass, Pulse, ShieldCheck, Storefront, Users } from "@phosphor-icons/react";
+import { CaretDown, Certificate, ChartBar, ChartLineUp, Coins, Cpu, GraduationCap, ListMagnifyingGlass, Pulse, ShieldCheck, Storefront, Users } from "@phosphor-icons/react";
 
 const items = [
   { href: "/admin/analytics", label: "运营分析", copy: "流量、互动与转化", icon: ChartBar },
@@ -20,8 +22,17 @@ const items = [
 
 export function AdminNavigation({ actorName }: { actorName: string }) {
   const pathname = usePathname();
+  return <AdminMenu key={pathname} pathname={pathname} actorName={actorName} />;
+}
+
+function AdminMenu({ pathname, actorName }: { pathname: string | null; actorName: string }) {
+  const compact = useMediaQuery("(width < 64rem)");
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const selected = items.find(({ href }) => pathname === href || pathname?.startsWith(`${href}/`));
   return (
-    <aside className="academy-admin-shell__rail grid min-w-0 content-start gap-4 border-b border-border bg-surface p-4 lg:border-r lg:border-b-0 lg:p-5">
+    <aside className="academy-admin-shell__rail grid min-w-0 content-start gap-2 border-b border-border bg-surface px-4 py-2 lg:border-r lg:border-b-0 lg:p-5">
       <Link href="/admin/users" className="flex min-h-11 min-w-0 items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-control bg-primary-selected text-primary">
           <ShieldCheck aria-hidden size={19} weight="duotone" />
@@ -31,16 +42,34 @@ export function AdminNavigation({ actorName }: { actorName: string }) {
           <span className="block text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{actorName}</span>
         </span>
       </Link>
-      <nav aria-label="后台导航" className="academy-admin-shell__nav grid gap-2">
+      <button
+        type="button" ref={toggle} aria-controls={menuId} aria-expanded={expanded}
+        className="academy-admin-shell__toggle flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-control border border-border-strong bg-background px-3 py-2 text-sm font-semibold lg:hidden"
+        onClick={() => setExpanded(!expanded)}
+      >
+        <span className="min-w-0 text-start [overflow-wrap:anywhere]">{selected?.label ?? "后台导航"}</span>
+        <span className="inline-flex items-center gap-1 text-primary">切换栏目<CaretDown aria-hidden size={16} /></span>
+      </button>
+      <nav
+        id={menuId} aria-label="后台导航"
+        className={`academy-admin-shell__nav ${compact && !expanded ? "hidden" : "grid"} gap-1`}
+        onKeyDown={(event) => {
+          if (compact && expanded && event.key === "Escape") {
+            event.preventDefault();
+            setExpanded(false);
+            toggle.current?.focus();
+          }
+        }}
+      >
         {items.map(({ href, label, copy, icon: Icon }) => {
-          const active = pathname === href || pathname?.startsWith(`${href}/`);
+          const active = selected?.href === href;
           return (
             <Link
               key={href}
               href={href}
               prefetch={href === "/admin/analytics" ? false : undefined}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-11 min-w-0 items-start gap-2 rounded-control border px-3 py-2.5 text-sm transition-colors ${active ? "border-primary/20 bg-primary-selected" : "border-transparent hover:border-border hover:bg-surface-subtle"}`}
+              className={`flex min-h-11 min-w-0 items-start gap-2 rounded-control border px-3 py-2 text-sm transition-colors ${active ? "border-primary/20 bg-primary-selected" : "border-transparent hover:border-border hover:bg-surface-subtle"}`}
             >
               <Icon aria-hidden size={18} className="mt-0.5 shrink-0 text-primary" />
               <span className="min-w-0 [overflow-wrap:anywhere]">

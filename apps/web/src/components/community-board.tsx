@@ -1,10 +1,13 @@
 import Link from "next/link";
-import { ArrowUpRight, CaretDown, PencilSimpleLine, X } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, ArrowUpRight, CaretDown, PencilSimpleLine, X } from "@phosphor-icons/react/dist/ssr";
 import { BOARDS, COMMUNITY_NAV_BOARD_SLUGS, type BoardSlug, type CommunityPost } from "@wavekb/domain";
 import { Button, PageHeader } from "@wavekb/ui";
 import { EmptyBoard } from "./empty-board";
 import { HomeGlyph } from "./home-glyph";
 import { Pagination } from "./pagination";
+import { WavePlot } from "./wave-plot";
+import { featuredQuestions } from "@/lib/knowledge/featured-questions";
+import { casePath } from "@/lib/knowledge/wave-example";
 import { PostCard } from "./post-card";
 import type { PostPreview } from "./post-card-preview";
 import layout from "@/app/community/[board]/board.module.css";
@@ -51,7 +54,7 @@ function BoardPicker({ board }: { board: BoardSlug }) {
 function BoardNavigation({ board }: { board: BoardSlug }) {
   return (
     <nav className={styles.navigation} aria-labelledby="board-navigation-title">
-      <h2 id="board-navigation-title" className="sr-only text-sm text-muted-foreground lg:not-sr-only lg:px-3">社区板块</h2>
+      <h2 id="board-navigation-title" className="sr-only">社区板块</h2>
       <ul className={layout.boardLinks}>
         {COMMUNITY_NAV_BOARD_SLUGS.map((slug) => (
           <li key={slug} className="min-w-0">
@@ -66,6 +69,29 @@ function BoardNavigation({ board }: { board: BoardSlug }) {
   );
 }
 
+function BoardStudy() {
+  return (
+    <aside className={styles.study} aria-label="波浪理论练习">
+      <Link href={casePath} prefetch={false} className={styles.exercise}>
+        <span>读图练习</span>
+        <h2 className="type-editorial">锯齿还是平台？</h2>
+        <WavePlot compact />
+        <span>标出 A、B 两点，验证回撤 <ArrowRight aria-hidden size={18} /></span>
+      </Link>
+      <nav aria-label="查阅波浪规则">
+        <h2 className="type-editorial text-xl">对照规则</h2>
+        {featuredQuestions.filter(({ id }) => `/knowledge/questions/${id}` !== casePath).map(({ id, title, detail }) => (
+          <Link key={id} href={`/knowledge/questions/${id}`} prefetch={false}>
+            <span>{title}<small>{detail}</small></span>
+            <ArrowUpRight aria-hidden size={16} />
+          </Link>
+        ))}
+        <Link href="/knowledge#knowledge-search" prefetch={false}>搜索其他规则 <ArrowRight aria-hidden size={16} /></Link>
+      </nav>
+    </aside>
+  );
+}
+
 type BoardProps = {
   board: BoardSlug;
   configured: boolean;
@@ -77,13 +103,14 @@ type BoardProps = {
 
 export function CommunityBoard({ board, entries, total, page, hasNext, configured }: BoardProps) {
   const boardPath = `/community/${board}`;
+  const withPictures = entries.filter(({ post }) => post.post_images.length > 0).length;
   const pastEnd = configured && page > 1 && !entries.length;
   return (
-    <main className="mx-auto grid max-w-6xl min-w-0 gap-4 px-4 py-6 md:gap-7 md:px-6 md:py-10">
+    <main className={layout.page}>
       <PageHeader
         title={BOARDS[board].title}
         description={BOARDS[board].description}
-        className="pb-4 md:pb-6"
+        className={styles.heading}
         actions={configured && <>
           {(entries.length > 0 || pastEnd) && (
             <Button asChild>
@@ -93,17 +120,23 @@ export function CommunityBoard({ board, entries, total, page, hasNext, configure
           <BoardPicker board={board} />
         </>}
       />
+      <BoardNavigation board={board} />
       <div className={layout.workspace}>
-        <BoardNavigation board={board} />
-        <section className="grid min-w-0 content-start gap-3" aria-labelledby="board-feed-title">
-          <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <section key={`${board}/${page}`} className={styles.posts} aria-labelledby="board-feed-title">
+          <header className={styles.toolbar}>
             <h2 id="board-feed-title" className="type-heading text-lg">最新帖子</h2>
-            {total > 0 && <p className="text-sm tabular-nums text-muted-foreground">{total.toLocaleString("zh-CN")} 篇帖子</p>}
+            {total > 0 && <p>{total.toLocaleString("zh-CN")} 篇帖子</p>}
+            {withPictures > 0 && withPictures < entries.length && (
+              <label>
+                <input type="checkbox" aria-controls="board-feed" />
+                本页只看有图帖（{withPictures}）
+              </label>
+            )}
           </header>
           {entries.length ? (
-            <ol role="list" className={layout.feed} aria-label={`${BOARDS[board].title}的帖子`}>
+            <ol id="board-feed" role="list" className={layout.feed} aria-label={`${BOARDS[board].title}的帖子`}>
               {entries.map(({ post, previews }) => (
-                <li key={post.id} className="min-w-0">
+                <li key={post.id} className="min-w-0" data-has-picture={post.post_images.length > 0}>
                   <PostCard post={post} withinBoard previews={previews} />
                 </li>
               ))}
@@ -113,6 +146,7 @@ export function CommunityBoard({ board, entries, total, page, hasNext, configure
             <Pagination page={page} hasNext={hasNext} pathname={boardPath} />
           )}
         </section>
+        <BoardStudy />
       </div>
     </main>
   );

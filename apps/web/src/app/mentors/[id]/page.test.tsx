@@ -8,6 +8,7 @@ vi.mock("@/components/mentor-checkout", () => ({
 vi.mock("@/lib/auth/dal", () => ({ getCurrentUser: boundary.actor }));
 vi.mock("@/lib/mentor/server-repository", () => ({
   getMentorDetail: boundary.detail,
+  mentorAvailability: vi.fn(async () => ({ mentor: "open" })),
   listMentorPaymentMethods: boundary.payments,
   listMyMentorAccess: boundary.access,
   isAcademyCourseOfferAvailable: boundary.available,
@@ -15,6 +16,7 @@ vi.mock("@/lib/mentor/server-repository", () => ({
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("not found"); } }));
 
 import MentorDetailPage from "./page";
+import { mentorAvailability } from "@/lib/mentor/server-repository";
 
 beforeEach(() => {
   boundary.checkout.mockReset(); boundary.detail.mockReset(); boundary.payments.mockReset(); boundary.access.mockReset();
@@ -71,4 +73,14 @@ it("blocks stale course checkout without switching to the first mentor offer", a
   expect(screen.getByRole("alert").textContent).toContain("该导师已不可选");
   expect(screen.getByRole("link", { name: "返回课程目录" }).getAttribute("href")).toBe("/subscribe?tab=courses");
   expect(boundary.checkout).toHaveBeenCalledWith(expect.objectContaining({ courseId: course, initialOfferId: undefined, offers: [] }));
+});
+
+it("keeps terms and an existing-service path but no checkout prompt for a closed public offer", async () => {
+  vi.mocked(mentorAvailability).mockResolvedValueOnce({ mentor: "closed" });
+  render(await MentorDetailPage({ params: Promise.resolve({ id: "mentor" }) }));
+  expect(screen.getByText(/暂未开放下单/)).toBeDefined();
+  expect(screen.getByRole("heading", { name: "有效课程" })).toBeDefined();
+  expect(screen.getByRole("link", { name: "我的辅导" }).getAttribute("href")).toBe("/tutoring");
+  expect(boundary.checkout).not.toHaveBeenCalled();
+  expect(boundary.payments).not.toHaveBeenCalled();
 });

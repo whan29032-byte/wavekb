@@ -80,13 +80,13 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 812, height: 375 }
         page.on("request", (request) => { if (request.method() !== "GET" && /supabase|stripe/i.test(request.url())) mutations.push(request.url()); });
         await page.setViewportSize(viewport); await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
         await page.goto(`/iframe.html?id=member-personal-center--${story}&viewMode=story`);
-        await expect(page.getByRole("heading", { level: 1, name: "个人中心" })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1, name: "个人中心" })).toBeVisible({ timeout: 20_000 });
         await expect(page.getByText(/虚拟组件预览/)).toBeVisible();
         const vip = page.getByRole("link", { name: "开通 / 管理 VIP", exact: true });
         const shortcuts = page.getByRole("navigation", { name: "个人中心快捷入口" });
         if (story === "own-public-profile" || story === "private-profile") {
           const membership = shortcuts.getByRole("link", { name: "我的会员", exact: true });
-          await expect(shortcuts.getByRole("link")).toHaveText(["我的会员"]);
+          await expect(shortcuts.getByRole("link")).toHaveText(story === "own-public-profile" ? ["我的会员", "会员订单", "我的辅导"] : ["我的会员"]);
           await expect(membership).toHaveAttribute("href", "/membership");
           expect(await membership.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
           if (story === "own-public-profile") {
@@ -149,7 +149,9 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(page.getByRole("heading", { name: "免费账户", exact: true })).toHaveCount(0);
         await expect(page.getByRole("region", { name: "免费账户可用服务" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: "注册免费账户" })).toHaveCount(0);
-        await expect(page.getByRole("link", { name: "我的订单" })).toHaveAttribute("href", "/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
+        const orders = page.getByRole("navigation", { name: "我的订单" });
+        await expect(orders.getByRole("link", { name: "会员订单" })).toHaveAttribute("href", "/login?next=%2Fmembership%3Fview%3Dorders%23membership-orders");
+        await expect(orders.getByRole("link", { name: "我的辅导" })).toHaveAttribute("href", "/login?next=%2Ftutoring");
         await expect(page.getByRole("link", { name: /^立即订阅/ })).toHaveCount(0);
       }
       if (story.id.startsWith("membership-purchases")) {

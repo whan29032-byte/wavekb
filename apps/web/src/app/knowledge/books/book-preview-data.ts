@@ -13,13 +13,15 @@ function previewImage(path: string) {
   return readingImageUrl(original) ?? original;
 }
 
-function previewSource(book: KnowledgeBookCatalogEntry, data: KnowledgeData): { count: number; read: (start: number) => PreviewPage[] } {
+function previewSource(book: KnowledgeBookCatalogEntry, data: KnowledgeData): { count: number; firstPageNumber?: number; read: (start: number) => PreviewPage[] } {
   if (book.kind === "extension") {
     const pages = book.source.text_pages;
     // The original cover is already rendered by the closed book.
     const offset = book.role === "core" && pages[0]?.page === 1 ? 1 : 0;
     return {
       count: pages.length - offset,
+      // Present printed page numbers only for consecutive pages. Units use their list position.
+      firstPageNumber: pages.every((page, index) => page.page === pages[0].page + index) ? pages[offset]?.page : undefined,
       read(start) {
         return pages.slice(offset + start, offset + start + PAGES_PER_SPREAD).map((page) => ({
           label: `第 ${page.page} 页`,
@@ -63,6 +65,8 @@ export function getShelfBook(book: KnowledgeBookCatalogEntry, data: KnowledgeDat
     cover: previewImage(book.coverPath),
     edition: book.edition,
     href: book.href,
+    totalPages: source.count,
+    firstPageNumber: source.firstPageNumber,
     totalSpreads: Math.ceil(source.count / PAGES_PER_SPREAD),
     pages: source.read(0),
   };

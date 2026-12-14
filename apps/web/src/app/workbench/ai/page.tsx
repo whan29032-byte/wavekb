@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "AI 模型" };
 export default async function WorkbenchAiPage() {
   await requireActiveMember("/workbench/ai");
   return (
-    <main className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:px-6 md:py-14">
+    <main className="academy-page">
       <Link href="/workbench" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"><ArrowLeft aria-hidden size={17} />返回交易工作台</Link>
       <PageHeader
         eyebrow="AI 控制中心"

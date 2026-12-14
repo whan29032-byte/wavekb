@@ -2,12 +2,15 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { ReadingPriorityLink as Link } from "@/components/reading-priority-link";
-import { ArrowDown, ArrowRight } from "@phosphor-icons/react/dist/ssr";
+import { ArrowDown, ArrowRight, ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { knowledgeData } from "@wavekb/knowledge";
-import { Button, PageHeader } from "@wavekb/ui";
+import { Button } from "@wavekb/ui";
 import { SiteGlyph } from "@/components/home-glyph";
 import { KnowledgeExplorer } from "@/components/knowledge-explorer";
-import { getKnowledgeBookCatalog, UNIT_BOOK_ID } from "@/lib/knowledge/book-catalog";
+import { originalBookGuide } from "@/lib/knowledge/reading-guide";
+import { featuredQuestions } from "@/lib/knowledge/featured-questions";
+import styles from "./knowledge.module.css";
+import { getKnowledgeBookCatalog, SOURCE_BOOK_ID, UNIT_BOOK_ID } from "@/lib/knowledge/book-catalog";
 import { publicMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = publicMetadata({
@@ -26,46 +29,62 @@ export default function KnowledgePage() {
   const unitBook = `/knowledge/books/${UNIT_BOOK_ID}`;
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 md:px-6 md:py-12">
-      <PageHeader
-        title="知识库"
-        description="检索波浪理论的规则与案例，按原书版次和页码核对证据。"
-        actions={<Button asChild><Link href="/knowledge/ask"><SiteGlyph kind="question" size={18} />知识问答<ArrowRight aria-hidden size={16} /></Link></Button>}
-        className="pb-4 md:pb-5"
-      />
-
-      <nav aria-label="知识库索引" className="-mt-3 flex flex-wrap gap-x-2">
-        <Button asChild variant="ghost"><a href="#book-shelf">按书查阅 <ArrowDown aria-hidden size={16} /></a></Button>
-        <Button asChild variant="ghost"><a href={`${unitBook}?section=questions#core-questions`}><SiteGlyph kind="question" size={17} />按问题查阅</a></Button>
-        <Button asChild variant="ghost"><a href={`${unitBook}?section=chapters#core-chapters`}><SiteGlyph kind="source" size={17} />按章节查阅</a></Button>
-      </nav>
+    <main className={styles.page}>
+      <header className={styles.heading}>
+        <h1 className="type-editorial text-title">知识库</h1>
+        <nav aria-label="知识库索引">
+          <a href="#book-shelf">按书查阅 <ArrowDown aria-hidden size={15} /></a>
+          <Link prefetch={false} href={`${unitBook}?section=questions#core-questions`}>按问题查阅</Link>
+          <Link prefetch={false} href={`${unitBook}?section=chapters#core-chapters`}>按章节查阅</Link>
+        </nav>
+        <Button asChild variant="outline"><Link href="/knowledge/ask"><SiteGlyph kind="question" size={18} />知识问答</Link></Button>
+      </header>
 
       <KnowledgeExplorer />
 
-      <section id="book-shelf" tabIndex={-1} className="grid min-w-0 scroll-mt-24 gap-3" aria-labelledby="book-shelf-title">
-        <header className="flex flex-wrap items-center justify-between gap-3">
+      <section id="book-shelf" tabIndex={-1} className={styles.shelf} aria-labelledby="book-shelf-title">
+        <header>
           <h2 id="book-shelf-title" className="type-editorial text-heading">选择一本书</h2>
-          <Button asChild variant="outline"><Link href="/knowledge/books"><SiteGlyph kind="library" size={17} />浏览图书馆</Link></Button>
+          <Link href="/knowledge/books" prefetch={false}>浏览图书馆 <ArrowUpRight aria-hidden size={16} /></Link>
         </header>
-        <ul role="list" className="divide-y divide-border border-y border-border">
+        <ul role="list">
           {books.map((book) => (
             <li key={book.id}>
-              <Link href={book.href} className="group grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[clamp(.5rem,2vw,1rem)] rounded-control px-2 py-3 hover:bg-surface-subtle">
-                <div className="relative aspect-[.71] w-[min(3rem,15vw)] overflow-hidden rounded-control border border-border bg-surface-subtle">
-                  <Image src={assetUrl(book.coverPath)} alt={`${book.title}封面`} fill sizes="(max-width: 319px) 15vw, 3rem" className="object-contain" />
+              <Link href={book.href} prefetch={false} className={styles.book}>
+                <div className={styles.cover}>
+                  <Image src={assetUrl(book.coverPath)} alt={`${book.title}封面`} fill sizes="(max-width: 640px) 15vw, 68px" className="object-contain" />
                 </div>
-                <div className="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
-                  <h3 className="type-editorial text-base group-hover:text-primary sm:text-lg">{book.title}</h3>
-                  <p className="text-sm leading-relaxed text-muted-foreground tabular-nums">
-                    {book.edition} · {book.itemCount} {book.itemLabel}
-                  </p>
+                <div>
+                  <p className={styles.meta}>{book.label} <span>·</span> {book.itemCount} {book.kind === "core" ? book.itemLabel : "页"}</p>
+                  <h3 className="type-editorial">{book.title}</h3>
                 </div>
-                <ArrowRight aria-hidden size={16} className="text-muted-foreground group-hover:text-primary" />
+                <ArrowRight aria-hidden size={17} />
               </Link>
             </li>
           ))}
         </ul>
       </section>
+
+      <aside className={styles.guide} aria-label="阅读推荐">
+        <section>
+          <h2 className="type-editorial text-heading">从问题学起</h2>
+          {featuredQuestions.map((question, i) => (
+            <Link key={question.id} prefetch={false} href={`/knowledge/questions/${question.id}`}>
+              <span className={styles.number}>{String(i + 1).padStart(2, "0")}</span>
+              <span>{question.title}<small>{question.detail}</small></span>
+              <ArrowUpRight size={16} aria-hidden />
+            </Link>
+          ))}
+        </section>
+        <nav aria-label="原书重点页">
+          <h2 className="type-editorial text-heading">原书导读 <small>第 11 版</small></h2>
+          {originalBookGuide.map(entry => (
+            <Link prefetch={false} key={entry.page} href={`/knowledge/books/${SOURCE_BOOK_ID}#page-${entry.page}`}>
+              <span>{entry.title}</span><small>{entry.page} 页</small>
+            </Link>
+          ))}
+        </nav>
+      </aside>
     </main>
   );
 }

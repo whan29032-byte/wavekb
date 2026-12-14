@@ -10,10 +10,11 @@ const MIGRATIONS = [
   "202611270003_public_strategy_snapshots.sql",
   "202611270004_public_strategy_publish.sql",
   "202611270005_strategy_marker_comments.sql",
+  "202612140001_restore_public_trading_equity.sql",
 ];
 // The exact trading subset still has its own review gate. Runtime compares
-// the whole deployment marker, including the later Academy transaction.
-const SCHEMA_VERSION = "202611290007";
+// the whole deployment marker, including the public equity restoration after Academy.
+const SCHEMA_VERSION = "202612140001";
 const PROVIDERS = ["binance", "okx", "bybit", "bitget", "exness"];
 const FLAG_BY_PROVIDER = {
   binance: "TRADING_PROVIDER_BINANCE_ENABLED",
@@ -96,7 +97,7 @@ function read(root, relative) {
 export function inspectTradingReleaseFiles(root) {
   const migrationDirectory = path.join(root, "supabase", "migrations");
   const migrations = fs.readdirSync(migrationDirectory)
-    .filter((name) => /^202611(?:24000[12]|2700\d{2})_.*\.sql$/.test(name))
+    .filter((name) => /^(?:202611(?:24000[12]|2700\d{2})|202612140001)_.*\.sql$/.test(name))
     .sort();
   invariant(migrations.length === MIGRATIONS.length, "the trading release migrations must match the reviewed list");
   for (const [index, name] of MIGRATIONS.entries()) {

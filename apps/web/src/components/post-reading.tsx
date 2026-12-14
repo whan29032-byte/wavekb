@@ -32,51 +32,55 @@ export function PostReading({ post, images, charts, media, engagement, ownerActi
 
   return (
     <main className={styles.reader}>
-      <article className={styles.article} aria-labelledby="post-title">
+      <article className={styles.article} aria-labelledby="post-title" data-indexed={hasFigure || Boolean(media) || hasUpdates || undefined}>
         <header className={styles.header}>
           <Link href={boardPath} className={styles.back}><ArrowLeft aria-hidden size={17} />返回{board}</Link>
-          <h1 id="post-title" className="type-editorial text-title">{post.title}</h1>
+          <h1 id="post-title" tabIndex={-1} className="type-editorial text-title">{post.title}</h1>
           <div className={styles.byline}>
             <ResearchAuthor profile={post.profiles} createdAt={post.created_at} updatedAt={post.updated_at} />
             <div className={styles.engagement}>{engagement}</div>
           </div>
-          <nav aria-label="帖子导航" className={styles.shortcuts}>
-            {(hasFigure || Boolean(media)) && <a href="#post-evidence"><HomeGlyph kind="analysis" size={18} />查看证据</a>}
-            {hasFigure && <a href="#post-body"><HomeGlyph kind="source" size={18} />阅读正文</a>}
-            {hasUpdates && <a href="#post-review"><HomeGlyph kind="replay" size={18} />观点追踪</a>}
-            <a href="#post-discussion"><HomeGlyph kind="discussion" size={18} />查看评论</a>
-          </nav>
         </header>
+        <nav aria-label="帖子导航" className={styles.shortcuts}>
+          <span className={styles.indexTitle}>本文目录</span>
+          {(hasFigure || Boolean(media)) && <a href="#post-evidence"><HomeGlyph kind="analysis" size={18} />查看证据</a>}
+          {(hasFigure || Boolean(media) || hasUpdates) && <a href="#post-body"><HomeGlyph kind="source" size={18} />阅读正文</a>}
+          {hasUpdates && <a href="#post-review"><HomeGlyph kind="replay" size={18} />观点追踪</a>}
+          <a href="#post-discussion"><HomeGlyph kind="discussion" size={18} />查看评论</a>
+          <a className={styles.return} href="#post-title">回到标题 ↑</a>
+        </nav>
 
-        {hasFigure && (
-          <section id="post-evidence" tabIndex={-1} className={styles.evidence} aria-label="研究证据">
-            {images.length ? (
-              <section aria-labelledby="post-images-title">
-                <h2 id="post-images-title" className="sr-only">研究图表</h2>
-                <ResearchLightbox assets={images} className={styles.gallery} />
-                <p className={styles.hint}>点击图片可放大或查看原图。</p>
-              </section>
-            ) : charts}
-          </section>
-        )}
+        <div className={styles.content}>
+          {hasFigure && (
+            <section id="post-evidence" tabIndex={-1} className={styles.evidence} aria-label="研究证据">
+              {images.length ? (
+                <section aria-labelledby="post-images-title">
+                  <h2 id="post-images-title" className="sr-only">研究图表</h2>
+                  <ResearchLightbox assets={images} className={styles.gallery} />
+                  <p className={styles.hint}>点击图片可放大或查看原图。</p>
+                </section>
+              ) : charts}
+            </section>
+          )}
 
-        <section id="post-body" className={styles.body} tabIndex={-1} aria-label="正文观点">
-          <ResearchBody body={post.body} />
-        </section>
-        {count && (
-          <section className={styles.comparison} aria-labelledby="post-comparison">
-            <h2 className="type-heading text-lg" id="post-comparison">同图不同数浪 · 教学示意图</h2>
-            <WaveComparison author={count} />
+          <section id="post-body" className={styles.body} tabIndex={-1} aria-label="正文观点">
+            <ResearchBody body={post.body} />
           </section>
-        )}
-        {images.length > 0 && charts}
-        {media && <div id={!hasFigure ? "post-evidence" : undefined} tabIndex={-1} className={styles.column}>{media}</div>}
-        {ownerActions && <div className={styles.column}>{ownerActions}</div>}
-        {(hasUpdates || timelineActorId) && (
-          <div id="post-review" className={styles.column} tabIndex={-1}>
-            <ResearchTimeline postId={post.id} createdAt={post.created_at} nodes={post.timeline_nodes} author={post.profiles} actorId={timelineActorId} />
-          </div>
-        )}
+          {count && (
+            <section className={styles.comparison} aria-labelledby="post-comparison">
+              <h2 className="type-heading text-lg" id="post-comparison">同图不同数浪 · 教学示意图</h2>
+              <WaveComparison author={count} />
+            </section>
+          )}
+          {images.length > 0 && charts}
+          {media && <div id={!hasFigure ? "post-evidence" : undefined} tabIndex={-1} className={styles.column}>{media}</div>}
+          {ownerActions && <div className={styles.column}>{ownerActions}</div>}
+          {(hasUpdates || timelineActorId) && (
+            <div id="post-review" className={styles.column} tabIndex={-1}>
+              <ResearchTimeline postId={post.id} createdAt={post.created_at} nodes={post.timeline_nodes} author={post.profiles} actorId={timelineActorId} />
+            </div>
+          )}
+        </div>
       </article>
       <div id="post-discussion" tabIndex={-1} className={styles.discussion}>{children}</div>
       <div className={styles.end}>

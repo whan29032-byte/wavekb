@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import type { KnowledgeData } from "@wavekb/knowledge";
 
@@ -138,4 +139,128 @@ test("original-book search reaches real text and page controls retain image-only
   await expect(page.locator("#page-320")).toContainText("本页无可提取文字，请查看原页。");
   await expect(page.locator('#page-320 [data-original-source-page="320"]')).toHaveCount(1);
   await expect(navigation.getByRole("link", { name: /生成 · 第/ })).toHaveCount(7);
+});
+
+test("reflow, original breaks and larger type keep the selected page under the toolbar", async ({ page }) => {
+  await page.goto(`${path}#page-31`);
+  await locatedPage(page, 31);
+  const leaf = page.locator("#page-31");
+  const line = leaf.locator("p > span").first();
+  const controls = page.getByRole("group", { name: "正文排版" });
+  await expect(controls).toBeInViewport({ ratio: 1 });
+  await expect(line).toHaveCSS("white-space", "normal");
+  const top = (await leaf.boundingBox())!.y;
+  const size = await line.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  await controls.getByRole("button", { name: "大字" }).click();
+  expect(await line.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(size);
+  await expect.poll(async () => Math.abs((await leaf.boundingBox())!.y - top)).toBeLessThan(3);
+  await controls.getByRole("button", { name: "原换行" }).click();
+  await expect(line).toHaveCSS("white-space", "pre-line");
+  await expect.poll(async () => Math.abs((await leaf.boundingBox())!.y - top)).toBeLessThan(3);
+  await controls.getByRole("button", { name: "大字" }).click();
+  await controls.getByRole("button", { name: "原换行" }).click();
+  await expect.poll(async () => Math.abs((await leaf.boundingBox())!.y - top)).toBeLessThan(3);
+  await controls.getByRole("link", { name: "页码导航" }).click();
+  await expect(page.getByRole("navigation", { name: "本书导航" })).toBeFocused();
+});
+
+test("390px direct pointer presses on the sticky text controls keep the current page stable", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("link", { name: "从第一章读起" }).click();
+  await locatedPage(page, 31);
+  const leaf = page.locator("#page-31");
+  const top = (await leaf.boundingBox())!.y;
+  const bar = page.getByRole("group", { name: "正文排版" });
+  expect(top).toBeGreaterThanOrEqual(await bar.evaluate(el => el.getBoundingClientRect().bottom));
+  for (const [name, pressed] of [["大字", true], ["原换行", true], ["大字", false], ["原换行", false]] as const) {
+    const control = bar.getByRole("button", { name });
+    const bounds = (await control.boundingBox())!;
+    const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+    // Click the existing screen position without a locator scrolling the sticky bar into view.
+    if (testInfo.project.use.hasTouch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    await expect(control).toHaveAttribute("aria-pressed", String(pressed));
+    await expect.poll(async () => Math.abs((await leaf.boundingBox())!.y - top)).toBeLessThan(3);
+  }
+});
+
+test("chapter links use genuine title leaves, follow the reader and retain history", async ({ page }, testInfo) => {
+  const mobile = Boolean(testInfo.project.use.hasTouch);
+  const width = mobile ? 390 : 1440;
+  await page.setViewportSize({ width, height: mobile ? 844 : 900 });
+  const captures = process.env.READER_CAPTURE_DIR;
+  const capture = async (name: string) => {
+    if (captures) await page.screenshot({ path: join(captures, `${name}-${width}.png`), animations: "disabled", scale: "css" });
+  };
+  const requests: string[] = [];
+  page.on("request", request => { if (new URL(request.url()).pathname.endsWith("/library-index")) requests.push(request.url()); });
+  await page.goto("/knowledge");
+  const shelf = page.getByRole("region", { name: "选择一本书" });
+  const recommended = page.getByRole("complementary", { name: "阅读推荐" });
+  await expect(shelf.getByRole("link", { name: /封面/ })).toHaveCount(4);
+  await expect(recommended.getByRole("link", { name: /第一章/ })).toHaveAttribute("href", `${path}#page-31`);
+  await expect(recommended.getByRole("link", { name: /平台形/ })).toHaveAttribute("href", `${path}#page-60`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  if (mobile) expect((await shelf.boundingBox())!.y).toBeLessThan((await recommended.boundingBox())!.y);
+  else expect((await shelf.boundingBox())!.x + (await shelf.boundingBox())!.width).toBeLessThan((await recommended.boundingBox())!.x);
+  expect(requests).toEqual([]);
+  await expect(page.getByRole("searchbox")).toBeEnabled();
+  const covers = shelf.getByRole("img", { name: /封面/ });
+  if (captures) {
+    // Scroll the shelf into view so lazy covers below the mobile fold can start.
+    await covers.last().scrollIntoViewIfNeeded();
+    await expect.poll(() => covers.evaluateAll(items => items.filter(item => (item as HTMLImageElement).naturalWidth > 0).length)).toBe(4);
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+  await capture("catalog");
+  await shelf.getByRole("link", { name: /封面/ }).first().click();
+  const start = page.getByRole("link", { name: "从第一章读起", exact: true });
+  await expect(start).toHaveAttribute("href", "#page-31");
+  if (captures) await expect.poll(() => page.locator("[data-book-origin] img").evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await capture("book");
+  await start.click();
+  await locatedPage(page, 31);
+  const rail = page.getByRole("navigation", { name: "原书章节" });
+  const controls = page.getByRole("group", { name: "正文排版" });
+  await expect(controls).toBeInViewport({ ratio: 1 });
+  if (mobile) await expect(rail).toHaveCount(0);
+  else {
+    await expect(rail.getByRole("link", { name: /总体概念/ })).toHaveAttribute("aria-current", "location");
+    await expect(rail.getByRole("progressbar")).toHaveAttribute("value", "31");
+    expect((await rail.boundingBox())!.x + (await rail.boundingBox())!.width).toBeLessThan((await controls.boundingBox())!.x);
+  }
+  const startText = page.locator("#page-31 p > span").first();
+  expect(await startText.innerText()).toContain("博尔顿做了以下开场白");
+  expect((await startText.textContent())!).toContain("博尔顿做\n了以下开场白");
+  await controls.getByRole("button", { name: "原换行" }).click();
+  expect(await startText.innerText()).toContain("博尔顿做\n了以下开场白");
+  await controls.getByRole("button", { name: "原换行" }).click();
+  await capture("reader");
+  if (mobile) {
+    await controls.getByRole("link", { name: "页码导航" }).click();
+    await page.getByText("原书目录 · 8 章").click();
+  }
+  const directory = mobile ? page.getByRole("navigation", { name: "本书导航" }) : rail;
+  const chapters = directory.locator("ol a");
+  await expect(chapters).toHaveCount(8);
+  for (const [index, leaf] of [30, 80, 126, 168, 196, 212, 232, 252].entries()) {
+    const text = book.text_pages.find(item => item.page === leaf)!.text.replace(/\s/g, "");
+    expect(text.startsWith(`第${"一二三四五六七八"[index]}章`)).toBe(true);
+    await expect(chapters.nth(index)).toHaveAttribute("href", `#page-${leaf + 1}`);
+    expect((await chapters.nth(index).textContent())?.replace(/\s/g, "")).toContain(text.slice(3));
+  }
+  await chapters.nth(1).press("Enter");
+  await locatedPage(page, 81);
+  await expect(page.locator("#page-81 h4")).toContainText("波浪构造准则");
+  if (!mobile) {
+    await expect(chapters.nth(1)).toHaveAttribute("aria-current", "location");
+    await page.locator("#page-169").evaluate(element => element.scrollIntoView({ block: "start", behavior: "instant" }));
+    await expect(chapters.nth(3)).toHaveAttribute("aria-current", "location");
+    await expect(page).toHaveURL(/#page-81$/);
+  }
+  await page.goBack();
+  if (mobile) await expect(page.locator("#book-navigation")).toBeFocused();
+  else await locatedPage(page, 31);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });

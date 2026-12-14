@@ -122,7 +122,10 @@ describe("ExchangeAccountManager", () => {
     render(<ExchangeAccountManager actorId="owner" />);
     const first = await screen.findByTestId("exchange-connection-c1");
     const second = screen.getByTestId("exchange-connection-c2");
-    fireEvent.click(within(first).getByRole("button", { name: "加入收益榜" }));
+    const join = within(first).getByRole("button", { name: "加入收益榜" });
+    const disclosure = document.getElementById(join.getAttribute("aria-describedby")!);
+    expect(disclosure?.textContent).toContain("收益率、当前权益和累计盈利");
+    fireEvent.click(join);
     await waitFor(() => expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/exchange/connections/c1/public"));
     fireEvent.click(within(second).getByRole("button", { name: "断开连接" }));
     await waitFor(() => expect(fetchMock.mock.calls[2]?.[0]).toBe("/api/exchange/connections/c2/disconnect"));
