@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { verifyOwnerShortcuts } from "../e2e/profile-acceptance-steps";
 
 async function openProfile(page: Page, story: string) {
   await page.goto(`/iframe.html?id=member-profile-page--${story}&viewMode=story`);
@@ -36,12 +37,7 @@ for (const width of [320, 390, 768, 1440]) {
     await page.keyboard.press("Escape");
     await expect(post).toBeFocused();
     await expect(actions.getByRole("link", { name: "开通 / 管理 VIP" })).toHaveCount(0);
-    const shortcuts = page.getByRole("navigation", { name: "个人中心快捷入口" });
-    await expect(shortcuts.getByRole("link")).toHaveText(["我的会员", "会员订单", "我的辅导"]);
-    await expect(shortcuts.getByRole("link", { name: "我的会员" })).toHaveAttribute("href", "/membership");
-    await expect(shortcuts.getByRole("link", { name: "会员订单" })).toHaveAttribute("href", "/membership?view=orders#membership-orders");
-    await expect(shortcuts.getByRole("link", { name: "我的辅导" })).toHaveAttribute("href", "/tutoring");
-    for (const link of await shortcuts.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await verifyOwnerShortcuts(page);
     if (width === 1440) {
       const edits = (await actions.getByRole("link", { name: "编辑资料" }).boundingBox())!;
       const workspace = (await actions.getByRole("link", { name: "交易工作台" }).boundingBox())!;
