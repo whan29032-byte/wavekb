@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PublicProfile } from "@wavekb/domain";
 
-function missingFunction(error: { code?: string } | null) {
+export function isMissingPublicIdentityFunction(error: { code?: string } | null) {
   return error?.code === "PGRST202" || error?.code === "42883";
 }
 
@@ -13,7 +13,7 @@ export async function loadPublicIdentities(client: Pick<SupabaseClient, "rpc">, 
   if (!ids.length) return [];
   const primary = await client.rpc("get_public_post_profiles", { p_ids: ids });
   if (!primary.error) return ((primary.data ?? []) as PublicProfile[]).filter((row) => ids.includes(row.id));
-  if (!missingFunction(primary.error)) throw primary.error;
+  if (!isMissingPublicIdentityFunction(primary.error)) throw primary.error;
 
   const basic = await client.rpc("get_public_profiles", { p_ids: ids });
   if (basic.error) throw basic.error;
