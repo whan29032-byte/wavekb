@@ -1,4 +1,4 @@
-import { parseKnowledgeBookText } from "@/lib/knowledge/reading-text";
+import { parseKnowledgeBookText, readingEditionText } from "@/lib/knowledge/reading-text";
 import { Fragment } from "react";
 import type { KnowledgeBookIllustration } from "@wavekb/knowledge";
 import { KnowledgeImageViewer } from "@/components/knowledge-image-viewer";
@@ -17,24 +17,37 @@ function softWraps(group: string) {
 }
 
 // Sentence endings, captions and short headings start new lines.
-function flowingParagraph(text: string) {
+function flowingParagraph(text: string, editionPage?: number) {
   const lines = text.split("\n");
   const standalone = (line: string) => /^(?:图|表)\s*\d|^(?:\d+[.、](?!\d)|[一二三四五六七八九十]+、)|^.{1,12}（[\d-]+）$/.test(line);
   const groups: string[] = [];
   lines.forEach((line, i) => {
     const previous = lines[i - 1];
-    if (!previous || /[。！？：][”’）]?$/u.test(previous.trim()) || standalone(previous) || standalone(line) || previous.trim().length < 6) {
+    // A PDF caption can end midway through a term (e.g. page 52).
+    const splitTerm = editionPage && previous && /斜纹?$/.test(previous.trimEnd()) && /^纹?浪/.test(line.trimStart());
+    const newGroup = !previous || /[。！？：][”’）]?$/u.test(previous.trim()) || standalone(previous) || standalone(line) || previous.trim().length < 6;
+    if (newGroup && !splitTerm) {
       groups.push(line);
     } else {
       groups[groups.length - 1] += "\n" + line;
     }
   });
-  return groups.map((group, i) => (
-    <span key={i} className="block [white-space:var(--book-wrap,normal)] not-first:mt-[var(--book-paragraph-gap,.8em)]">{softWraps(group)}</span>
-  ));
+  // ReadingOptions anchors scrolling to p > span. Keep that element visible
+  // in both modes and switch only the text inside it.
+  return groups.map((group, i) => {
+    const reading = editionPage ? readingEditionText(group, editionPage) : group;
+    return (
+      <span key={i} className="block [white-space:var(--book-wrap,normal)] not-first:mt-[var(--book-paragraph-gap,.8em)]">
+        {reading === group ? softWraps(group) : <>
+          <span className="[display:var(--book-reading-term,inline)]">{softWraps(reading)}</span>
+          <span className="[display:var(--book-soft-break,none)]">{group}</span>
+        </>}
+      </span>
+    );
+  });
 }
 
-export function KnowledgeBookText({ text, illustrations = [], reflow = false }: { text: string; illustrations?: KnowledgeBookIllustration[]; reflow?: boolean }) {
+export function KnowledgeBookText({ text, illustrations = [], reflow = false, eleventhEditionPage }: { text: string; illustrations?: KnowledgeBookIllustration[]; reflow?: boolean; eleventhEditionPage?: number }) {
   return (
     <div className="mx-auto grid w-full max-w-[40em] min-w-0 gap-5 text-[length:var(--book-size,1.125rem)] leading-[1.9] text-foreground">
       {parseKnowledgeBookText(text).map((block, index) => {
@@ -69,7 +82,7 @@ export function KnowledgeBookText({ text, illustrations = [], reflow = false }: 
           </div>
         );
         return reflow
-          ? <p key={index} className="[line-break:strict]">{flowingParagraph(block.text)}</p>
+          ? <p key={index} className="[line-break:strict]">{flowingParagraph(block.text, eleventhEditionPage)}</p>
           : <p key={index} className="whitespace-pre-line">{block.text}</p>;
       })}
     </div>

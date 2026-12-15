@@ -1,4 +1,4 @@
-import { PUBLISHED_BOOK_IDS, type KnowledgeIndex } from "../knowledge/index.ts";
+import { knowledgeIndexForVersion, PUBLISHED_BOOK_IDS, type KnowledgeIndex } from "../knowledge/index.ts";
 import { assertWaveChart, type WaveChart } from "./wave-chart.ts";
 
 export const PUBLIC_ANALYSIS_SCHEMA = "wavekb-public-analysis-v1";
@@ -121,7 +121,9 @@ export function publicAnalysisOutput(
     || (value.schema_version !== undefined && value.schema_version !== PUBLIC_ANALYSIS_SCHEMA)) return null;
   const visibility = options.sourceVisibility ?? (value.source_visibility === "private_research" ? "private_research" : "public_books");
   const terms = options.privateSourceTerms ?? [];
-  const version = value.knowledge_version === index.knowledgeVersion ? index.knowledgeVersion : null;
+  const evidence = typeof value.knowledge_version === "string"
+    ? knowledgeIndexForVersion(index, value.knowledge_version) : null;
+  const version = evidence?.knowledgeVersion;
   const scope = record(value.scope) ? value.scope : null;
   const base = {
     schema_version: PUBLIC_ANALYSIS_SCHEMA,
@@ -154,8 +156,8 @@ export function publicAnalysisOutput(
   }
   const publicIds = visibility === "public_books" && version && Array.isArray(value.knowledge_citations)
     ? new Set(value.knowledge_citations.filter((id): id is string => typeof id === "string")) : new Set<string>();
-  const chunks = index.chunks.filter((chunk) => publicIds.has(chunk.chunkId));
-  const books = new Map(index.books.map((book) => [book.bookId, book]));
+  const chunks = evidence?.chunks.filter((chunk) => publicIds.has(chunk.chunkId)) ?? [];
+  const books = new Map(evidence?.books.map((book) => [book.bookId, book]));
   output.knowledge_citations = chunks.map((chunk) => chunk.chunkId);
   // Reconstruct from the approved public artifact. Never trust a model's
   // book_title, source_id, snippet or href, even with a valid-looking book ID.
@@ -198,8 +200,9 @@ export function publicAiJob(value: unknown, index: KnowledgeIndex): RecordValue 
   }
   if (typeof value.status === "string" && JOB_STATUSES.has(value.status)) job.status = value.status;
   if (value.execution_source === "byok" || value.execution_source === "managed") job.execution_source = value.execution_source;
-  if (typeof value.knowledge_version === "string" && HEX.test(value.knowledge_version) && value.knowledge_version === index.knowledgeVersion) {
-    job.knowledge_version = index.knowledgeVersion;
+  if (typeof value.knowledge_version === "string" && HEX.test(value.knowledge_version)
+    && knowledgeIndexForVersion(index, value.knowledge_version)) {
+    job.knowledge_version = value.knowledge_version;
   }
   if (value.error_code !== null && value.error_code !== undefined) {
     job.error_code = value.error_code === "input_context_too_large" ? "input_context_too_large"

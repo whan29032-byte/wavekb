@@ -141,6 +141,58 @@ test("original-book search reaches real text and page controls retain image-only
   await expect(navigation.getByRole("link", { name: /生成 · 第/ })).toHaveCount(7);
 });
 
+test("wedge search and reading mode preserve the original terms and the page 112 correction", async ({ page }) => {
+  await page.goto(path);
+  const search = page.getByRole("search", { name: "搜索本书" });
+  for (const query of ["终结斜纹浪", "终结楔形"]) {
+    await search.getByRole("searchbox").fill(query);
+    await expect(search.locator('a[href="#page-51"] mark')).toHaveText("终结楔形");
+  }
+  await search.locator('a[href="#page-51"]').click();
+  await locatedPage(page, 51);
+  const body = (n: number) => page.locator(`#page-${n} > div`).innerText();
+  for (const [n, term] of [[49, "楔形"], [51, "终结楔形"], [54, "引导楔形"], [309, "楔形"]] as const) {
+    expect(await body(n)).toContain(term);
+  }
+  const stale = await page.locator("#book-text [id^=page-]").evaluateAll((pages) => pages
+    .filter((entry) => /斜\s*纹/.test((entry as HTMLElement).innerText)).map((entry) => entry.id));
+  expect(stale).toEqual([]);
+  expect(await body(52)).toContain("下降楔形");
+  expect((await body(111)).trimEnd()).toMatch(/引导楔形$/);
+  expect((await body(112)).trimStart()).toMatch(/^的浪 2/);
+  expect(await body(112)).toContain("浪 3 必须越过浪 1 的终点");
+  const note = page.locator("#page-112").getByRole("complementary", { name: "编者校注" });
+  await expect(note).toContainText("疑为误植");
+  const original = page.getByRole("button", { name: "原换行" });
+  const heading = page.locator("#page-51 p > span").filter({ hasText: /^6\.终结/ }).first();
+  await heading.evaluate((el) => window.scrollBy({ top: el.getBoundingClientRect().top - 138, behavior: "instant" }));
+  const top = (await heading.boundingBox())!.y;
+  await original.click();
+  await expect.poll(async () => Math.abs((await heading.boundingBox())!.y - top)).toBeLessThan(3);
+  expect(await body(51)).toContain("终结斜纹浪");
+  expect(await body(112)).toContain("浪 3 永远不会运动过浪 1 的终点");
+  await original.click();
+  expect(await body(112)).not.toContain("永远不会运动过浪 1 的终点");
+  await note.getByRole("link", { name: "对照第 44 页" }).click();
+  await locatedPage(page, 44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("at 320px and 200% text the editorial note fits and navigation clears the header", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 860 });
+  await page.goto(`${path}#page-112`);
+  await locatedPage(page, 112);
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  const note = page.locator("#page-112 aside");
+  await note.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  const bar = page.getByRole("group", { name: "正文排版" });
+  await expect(bar).toHaveCSS("position", "static");
+  await note.getByRole("link").focus();
+  await page.keyboard.press("Enter");
+  await locatedPage(page, 44);
+});
+
 test("reflow, original breaks and larger type keep the selected page under the toolbar", async ({ page }) => {
   await page.goto(`${path}#page-31`);
   await locatedPage(page, 31);

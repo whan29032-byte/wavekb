@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { KnowledgeExplorer } from "./knowledge-explorer";
 
@@ -150,7 +150,8 @@ it("restores the selected group, expanded batch and result focus on remount", as
   view.unmount();
   render(<KnowledgeExplorer />);
   const restored = await screen.findByRole("link", { name: /第 18 页/ });
-  expect(document.activeElement).toBe(restored);
+  // The link mounts before the effect that restores focus after the index loads.
+  await waitFor(() => expect(document.activeElement).toBe(restored));
   expect(screen.getByRole("button", { name: /原书页/ }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getAllByRole("link")).toHaveLength(24);
 });

@@ -1,6 +1,6 @@
 ---
 id: core-diagonal
-title: 引导与终结斜纹浪
+title: 引导楔形与终结楔形
 parent: core-motive
 kind: core
 status: verified

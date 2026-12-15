@@ -18,7 +18,8 @@ try {
   fs.cpSync(path.join(gateway, "src"), path.join(stage, "src"), { recursive: true });
   fs.copyFileSync(path.join(gateway, "package.json"), path.join(stage, "package.json"));
   fs.mkdirSync(path.join(stage, "knowledge"));
-  fs.copyFileSync(path.join(gateway, "knowledge/retrieval-index.json"), path.join(stage, "knowledge/retrieval-index.json"));
+  const knowledgeFiles = ["knowledge/retrieval-index.json", "knowledge/retrieval-index-422a1cbd.json.gz"];
+  for (const file of knowledgeFiles) fs.copyFileSync(path.join(gateway, file), path.join(stage, file));
   fs.copyFileSync(path.join(root, "scripts/trading-release-preflight.mjs"), path.join(stage, "release-preflight.mjs"));
   fs.writeFileSync(path.join(stage, "DEPLOYMENT_VERSION"), `${sha}\n`);
 
@@ -26,7 +27,7 @@ try {
   // the workspace package's self-contained runtime entry points at build time.
   const domainDir = path.join(stage, "node_modules/@wavekb/domain");
   fs.mkdirSync(domainDir, { recursive: true });
-  const domainEntries = ["analytics", "community", "trading-review"];
+  const domainEntries = ["analytics", "community", "trading-review", "wave-terms"];
   const exports = { ".": "./index.js" };
   for (const entry of domainEntries) {
     const source = fs.readFileSync(path.join(root, "packages/domain/src", `${entry}.ts`), "utf8");
@@ -49,7 +50,7 @@ try {
     fs.copyFileSync(path.join(openAlgoSource, name), path.join(openAlgoDir, name));
   }
 
-  execFileSync("tar", ["-czf", "release.tar.gz", "package.json", "src", "knowledge/retrieval-index.json", "DEPLOYMENT_VERSION", "release-preflight.mjs", "node_modules"], { cwd: stage, stdio: "inherit" });
+  execFileSync("tar", ["-czf", "release.tar.gz", "package.json", "src", ...knowledgeFiles, "DEPLOYMENT_VERSION", "release-preflight.mjs", "node_modules"], { cwd: stage, stdio: "inherit" });
   fs.copyFileSync(path.join(stage, "release.tar.gz"), path.resolve(output), fs.constants.COPYFILE_EXCL);
 } finally {
   fs.rmSync(stage, { recursive: true, force: true });

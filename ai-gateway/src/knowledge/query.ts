@@ -42,6 +42,8 @@ export function buildKnowledgeQuery(
   for (const [key, raw] of Object.entries(current)) {
     if (!STEP_FIELDS.has(key)) continue;
     const value = bounded(raw, key === "notes" ? 512 : 128);
+    if (key === "pattern" && value === "leading_diagonal") parts.push("引导楔形");
+    if (key === "pattern" && value === "ending_diagonal") parts.push("终结楔形");
     if (value) parts.push(value);
   }
   return parts.join(" ");

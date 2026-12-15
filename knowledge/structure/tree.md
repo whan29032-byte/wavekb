@@ -31,10 +31,10 @@
 
 ### 第一章
 
-- `ewp-guide-diagonal` — 斜纹浪的常见表现
+- `ewp-guide-diagonal` — 楔形的常见表现
 - `ewp-guide-extension` — 延长浪识别与预期
 - `ewp-guide-truncation` — 第五浪缩短
-- `ewp-rule-diagonal` — 斜纹浪的位置与结构规则
+- `ewp-rule-diagonal` — 楔形的位置与结构规则
 - `ewp-rule-impulse-core` — 推动浪的核心规则
 
 ### 第二章
@@ -186,7 +186,7 @@
 
 ### 第八章
 
-- `ewp-case-1978-alternative-counts` — 1978年斜纹浪与扩散平台备选
+- `ewp-case-1978-alternative-counts` — 1978年楔形与扩散平台备选
 - `ewp-error-bearish-count-out-of-context` — 不能把数浪扭曲到脱离上下文
 
 ### 第六章
@@ -237,7 +237,7 @@
 
 ### 词汇表
 
-- `ewp-glossary-282` — 词汇表：交替、端点、调整浪、斜纹浪与双重三浪
+- `ewp-glossary-282` — 词汇表：交替、端点、调整浪、楔形与双重三浪
 - `ewp-glossary-283` — 词汇表：双重锯齿、等同、平台、推动与驱动
 - `ewp-glossary-284` — 词汇表：一二浪、重叠、前一第四浪、顺势与调整风格
 - `ewp-glossary-285` — 词汇表：第三浪中的第三浪、冲击与三角形

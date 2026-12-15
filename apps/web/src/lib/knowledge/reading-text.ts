@@ -1,3 +1,15 @@
+import { canonicalWaveTerms } from "@wavekb/domain/wave-terms";
+
+// The eleventh edition splits “引导斜纹浪” across PDF pages 111 and 112.
+// Keep the normalized text separate from the literal original-line view.
+export function readingEditionText(text: string, page: number) {
+  if (page === 112) {
+    text = text.replace(/^浪的浪 2 和浪 4/, "的浪 2 和浪 4")
+      .replace("浪 3 永远不会运动过浪 1 的终点。", "浪 3 必须越过浪 1 的终点。");
+  }
+  return canonicalWaveTerms(text);
+}
+
 export type ReadingBlock =
   | { kind: "paragraph"; text: string }
   | { kind: "heading"; text: string; level: number }

@@ -660,6 +660,19 @@ test("timeout, rate-limit, and upstream failures keep the existing three-attempt
   }
 });
 
+test("a job queued before the terminology release runs against its pinned public index", async () => {
+  const previous = "422a1cbdfa324bd002f121558080db4e6b2b27f7f0d6a62f5ab17c9633b75908";
+  const fixture = workerFixture();
+  await fixture.worker.runJob({ ...baseJob, knowledge_version: previous });
+  assert.deepEqual(fixture.events.slice(0, 2), ["audit", "provider"]);
+  const patch = fixture.calls.find((call) => call.path.startsWith("/rest/v1/ai_jobs?id="));
+  assert.equal(patch?.body?.status, "succeeded");
+  assert.equal(patch?.body?.knowledge_version, previous);
+  const output = patch?.body?.output_payload as Record<string, unknown>;
+  assert.equal(output.knowledge_version, previous);
+  assert.deepEqual(publicAiJob(patch?.body, buildKnowledgeIndex()).output_payload, output);
+});
+
 test("artifact corruption and unavailable pinned versions fail without a provider call", async () => {
   const corrupt = workerFixture({ loadIndex: () => { throw new Error("corrupt artifact"); } });
   await corrupt.worker.runJob(baseJob);
@@ -770,6 +783,17 @@ test("invalid or contradictory context settings fail without calling the provide
     const patch = fixture.calls.find((call) => call.path.startsWith("/rest/v1/ai_jobs?id="));
     assert.equal(patch?.body?.error_code, "input_context_too_large");
   }
+});
+
+test("the wedge correction is separate from the original quotation in the provider request", async () => {
+  const fixture = workerFixture({ currentAnalysis: { ...analysis, step_data: { "5": { pattern: "leading_diagonal" } } } });
+  await fixture.worker.runJob({ ...baseJob, input_payload: { ...baseJob.input_payload,
+    knowledge_scope: { mode: "single", book_id: "elliott-wave-principle-eleventh-edition" } } });
+  const request = fixture.providerRequests[0]!;
+  assert.match(request.system, /引导楔形.*终结楔形/);
+  const content = String(request.messages[0]?.content);
+  assert.match(content, /浪 3 永远不会运动过浪 1 的终点/);
+  assert.match(content, /editorial_note.*浪 3 必须沿推进方向越过浪 1 的终点/);
 });
 
 test("provider prompt uses JSON contract and excludes database owner, job IDs and internal records", async () => {

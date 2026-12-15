@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 
 export const PUBLISHED_BOOK_IDS = [
   "elliott-wave-principle-eleventh-edition",
@@ -250,7 +252,10 @@ function validateBookRoleCoherence(books: KnowledgeBook[], chunks: KnowledgeChun
 }
 
 export function buildKnowledgeIndex(path = DEFAULT_KNOWLEDGE_INDEX_PATH): KnowledgeIndex {
-  const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
+  return parseKnowledgeIndex(JSON.parse(readFileSync(path, "utf8")));
+}
+
+function parseKnowledgeIndex(parsed: unknown): KnowledgeIndex {
   if (!isRecord(parsed) || parsed.schemaVersion !== "wavekb-ai-knowledge-v1") invalidArtifact();
   if (typeof parsed.knowledgeVersion !== "string" || !SHA256_PATTERN.test(parsed.knowledgeVersion)) {
     invalidArtifact();
@@ -271,4 +276,28 @@ export function buildKnowledgeIndex(path = DEFAULT_KNOWLEDGE_INDEX_PATH): Knowle
     books,
     chunks,
   };
+}
+
+// Public artifact from e5d3384, before the 楔形 rename. A queued job and its
+// published citations must keep the original evidence even when IDs still match.
+const PRE_WEDGE_VERSION = "422a1cbdfa324bd002f121558080db4e6b2b27f7f0d6a62f5ab17c9633b75908";
+const PRE_WEDGE_SHA256 = "88930664d2d813a86c0b17f536ef1a6435208b3b309812e7db46734995ea79a5";
+let preWedgeIndex: KnowledgeIndex | null | undefined;
+
+export function knowledgeIndexForVersion(current: KnowledgeIndex, version?: string | null): KnowledgeIndex | null {
+  if (version == null || version === current.knowledgeVersion) return current;
+  if (version !== PRE_WEDGE_VERSION) return null;
+  if (preWedgeIndex !== undefined) return preWedgeIndex;
+  // Never resolve a file path from a job or accept an arbitrary version hash.
+  try {
+    const archive = new URL("../../knowledge/retrieval-index-422a1cbd.json.gz", import.meta.url);
+    const bytes = gunzipSync(readFileSync(archive), { maxOutputLength: 3 * 1024 * 1024 });
+    if (createHash("sha256").update(bytes).digest("hex") !== PRE_WEDGE_SHA256) invalidArtifact();
+    const index = parseKnowledgeIndex(JSON.parse(bytes.toString("utf8")));
+    if (index.knowledgeVersion !== PRE_WEDGE_VERSION) invalidArtifact();
+    preWedgeIndex = index;
+  } catch {
+    preWedgeIndex = null;
+  }
+  return preWedgeIndex;
 }

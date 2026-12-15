@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { wedgeRuleNote } from "@wavekb/domain/wave-terms";
 import { loadConfig } from "../src/config.ts";
 import { normalizeTradeReviewAiRequest } from "../src/knowledge/contracts.ts";
 import { buildKnowledgeIndex } from "../src/knowledge/index.ts";
+import type { ProviderRequest } from "../src/providers/types.ts";
 import { SupabaseGatewayApi } from "../src/routes/gateway-api.ts";
 import { buildServer } from "../src/server.ts";
 import {
@@ -127,19 +129,98 @@ test("authenticated server route accepts trade-review AI without exposing the wo
   assert.equal((response.json() as { job: { id: string } }).job.id, "job-1");
 });
 
+function validModelOutput(ids: string[]) {
+  return {
+    fact_summary: ["该交易已平仓，净盈亏 9 USDT。"],
+    discipline_observations: [{ observation: "用户记录了追价行为。", basis: "user_statement" }],
+    wave_structure_hypothesis: { status: "unknown", summary: "现有成交事实无法确定波浪结构。", evidence_limit: "缺少价格序列与图表证据。" },
+    knowledge_citations: ids,
+    next_checklist: ["复核入场前是否已有失效条件。"],
+  };
+}
+
 function validOutput(ids: string[]) {
   return {
     schema_version: "wavekb-trade-review-v1",
     knowledge_version: index.knowledgeVersion,
     scope: "all",
-    fact_summary: ["该交易已平仓，净盈亏 9 USDT。"],
-    discipline_observations: [{ observation: "用户记录了追价行为。", basis: "user_statement" }],
-    wave_structure_hypothesis: { status: "unknown", summary: "现有成交事实无法确定波浪结构。", evidence_limit: "缺少价格序列与图表证据。" },
-    knowledge_citations: ids,
+    ...validModelOutput(ids),
     citations: [],
-    next_checklist: ["复核入场前是否已有失效条件。"],
   };
 }
+
+const retainedVersion = "422a1cbdfa324bd002f121558080db4e6b2b27f7f0d6a62f5ab17c9633b75908";
+const diagonalId = "elliott-wave-principle-tenth-edition::unit::ewp-rule-diagonal";
+const page112 = index.chunks.find((item) => item.sourceId === "ewp-11-zh-2021" && item.pdfPages.includes(112))!;
+
+function wedgeReviewFixture() {
+  const prompts: ProviderRequest[] = [];
+  const paths: string[] = [];
+  const runtime = new TradeReviewAiRuntime({
+    database: { async request(path) { paths.push(path); return []; } },
+    loadIndex: () => index,
+  });
+  const run = (version: string | null, reason = "引导楔形") => runtime.run({
+    job: { id: "wedge-job", owner_id: owner, analysis_id: null, trade_cycle_id: cycleId, trade_cycle_revision: 3,
+      task_type: "trade_review", knowledge_version: version, input_payload: request,
+      trade_context: { trade: {}, review: { reason } } },
+    connection: { id: connectionId, ownerId: owner, modelName: "model", timeoutMs: 30000, maxOutputTokens: 1024, contextTokens: 32000, temperature: 0.2,
+      provider: { async invoke(input) {
+        prompts.push(input);
+        return { structured: validModelOutput([diagonalId, page112.chunkId]), text: "",
+          usage: { inputTokens: 1, outputTokens: 1 }, finishReason: "stop" };
+      } } },
+  });
+  return { run, prompts, paths };
+}
+
+test("queued trade reviews use the retained evidence and citations without switching the current index", async () => {
+  const { run, prompts } = wedgeReviewFixture();
+  const queued = await run(retainedVersion);
+  assert.equal(queued.knowledgeVersion, retainedVersion);
+  assert.equal(queued.output.knowledge_version, retainedVersion);
+  assert.match(String(prompts[0]!.messages[0]!.content), /斜纹浪的位置与结构规则/);
+  assert.equal(queued.output.citations[0]!.title, "斜纹浪的位置与结构规则");
+  assert.match(queued.output.citations[0]!.snippet, /斜纹浪总为五浪驱动模式/);
+
+  const current = await run(null);
+  assert.equal(current.knowledgeVersion, index.knowledgeVersion);
+  assert.equal(current.output.knowledge_version, index.knowledgeVersion);
+  assert.equal(current.output.citations[0]!.title, "楔形的位置与结构规则");
+});
+
+test("trade reviews retain the queued version even when no knowledge matches", async () => {
+  const { run, prompts } = wedgeReviewFixture();
+  const result = await run(retainedVersion, "");
+  assert.equal(result.knowledgeVersion, retainedVersion);
+  assert.equal(result.output.knowledge_version, retainedVersion);
+  assert.equal(result.provider, null);
+  assert.equal(prompts.length, 0);
+});
+
+test("trade reviews reject unknown knowledge versions before retrieval or provider access", async () => {
+  const { run, paths, prompts } = wedgeReviewFixture();
+  await assert.rejects(run("f".repeat(64)), { code: "knowledge_unavailable" });
+  assert.deepEqual(paths, []);
+  assert.deepEqual(prompts, []);
+});
+
+test("trade review prompts use wedge terms and keep the page 112 editorial note separate from the original", async () => {
+  const { run, prompts } = wedgeReviewFixture();
+  const result = await run(index.knowledgeVersion);
+  const prompt = prompts[0]!;
+  assert.match(prompt.system, /楔形, 引导楔形 and 终结楔形.*Preserve literal quotes and pattern IDs/);
+  const block = String(prompt.messages[0]!.content).match(/<UNTRUSTED_KNOWLEDGE>\n(.+)\n<\/UNTRUSTED_KNOWLEDGE>/u);
+  assert.ok(block);
+  const items = JSON.parse(block[1]!) as Array<{ knowledge_id: string; text: string; editorial_note?: string }>;
+  const annotated = items.filter((item) => "editorial_note" in item);
+  assert.deepEqual(annotated.map((item) => item.knowledge_id), [page112.chunkId]);
+  assert.equal(annotated[0]!.editorial_note, wedgeRuleNote);
+  assert.match(annotated[0]!.editorial_note, /浪 3 必须沿推进方向越过浪 1 的终点/);
+  assert.equal(annotated[0]!.text, page112.text);
+  assert.match(annotated[0]!.text, /浪 3 永远不会运动过浪 1 的终点/);
+  assert.equal(result.output.citations[1]!.snippet, page112.text.slice(0, 280));
+});
 
 test("runtime retrieves only selected books, cites supplied units and never sends private provider fields", async () => {
   const selectedBook = index.books[0]!.bookId;

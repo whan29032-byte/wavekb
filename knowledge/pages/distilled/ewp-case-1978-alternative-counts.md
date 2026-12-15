@@ -1,6 +1,6 @@
 ---
 id: unit-ewp-case-1978-alternative-counts
-title: 1978年斜纹浪与扩散平台备选
+title: 1978年楔形与扩散平台备选
 parent: full-markets
 kind: core
 status: verified

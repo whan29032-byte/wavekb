@@ -50,6 +50,25 @@ test("every approved public chunk survives publication and write validation with
   assert.match(String(snippet), /未直接展示/u);
 });
 
+test("old jobs keep their public citations from the exact pre-wedge revision", () => {
+  const version = "422a1cbdfa324bd002f121558080db4e6b2b27f7f0d6a62f5ab17c9633b75908";
+  const id = "elliott-wave-principle-tenth-edition::unit::ewp-rule-diagonal";
+  const historical = { ...candidate(), knowledge_version: version, knowledge_citations: [id, "private-theory-chunk"] };
+  const job = publicAiJob({ status: "succeeded", knowledge_version: version, output_payload: historical }, index);
+  const output = job.output_payload as Record<string, unknown>;
+  assert.equal(job.knowledge_version, version);
+  assert.equal(output.knowledge_version, version);
+  assert.deepEqual(output.knowledge_citations, [id]);
+  const citation = (output.citations as Record<string, unknown>[])[0]!;
+  assert.equal(citation.title, "斜纹浪的位置与结构规则");
+  assert.equal(citation.href, "/knowledge/unit-ewp-rule-diagonal");
+  assert.doesNotMatch(JSON.stringify(output), /PRIVATE TITLE|file:\/\/|private-theory-chunk/);
+  assertPublishedAnalysisOutput(output);
+  assert.deepEqual(publicAnalysisOutput(output, index), output);
+  assert.deepEqual(publicAnalysisOutput(historical, index, { sourceVisibility: "private_research" })?.citations, []);
+  assert.deepEqual(publicAnalysisOutput({ ...historical, knowledge_version: undefined }, index)?.citations, []);
+});
+
 test("mismatched or private version fingerprints never become public book versions", () => {
   const output = publicAnalysisOutput({ ...candidate(), knowledge_version: "f".repeat(64), scope: { mode: "single", book_id: "private-book", local_path: "private.md" } }, index)!;
   assert.equal(output.knowledge_version, undefined);

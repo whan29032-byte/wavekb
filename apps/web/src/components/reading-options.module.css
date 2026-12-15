@@ -1,4 +1,5 @@
 .text {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   margin-inline: auto;
@@ -101,10 +102,19 @@
 .bar + div > section { scroll-margin-block-start: calc(var(--site-header-height) + 4rem); }
 .bar + div > section > header { margin-block-end: .7rem; }
 .bar:has([data-size-toggle][aria-pressed="true"]) + div { --book-size: 1.375rem; }
-.bar:has([data-line-toggle][aria-pressed="true"]) + div { --book-wrap: pre-line; --book-paragraph-gap: 0; --book-soft-break: inline; }
+.bar:has([data-line-toggle][aria-pressed="true"]) + div {
+  --book-wrap: pre-line;
+  --book-paragraph-gap: 0;
+  --book-soft-break: inline;
+  --book-reading-term: none;
+}
 @media (max-width: 360px) {
   .bar button svg { display: none; }
 }
 @media (max-width: 19rem), (max-height: 28rem) {
+  .bar { position: static; }
+}
+/* When enlarged text wraps the site header, leave room for the reading page. */
+@container (max-width: 14rem) {
   .bar { position: static; }
 }

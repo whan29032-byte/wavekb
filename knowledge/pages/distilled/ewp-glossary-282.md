@@ -1,6 +1,6 @@
 ---
 id: unit-ewp-glossary-282
-title: 词汇表：交替、端点、调整浪、斜纹浪与双重三浪
+title: 词汇表：交替、端点、调整浪、楔形与双重三浪
 parent: full-boundaries
 kind: core
 status: verified
