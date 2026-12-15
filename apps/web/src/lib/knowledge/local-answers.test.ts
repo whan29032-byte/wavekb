@@ -9,6 +9,20 @@ const data = knowledgeData();
 const topics = buildAnswerIndex(data);
 const find = createLocalMatcher(topics);
 
+it("distinguishes a complete C-wave wedge from a wedge in C-5 and separates truncation from throw-over", () => {
+  const lesson = (id: string) => data.pages.find((page) => page.id === `unit-ewp-${id}`)!.sections
+    .flatMap(({ paragraphs }) => paragraphs).join(" ");
+  const rule = lesson("rule-diagonal");
+  expect(rule).toContain("整个 C 浪");
+  expect(rule).toContain("C-5");
+  expect(rule).toContain("浪 3 必须越过浪 1 的终点");
+  expect(lesson("rule-zigzag")).toContain("A 浪必须是推动浪或引导楔形");
+  for (const id of ["rule-zigzag", "rule-flat"]) expect(lesson(id)).toContain("C 浪必须是推动浪或终结楔形");
+  const guide = lesson("guide-diagonal");
+  expect(guide).toContain("缩短则很少见");
+  expect(guide).toContain("翻越指浪 5 短暂越过浪 1 与浪 3 终点的连线");
+});
+
 it("answers every canonical question and home wording with the right verified units", () => {
   expect(topics).toHaveLength(18);
   expect(JSON.stringify(topics).length).toBeLessThan(25000);
@@ -38,6 +52,10 @@ it("answers every canonical question and home wording with the right verified un
 it.each([
   ["锯齿与平台怎么区分？", "q-zigzag-flat"],
   ["怎么区分平台和锯齿", "q-zigzag-flat"],
+  ["引导楔形与终结楔形有什么区别", "q-diagonal-or-impulse"],
+  ["终结斜纹浪", "q-diagonal-or-impulse"],
+  ["引导斜纹浪", "q-diagonal-or-impulse"],
+  ["楔形", "q-diagonal-or-impulse"],
   ["平台形的 B 浪回撤有什么要求？", "q-zigzag-flat"],
   ["推动浪有哪三条铁律？", "q-impulse-valid"],
   ["第3浪可以是最短浪吗？", "q-impulse-valid"],

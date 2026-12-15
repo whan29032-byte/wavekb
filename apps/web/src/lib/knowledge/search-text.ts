@@ -1,7 +1,9 @@
+import { canonicalWaveTerms } from "@wavekb/domain/wave-terms";
+
 const numeralAliases: Record<string, string> = { 一: "1", 二: "2", 三: "3", 四: "4", 五: "5", 六: "6", 七: "7", 八: "8", 九: "9" };
 
 export function normalizeForSearch(value: string) {
-  return value
+  return canonicalWaveTerms(value)
     .toLocaleLowerCase("zh-CN")
     .replace(/\s+/g, " ")
     .trim()

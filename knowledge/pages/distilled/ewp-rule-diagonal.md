@@ -1,6 +1,6 @@
 ---
 id: unit-ewp-rule-diagonal
-title: 斜纹浪的位置与结构规则
+title: 楔形的位置与结构规则
 parent: full-motive
 kind: core
 status: verified

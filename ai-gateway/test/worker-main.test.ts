@@ -772,6 +772,17 @@ test("invalid or contradictory context settings fail without calling the provide
   }
 });
 
+test("the wedge correction is separate from the original quotation in the provider request", async () => {
+  const fixture = workerFixture({ currentAnalysis: { ...analysis, step_data: { "5": { pattern: "leading_diagonal" } } } });
+  await fixture.worker.runJob({ ...baseJob, input_payload: { ...baseJob.input_payload,
+    knowledge_scope: { mode: "single", book_id: "elliott-wave-principle-eleventh-edition" } } });
+  const request = fixture.providerRequests[0]!;
+  assert.match(request.system, /引导楔形.*终结楔形/);
+  const content = String(request.messages[0]?.content);
+  assert.match(content, /浪 3 永远不会运动过浪 1 的终点/);
+  assert.match(content, /editorial_note.*浪 3 必须沿推进方向越过浪 1 的终点/);
+});
+
 test("provider prompt uses JSON contract and excludes database owner, job IDs and internal records", async () => {
   const fixture = workerFixture({ currentAnalysis: { ...analysis, private_sources: ["private-source"], connection_snapshot: { secret: "private-key" },
     step_data: { ...analysis.step_data, "10": { lessons: "private-future-review" } } } });

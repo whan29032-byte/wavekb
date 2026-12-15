@@ -1,6 +1,6 @@
 ---
 id: unit-ewp-guide-diagonal
-title: 斜纹浪的常见表现
+title: 楔形的常见表现
 parent: full-motive
 kind: core
 status: verified

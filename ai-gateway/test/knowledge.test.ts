@@ -429,6 +429,28 @@ test("all-books duplicate suppression does not consume a book result slot", () =
   );
 });
 
+test("wedge aliases and workbench patterns retrieve relevant book pages and verified rules", () => {
+  const index = buildKnowledgeIndex(artifactPath);
+  for (const [term, old, page, pattern] of [
+    ["楔形", "斜纹浪", 49, ""],
+    ["引导楔形", "引导斜纹浪", 54, "leading_diagonal"],
+    ["终结楔形", "终结斜纹浪", 51, "ending_diagonal"],
+  ] as const) {
+    const original = { mode: "single", book_id: BOOK_IDS[0] } as const;
+    const found = retrieve(index, original, term).items;
+    assert.deepEqual(retrieve(index, original, old).items, found);
+    assert.ok(found.some((item) => item.pdfPages.includes(page)));
+    assert.ok(found.every((item) => /斜\s*纹|楔形/u.test(item.text)));
+    const units = retrieve(index, { mode: "single", book_id: BOOK_IDS[1] }, old).items;
+    assert.equal(units[0]?.href, "/knowledge/unit-ewp-rule-diagonal");
+    assert.doesNotMatch(units[0]!.text, /斜纹/);
+    if (pattern) {
+      const query = buildKnowledgeQuery({ step_data: { "5": { pattern } } }, normalizeAiRunRequest(validRequest(), index.books));
+      assert.ok(query.includes(term));
+    }
+  }
+});
+
 test("CJK query bigrams match normalized artifact bigrams", () => {
   const index = fixtureIndex([chunk("triangle", BOOK_IDS[1], "三角 角形")]);
   assert.deepEqual(

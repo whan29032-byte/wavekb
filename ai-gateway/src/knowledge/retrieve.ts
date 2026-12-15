@@ -1,3 +1,4 @@
+import { canonicalWaveTerms } from "@wavekb/domain/wave-terms";
 import type { KnowledgeScope } from "./contracts.ts";
 import type { KnowledgeChunk, KnowledgeIndex, PublishedBookId } from "./index.ts";
 
@@ -26,7 +27,7 @@ export type KnowledgeContext = {
 };
 
 function normalizeText(value: string): string {
-  return value.normalize("NFKC").toLocaleLowerCase("und").replace(/\s+/gu, " ").trim();
+  return canonicalWaveTerms(value.normalize("NFKC")).toLocaleLowerCase("und").replace(/\s+/gu, " ").trim();
 }
 
 function queryTokens(query: string): string[] {
@@ -51,6 +52,9 @@ function fieldScore(item: KnowledgeChunk, tokens: string[]): number {
   let score = 0;
   let matched = false;
   for (const token of tokens) {
+    // Every original PDF chunk inherits the book-wide topic “推动浪、楔形与调整形态”.
+    // Only count a wedge hit on a page that actually discusses it.
+    if (item.kind === "page" && token === "楔形" && !text.includes(token)) continue;
     const lengthWeight = Math.min([...token].length, 12);
     if (title.includes(token)) {
       score += 400 + lengthWeight;

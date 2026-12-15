@@ -60,6 +60,17 @@ describe("knowledge library landing page", () => {
     }
   });
 
+  it("finds the same lessons and source pages by both wedge names", async () => {
+    const index = prepareLibrarySearch(await GET().json());
+    for (const [legacy, term, page] of [["斜纹浪", "楔形", 49], ["引导斜纹浪", "引导楔形", 54], ["终结斜纹浪", "终结楔形", 51]] as const) {
+      const results = searchLibrary(index, term);
+      expect(searchLibrary(index, legacy)).toEqual(results);
+      expect(results.some((item) => item.id === "core-diagonal")).toBe(true);
+      expect(results.some((item) => item.href === `/knowledge/books/${SOURCE_BOOK_ID}#page-${page}`)).toBe(true);
+      for (const item of results) expect(item.title + item.searchText).not.toMatch(/斜\s*纹/);
+    }
+  });
+
   it("does not split conjunctions inside ordinary keywords", () => {
     const item = { id: "rule", kind: "core" as const, title: "参考指标", label: "规则", searchText: "成交量和市场宽度" };
     const index = prepareLibrarySearch([item]);

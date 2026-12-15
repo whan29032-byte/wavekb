@@ -1,7 +1,7 @@
 import type { KnowledgeData } from "@wavekb/knowledge";
 import type { KnowledgeBookCatalogEntry } from "@/lib/knowledge/book-catalog";
 import { readingImageUrl } from "@/lib/knowledge/reading-image-url";
-import { readingTextToPlainText } from "@/lib/knowledge/reading-text";
+import { readingEditionText, readingTextToPlainText } from "@/lib/knowledge/reading-text";
 import type { PreviewPage, ShelfBook } from "./book-preview";
 
 const PAGES_PER_SPREAD = 2;
@@ -27,7 +27,8 @@ function previewSource(book: KnowledgeBookCatalogEntry, data: KnowledgeData): { 
           label: `第 ${page.page} 页`,
           href: `${book.href}#page-${page.page}`,
           image: page.source_image ? previewImage(page.source_image.asset_path) : undefined,
-          text: readingTextToPlainText(page.text).trim().slice(0, EXCERPT_LENGTH),
+          text: readingTextToPlainText(book.source.source_kind === "original_pdf" && book.source.edition === 11
+            ? readingEditionText(page.text, page.page) : page.text).trim().slice(0, EXCERPT_LENGTH),
         }));
       },
     };

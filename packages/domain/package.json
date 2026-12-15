@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./analytics": "./src/analytics.ts",
     "./community": "./src/community.ts",
+    "./wave-terms": "./src/wave-terms.ts",
     "./trading-review": "./src/trading-review.ts"
   },
   "scripts": {

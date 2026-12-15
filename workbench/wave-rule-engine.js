@@ -63,7 +63,7 @@
       "diagonal",
       "position",
       allowed.has(scenario.position),
-      "引导斜纹只允许在浪1或锯齿A；终结斜纹只允许在浪5或C。"
+      "引导楔形只允许在推动浪的第 1 浪或锯齿形的 A 浪，终结楔形只允许在推动浪的第 5 浪或锯齿形、平台形的 C 浪。"
     ));
     const waves = scenario.waves || {};
     const {w1, w2, w3, w4} = waves;
@@ -110,7 +110,7 @@
     const retrace = span ? Math.abs(b.end - a.end) / span : 0;
     return [
       check("flat", "b_retracement", retrace >= 0.9, "平台形B浪至少回撤A浪的90%。"),
-      check("flat", "c_structure", ["impulse", "diagonal"].includes(c.structure), "平台形C浪必须是推动或斜纹结构。")
+      check("flat", "c_structure", ["impulse", "diagonal"].includes(c.structure), "平台形的 C 浪必须是推动浪或终结楔形。")
     ];
   }
 

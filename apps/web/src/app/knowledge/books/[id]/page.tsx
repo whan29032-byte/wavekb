@@ -5,6 +5,7 @@ import { ReadingPriorityLink as Link } from "@/components/reading-priority-link"
 import { ArrowLeft, ArrowRight, ArrowSquareOut, CaretDown } from "@phosphor-icons/react/dist/ssr";
 import { notFound } from "next/navigation";
 import { knowledgeData } from "@wavekb/knowledge";
+import { wedgeRuleNote } from "@wavekb/domain/wave-terms";
 import { Button } from "@wavekb/ui";
 import { BookSearch } from "@/components/book-search";
 import { ChapterLinks, ReadingOptions } from "@/components/reading-options";
@@ -130,6 +131,7 @@ export default async function KnowledgeBookDetailPage({ params, searchParams }: 
               : illustrationCount ? `正文按蒸馏 PDF 页码转换，已恢复 ${illustrationCount} 组对应原图（含制图网格）；点击图片可放大核对图号与浪标。完整排版请查看学园都市蒸馏 PDF。`
                 : "正文按蒸馏 PDF 页码转换，方便搜索与核对；复杂表格和图形请查看学园都市蒸馏 PDF。"}
           </p>
+          {hasChapters && <p className="text-sm leading-6 text-muted-foreground">阅读版统一使用「楔形」「引导楔形」「终结楔形」。选择「原换行」可对照原书译名和原句。</p>}
         </header>
         {originalSource ? <ReadingOptions originalPages={hasChapters ? content.pages.length : undefined} /> : null}
         <div className="divide-y border-y">
@@ -146,7 +148,13 @@ export default async function KnowledgeBookDetailPage({ params, searchParams }: 
                   </nav>
                 </header>
                 {title && <h4 className="type-editorial mb-5 text-2xl font-semibold">{title}</h4>}
-                <KnowledgeBookText text={page.text} illustrations={page.illustrations} reflow={Boolean(originalSource)} />
+                {hasChapters && page.page === 112 && (
+                  <aside aria-label="编者校注" className="mb-5 border-l-2 border-primary bg-muted px-4 py-3 text-sm leading-7">
+                    <strong>编者校注</strong>　{wedgeRuleNote}阅读版已据此校正。选择「原换行」可查看原句。
+                    <BookReadingLink href="#page-44" className="ml-1 font-medium text-primary underline underline-offset-4">对照第 44 页</BookReadingLink>
+                  </aside>
+                )}
+                <KnowledgeBookText text={page.text} illustrations={page.illustrations} reflow={Boolean(originalSource)} eleventhEditionPage={hasChapters ? page.page : undefined} />
                 {originalSource?.source_id && originalSource.edition && page.sourceImage ? (
                   <KnowledgeOriginalPage asset={page.sourceImage} sourceId={originalSource.source_id} edition={originalSource.edition} page={page.page} />
                 ) : null}
@@ -156,6 +164,6 @@ export default async function KnowledgeBookDetailPage({ params, searchParams }: 
         </div>
       </section>
     ) : null}
-    {model.boundaries.length ? <section id="boundaries" tabIndex={-1} className="grid scroll-mt-24 gap-4 focus-visible:outline-2 focus-visible:outline-primary"><h2 className="text-2xl font-semibold tracking-tight">使用边界</h2><ul className="grid max-w-[76ch] gap-2 pl-5 text-base leading-7 text-foreground/90">{model.boundaries.map((item) => <li key={item} className="list-disc pl-1 marker:text-primary">{item}</li>)}</ul></section> : null}
+    {model.boundaries.length ? <section id="boundaries" tabIndex={-1} className="grid scroll-mt-24 gap-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-primary"><h2 className="text-2xl font-semibold tracking-tight">使用边界</h2><ul className="grid max-w-[76ch] gap-2 pl-5 text-base leading-7 text-foreground/90">{model.boundaries.map((item) => <li key={item} className="list-disc pl-1 marker:text-primary">{item}</li>)}</ul></section> : null}
   </main>;
 }

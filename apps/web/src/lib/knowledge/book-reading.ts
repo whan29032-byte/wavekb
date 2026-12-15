@@ -1,7 +1,8 @@
 import type { KnowledgeAsset, KnowledgeBookIllustration, KnowledgeData } from "@wavekb/knowledge";
+import { canonicalWaveTerms } from "@wavekb/domain/wave-terms";
 import { UNIT_BOOK_ID, getKnowledgeBook, getKnowledgeBookCatalog, type KnowledgeBookCatalogEntry } from "./book-catalog";
 import { originalChapters } from "./reading-guide";
-import { readingTextToPlainText } from "./reading-text";
+import { readingEditionText, readingTextToPlainText } from "./reading-text";
 
 export type BookSearchDocument = {
   id: string;
@@ -61,7 +62,7 @@ export function buildBookReadingModel(bookId: string, data: KnowledgeData): Book
       searchDocuments: corePages.map((page) => ({
         id: page.id,
         title: page.title,
-        text: normalizedText([...page.sections.flatMap((section) => [section.title, ...section.paragraphs, ...section.items]), ...page.search_terms].join(" ")),
+        text: normalizedText([...page.sections.flatMap((section) => [section.title, ...section.paragraphs, ...section.items]), ...page.search_terms.map(canonicalWaveTerms)].join(" ")),
         meta: page.source_refs[0]?.chapter || "核心知识",
         href: `/knowledge/${page.id}`,
         bookId: book.id,
@@ -113,7 +114,9 @@ export function buildBookReadingModel(bookId: string, data: KnowledgeData): Book
       : { primaryHref: "#book-text", primaryLabel: "开始网页阅读" },
     searchDocuments: pages.filter((page) => !page.imageOnly).map((page) => ({
       id: `${book.id}::page::p${String(page.page).padStart(4, "0")}`,
-      title: `第 ${page.page} 页`, text: normalizedText(readingTextToPlainText(page.text)), meta: originalSource ? `第${source.edition}版原书 PDF 第 ${page.page} 页` : "网页正文",
+      title: `第 ${page.page} 页`,
+      text: normalizedText(readingTextToPlainText(originalSource && source.edition === 11 ? readingEditionText(page.text, page.page) : page.text)),
+      meta: originalSource ? `第${source.edition}版原书 PDF 第 ${page.page} 页` : "网页正文",
       href: `/knowledge/books/${book.id}#page-${page.page}`,
       bookId: book.id, bookTitle: book.title,
     })),
