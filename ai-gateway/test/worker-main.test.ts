@@ -660,6 +660,19 @@ test("timeout, rate-limit, and upstream failures keep the existing three-attempt
   }
 });
 
+test("a job queued before the terminology release runs against its pinned public index", async () => {
+  const previous = "422a1cbdfa324bd002f121558080db4e6b2b27f7f0d6a62f5ab17c9633b75908";
+  const fixture = workerFixture();
+  await fixture.worker.runJob({ ...baseJob, knowledge_version: previous });
+  assert.deepEqual(fixture.events.slice(0, 2), ["audit", "provider"]);
+  const patch = fixture.calls.find((call) => call.path.startsWith("/rest/v1/ai_jobs?id="));
+  assert.equal(patch?.body?.status, "succeeded");
+  assert.equal(patch?.body?.knowledge_version, previous);
+  const output = patch?.body?.output_payload as Record<string, unknown>;
+  assert.equal(output.knowledge_version, previous);
+  assert.deepEqual(publicAiJob(patch?.body, buildKnowledgeIndex()).output_payload, output);
+});
+
 test("artifact corruption and unavailable pinned versions fail without a provider call", async () => {
   const corrupt = workerFixture({ loadIndex: () => { throw new Error("corrupt artifact"); } });
   await corrupt.worker.runJob(baseJob);

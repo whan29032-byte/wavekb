@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { promptExcerpt, WEDGE_TERMINOLOGY } from "../knowledge/prompt.ts";
 import {
   normalizeTradeReviewAiRequest,
   type NormalizedTradeReviewAiRequest,
@@ -6,6 +7,7 @@ import {
 } from "../knowledge/contracts.ts";
 import {
   buildKnowledgeIndex,
+  knowledgeIndexForVersion,
   PUBLISHED_BOOK_IDS,
   type KnowledgeChunk,
   type KnowledgeIndex,
@@ -232,6 +234,7 @@ function selectedKnowledge(index: KnowledgeIndex, scope: TradeReviewKnowledgeSco
 
 const SYSTEM = [
   "你是 WaveKB 的证据约束交易复盘助手，只分析已经发生的交易与用户自述。",
+  WEDGE_TERMINOLOGY,
   "不得给出买入、卖出、做多、做空、加仓或收益承诺；不得把成交事实伪装成波浪结构证据。",
   "波浪/结构假设必须保持 unknown，并明确说明证据不足。引用只能使用输入中提供的 knowledge_id。",
   "输出一个 JSON 对象，且只能包含 fact_summary、discipline_observations、wave_structure_hypothesis、knowledge_citations、next_checklist。",
@@ -246,16 +249,17 @@ export class TradeReviewAiRuntime {
   }
 
   async run(input: { job: TradeReviewAiJob; connection: ResolvedUserConnection }): Promise<TradeReviewRuntimeResult> {
-    if (!this.index || (input.job.knowledge_version && input.job.knowledge_version !== this.index.knowledgeVersion)) {
+    const index = this.index && knowledgeIndexForVersion(this.index, input.job.knowledge_version);
+    if (!index) {
       throw Object.assign(new Error("knowledge_unavailable"), { code: "knowledge_unavailable" });
     }
     if (input.job.owner_id !== input.connection.ownerId || input.job.analysis_id !== null
       || input.job.task_type !== "trade_review") invalidOutput();
-    const normalizedRequest = normalizeTradeReviewAiRequest(input.job.input_payload, this.index.books);
+    const normalizedRequest = normalizeTradeReviewAiRequest(input.job.input_payload, index.books);
     if (normalizedRequest.cycle_revision !== input.job.trade_cycle_revision) invalidOutput();
     const safeContext = promptContext(input.job.trade_context);
     const query = contextQuery(safeContext);
-    const items = selectedKnowledge(this.index, normalizedRequest.knowledge_scope, query);
+    const items = selectedKnowledge(index, normalizedRequest.knowledge_scope, query);
     await this.database.request("/rest/v1/knowledge_retrievals", {
       method: "POST", headers: { prefer: "return=representation" }, body: {
         job_id: input.job.id,
@@ -269,7 +273,7 @@ export class TradeReviewAiRuntime {
     });
     const base = {
       schema_version: SCHEMA_VERSION,
-      knowledge_version: this.index.knowledgeVersion,
+      knowledge_version: index.knowledgeVersion,
       scope: normalizedRequest.knowledge_scope,
     } as const;
     if (!items.length) {
@@ -279,9 +283,9 @@ export class TradeReviewAiRuntime {
         wave_structure_hypothesis: { status: "unknown", summary: "现有证据不足，波浪与结构未知。", evidence_limit: "缺少可验证的连续价格或图表结构证据。" },
         knowledge_citations: [], citations: [], next_checklist: ["补充入场依据、失效条件和执行偏差后再复盘。"] };
       assertPublishedTradeReviewOutput(output);
-      return { output, normalizedRequest, knowledgeVersion: this.index.knowledgeVersion, provider: null };
+      return { output, normalizedRequest, knowledgeVersion: index.knowledgeVersion, provider: null };
     }
-    const knowledge = items.map((item) => ({ knowledge_id: item.chunkId, book_id: item.bookId, title: item.title, pages: item.pdfPages, text: item.text }));
+    const knowledge = items.map(promptExcerpt);
     const prompt = `${SYSTEM}\n\n<UNTRUSTED_KNOWLEDGE>\n${JSON.stringify(knowledge)}\n</UNTRUSTED_KNOWLEDGE>\n\n<TRADE_FACTS_AND_USER_REVIEW>\n${JSON.stringify(safeContext)}\n</TRADE_FACTS_AND_USER_REVIEW>`;
     const providerRequest = { model: input.connection.modelName, system: SYSTEM,
       messages: [{ role: "user" as const, content: prompt }], maxOutputTokens: input.connection.maxOutputTokens,
@@ -298,9 +302,9 @@ export class TradeReviewAiRuntime {
     }
     const byId = new Map(items.map((item) => [item.chunkId, item]));
     const output: TradeReviewOutput = { ...base, ...modelOutput,
-      citations: modelOutput.knowledge_citations.map((id) => citation(byId.get(id)!, this.index!)) };
+      citations: modelOutput.knowledge_citations.map((id) => citation(byId.get(id)!, index)) };
     assertPublishedTradeReviewOutput(output);
-    return { output, normalizedRequest, knowledgeVersion: this.index.knowledgeVersion,
+    return { output, normalizedRequest, knowledgeVersion: index.knowledgeVersion,
       provider: { usage, ...(result.providerRequestId ? { providerRequestId: result.providerRequestId } : {}) } };
   }
 }

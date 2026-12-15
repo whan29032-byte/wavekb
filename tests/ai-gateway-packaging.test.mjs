@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const gatewayRequire = createRequire(new URL("../ai-gateway/package.json", import.meta.url));
@@ -82,10 +83,9 @@ test("the backend archive starts outside checkout with all four books and no PDF
     fs.cpSync(path.join(repoRoot, "scripts", name), path.join(directory, "scripts", name));
   }
   fs.mkdirSync(path.join(gateway, "knowledge"));
-  fs.cpSync(
-    path.join(repoRoot, "ai-gateway", "knowledge", "retrieval-index.json"),
-    path.join(gateway, "knowledge", "retrieval-index.json"),
-  );
+  for (const file of ["retrieval-index.json", "retrieval-index-422a1cbd.json.gz"]) {
+    fs.copyFileSync(path.join(repoRoot, "ai-gateway", "knowledge", file), path.join(gateway, "knowledge", file));
+  }
   fs.writeFileSync(path.join(gateway, ".env"), "AI_SECRET_MASTER_KEY=must-not-ship\n");
   fs.writeFileSync(path.join(gateway, "knowledge", "source.pdf"), "must-not-ship");
 
@@ -110,6 +110,25 @@ test("the backend archive starts outside checkout with all four books and no PDF
   const unpacked = spawnSync("tar", ["-xzf", path.join(directory, "wavekb-gateway.tar.gz"), "-C", extracted], { encoding: "utf8" });
   assert.equal(unpacked.status, 0, unpacked.stderr);
   await checkPackagedGateway(extracted);
+
+  const checkPinnedVersion = (expectAvailable) => {
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
+      import assert from "node:assert/strict";
+      import { buildKnowledgeIndex, knowledgeIndexForVersion } from "./src/knowledge/index.ts";
+      const current = buildKnowledgeIndex();
+      const version = "422a1cbdfa324bd002f121558080db4e6b2b27f7f0d6a62f5ab17c9633b75908";
+      assert.equal(knowledgeIndexForVersion(current, version)?.knowledgeVersion, ${expectAvailable} ? version : undefined);
+      assert.equal(knowledgeIndexForVersion(current, "f".repeat(64)), null);
+      assert.equal(knowledgeIndexForVersion(current, current.knowledgeVersion), current);
+    `], { cwd: extracted, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  checkPinnedVersion(true);
+  const pinned = path.join(extracted, "knowledge", "retrieval-index-422a1cbd.json.gz");
+  const original = fs.readFileSync(pinned);
+  fs.writeFileSync(pinned, gzipSync(Buffer.concat([gunzipSync(original), Buffer.from(" ")])));
+  checkPinnedVersion(false);
+  fs.writeFileSync(pinned, original);
 
   const studies = spawnSync(process.execPath, [
     "--input-type=module", "-e", `

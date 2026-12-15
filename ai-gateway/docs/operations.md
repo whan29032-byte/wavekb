@@ -62,8 +62,10 @@ Next-first 则没有这个保证。多书检索复用现有 AI 表；本次会�
 对任何未知 marker 都应 fail closed。收款函数需独立部署，平台 AI 保持默认关闭；详见
 [会员配置与上线验收](../../docs/membership-setup.md)。
 
-Backend 归档只包含 `package.json`、`src/`、`knowledge/retrieval-index.json` 和
-`DEPLOYMENT_VERSION`。上传前必须通过知识 artifact freshness、Gateway test/typecheck 和脱离源码 checkout
+Backend 归档按 `scripts/package-gateway-release.mjs` 的清单打包。知识文件只允许当前公开检索索引和
+`knowledge/retrieval-index-422a1cbd.json.gz`。后者来自 `e5d3384` 的公开索引，以
+`git show e5d3384:ai-gateway/knowledge/retrieval-index.json | gzip -n -9` 生成，仅供该版本的排队任务与历史引用使用。
+解压后校验内容 SHA-256、版本和书目，未知版本禁止回退到当前索引。上传前必须通过知识 artifact freshness、Gateway test/typecheck 和脱离源码 checkout
 的归档 smoke；不得把原始 PDF、`.env`、service-role key、模型 API key 或其他 secret 放入归档。
 
 设置已授权的测试用户、已有分析和同一发布 SHA 后，分别提交 all 与 strict single smoke。每次人工请求使用
